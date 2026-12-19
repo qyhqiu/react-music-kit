@@ -28,4 +28,4 @@ export type { KaraokeLyricProps } from './components/KaraokeLyric';
 export type { LrcProps } from './components/Lrc';
 export type { YrcProps } from './components/Yrc';
 
-import './styles/index.less';
+import './styles/variables.less';

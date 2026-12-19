@@ -46,14 +46,15 @@
       li {
         height: 42px;
         padding-left: 18px;
-        color: var(--music-kit-primary-color);
+        color: var(--music-kit-primary-color, #333);
         font-size: 14px;
         line-height: 42px;
         cursor: pointer;
+        list-style: none;
 
         &.active {
           font-weight: 600;
-          background: var(--music-kit-button-primary);
+          background-color: var(--music-kit-button-primary, #e61723);
           color: #f0f0f0;
         }
 

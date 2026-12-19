@@ -188,4 +188,5 @@ Icon.displayName = 'Icon';
 
 export type { IconProps };
 
+import '../../styles/variables.less';
 import './style.less';

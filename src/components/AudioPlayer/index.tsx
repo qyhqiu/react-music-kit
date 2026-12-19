@@ -20,6 +20,7 @@ import { SongInfo } from './parts/SongInfo';
 import { TimeDisplay } from './parts/TimeDisplay';
 import { VolumeControl } from './parts/VolumeControl';
 
+import '../../styles/variables.less';
 import './index.less';
 import './preset.less';
 

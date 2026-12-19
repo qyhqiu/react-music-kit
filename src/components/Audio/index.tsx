@@ -16,6 +16,7 @@ import { AudioControlsPreset } from './presets/ControlsPreset';
 import { AudioIconPreset } from './presets/IconPreset';
 import { AudioProgressPreset } from './presets/ProgressPreset';
 
+import '../../styles/variables.less';
 import './index.less';
 import './preset.less';
 

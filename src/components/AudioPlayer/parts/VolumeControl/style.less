@@ -37,19 +37,22 @@
 .ant-slider.ant-slider-vertical.volume_slider {
   .ant-slider-track {
     border-radius: 3px;
-    background: var(--music-kit-slider-track);
+    background: var(--music-kit-slider-track, #c71721);
   }
 
   .ant-slider-handle {
     &::after {
       box-shadow: 0 0 0 var(--ant-slider-handle-line-width)
-        var(--music-kit-slider-handle);
+        var(--music-kit-slider-handle, #c71721);
     }
 
     &:hover:not(.ant-slider-handle-disabled)::after,
     &:focus:not(.ant-slider-handle-disabled)::after,
     &:active:not(.ant-slider-handle-disabled)::after {
-      outline-color: var(--music-kit-slider-handle-hover);
+      outline-color: var(
+        --music-kit-slider-handle-hover,
+        rgba(255, 87, 31, 0.218)
+      );
     }
   }
 }

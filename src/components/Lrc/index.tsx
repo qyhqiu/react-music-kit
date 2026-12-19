@@ -1,11 +1,4 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import classNames from 'classnames';
 
@@ -13,6 +6,7 @@ import BScroll from '@better-scroll/core';
 import MouseWheel from '@better-scroll/mouse-wheel';
 import { findLyricIndex, parseLRC } from 'lyric-kit';
 
+import '../../styles/variables.less';
 import './style.less';
 
 // 用户停止手动滚动多久后恢复自动滚动（毫秒）
