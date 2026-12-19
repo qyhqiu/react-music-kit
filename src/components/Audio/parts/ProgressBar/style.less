@@ -1,0 +1,60 @@
+.audio-progress-wrapper {
+  position: relative;
+  margin: 0 5px;
+
+  .audio-buffer-progress-wrapper {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    z-index: 0;
+  }
+
+  .audio-buffer-progress {
+    width: 100%;
+    margin: 0;
+  }
+
+  .ant-slider.progress_slider {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    width: 370px;
+    // 必须将轨道的背景色设透明，否则会挡住底部的缓冲条
+    .ant-slider-rail {
+      height: 3px;
+      border-radius: 3px;
+      background-color: transparent;
+    }
+
+    .ant-slider-track {
+      height: 3px;
+      border-radius: 3px;
+      background: var(--music-kit-slider-track);
+    }
+
+    .ant-slider-handle {
+      &::after {
+        box-shadow: 0 0 0 var(--ant-slider-handle-line-width)
+          var(--music-kit-slider-handle);
+      }
+
+      &:hover:not(.ant-slider-handle-disabled)::after,
+      &:focus:not(.ant-slider-handle-disabled)::after,
+      &:active:not(.ant-slider-handle-disabled)::after {
+        outline-color: var(--music-kit-slider-handle-hover);
+      }
+    }
+  }
+
+  &:hover .ant-slider.progress_slider .ant-slider-rail {
+    background-color: rgba(0, 0, 0, 0.03);
+  }
+}

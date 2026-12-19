@@ -1,0 +1,221 @@
+.playing_wave {
+  position: relative;
+  width: 20px;
+  height: 16px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.playing_wave_small {
+  width: 20px;
+  height: 16px;
+  line-height: 14px;
+}
+
+.playing_wave_middle {
+  width: 22px;
+  height: 18px;
+  line-height: 16px;
+}
+
+.playing_wave_large {
+  width: 24px;
+  height: 20px;
+  line-height: 18px;
+}
+
+.playing_wave span {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  background: var(--music-kit-primary-color);
+}
+
+/* 对应原 less 的 .playing_wave span { &_large {} } */
+.playing_wave span_large {
+  width: 3px;
+}
+
+/* ---------- side1 ---------- */
+.side1 {
+  left: 2px;
+  height: 6px;
+  animation: first-data-v-0255abaa 1s linear infinite;
+}
+
+.side1_middle {
+  left: 2px;
+  height: 8px;
+  animation: first-data-v-0255abaa-middle 1s linear infinite;
+}
+
+.side1_large {
+  left: 4px;
+  height: 10px;
+  animation: first-data-v-0255abaa-large 1s linear infinite;
+}
+
+/* ---------- side2 ---------- */
+.side2 {
+  left: 6px;
+  height: 4px;
+  animation: second-data-v-0255abaa 1s linear infinite;
+}
+
+.side2_middle {
+  left: 6px;
+  height: 6px;
+  animation: second-data-v-0255abaa-middle 1s linear infinite;
+}
+
+.side2_large {
+  left: 8px;
+  height: 8px;
+  animation: second-data-v-0255abaa-large 1s linear infinite;
+}
+
+/* ---------- side3 ---------- */
+.side3 {
+  left: 10px;
+  height: 6px;
+  animation: middle-data-v-0255abaa 1s linear infinite;
+}
+
+.side3_middle {
+  left: 10px;
+  height: 8px;
+  animation: middle-data-v-0255abaa-middle 1s linear infinite;
+}
+
+.side3_large {
+  left: 12px;
+  height: 10px;
+  animation: middle-data-v-0255abaa-large 1s linear infinite;
+}
+
+/* ---------- 播放状态 ---------- */
+.plaing_now {
+  animation-play-state: running;
+}
+
+.pause {
+  animation-play-state: paused;
+}
+
+/* ---------- keyframes ---------- */
+@keyframes first-data-v-0255abaa {
+  0% {
+    height: 6px;
+  }
+  56% {
+    height: 10px;
+  }
+  to {
+    height: 8px;
+  }
+}
+
+@keyframes first-data-v-0255abaa-middle {
+  0% {
+    height: 8px;
+  }
+  56% {
+    height: 12px;
+  }
+  to {
+    height: 10px;
+  }
+}
+
+@keyframes first-data-v-0255abaa-large {
+  0% {
+    height: 10px;
+  }
+  56% {
+    height: 14px;
+  }
+  to {
+    height: 12px;
+  }
+}
+
+@keyframes second-data-v-0255abaa {
+  0% {
+    height: 4px;
+  }
+  28% {
+    height: 6px;
+  }
+  80% {
+    height: 12px;
+  }
+  to {
+    height: 6px;
+  }
+}
+
+@keyframes second-data-v-0255abaa-middle {
+  0% {
+    height: 6px;
+  }
+  28% {
+    height: 8px;
+  }
+  80% {
+    height: 14px;
+  }
+  to {
+    height: 8px;
+  }
+}
+
+@keyframes second-data-v-0255abaa-large {
+  0% {
+    height: 8px;
+  }
+  28% {
+    height: 10px;
+  }
+  80% {
+    height: 16px;
+  }
+  to {
+    height: 10px;
+  }
+}
+
+@keyframes middle-data-v-0255abaa {
+  0% {
+    height: 10px;
+  }
+  56% {
+    height: 8px;
+  }
+  to {
+    height: 6px;
+  }
+}
+
+@keyframes middle-data-v-0255abaa-middle {
+  0% {
+    height: 12px;
+  }
+  56% {
+    height: 10px;
+  }
+  to {
+    height: 8px;
+  }
+}
+
+@keyframes middle-data-v-0255abaa-large {
+  0% {
+    height: 14px;
+  }
+  56% {
+    height: 12px;
+  }
+  to {
+    height: 10px;
+  }
+}

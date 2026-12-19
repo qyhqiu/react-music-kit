@@ -1,0 +1,25 @@
+import type { MediaErrorReason } from './media-basic';
+
+/** 通用媒体层（audio/video 共用）的可配置项 —— 纯配置，无状态 */
+export interface IMediaConfig {
+  src?: string;
+  /**
+   * 使用 Web Audio API AnalyserNode 的图谱（分析）功能，通常必须设置 crossOrigin 属性（通常为 anonymous）且资源服务器支持 CORS，否则分析器可能读不到数据，甚至会导致声音被静音
+   */
+  crossOrigin?: '' | 'anonymous' | 'use-credentials';
+  /** 是否自动播放（受浏览器策略限制，且会接管切源后的自动播放） */
+  autoPlay?: boolean;
+  loop?: boolean;
+  volume?: number;
+  muted?: boolean;
+  playbackRate?: number;
+  preservesPitch?: boolean;
+  /**
+   * 预加载策略，默认 "auto"。
+   * 注意：autoPlay 为 true 时内部会自动把 "none" 提升为 "auto"，
+   * 避免「禁用预加载 → canplay 不触发 → 首次自动播放静默失败」。
+   */
+  preload?: 'none' | 'metadata' | 'auto';
+  onError?: (code: MediaErrorReason, reason: string) => void;
+  onTimeUpdate?: (time: number) => void;
+}

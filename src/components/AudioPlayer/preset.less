@@ -1,0 +1,52 @@
+.preset-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  position: relative;
+  max-width: 1640px;
+  margin: 0 auto;
+  background: #fff;
+
+  .flex-c {
+    display: flex;
+    align-items: center;
+  }
+
+  .flex-c.left {
+    position: relative;
+    flex-shrink: 0;
+    width: 460px;
+  }
+
+  .info_con {
+    justify-content: space-between;
+    width: 370px;
+    margin-bottom: 11px;
+  }
+
+  .flex-c.middle .play_toggle {
+    margin: 0 31px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .flex-c.right {
+    flex-shrink: 0;
+    color: #666;
+    max-width: 460px;
+
+    .audio-play_list_control {
+      margin-left: 28px;
+    }
+
+    .audio-playback_rate_control {
+      margin-left: 31px;
+    }
+
+    .audio-volume_control_wrap {
+      margin-left: 28px;
+    }
+  }
+}

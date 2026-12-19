@@ -1,0 +1,71 @@
+.audio-playback_rate_control {
+  width: fit-content;
+  position: relative;
+  flex-shrink: 0;
+  height: 24px;
+  font-size: 12px;
+  line-height: 18px;
+  border: 1px solid #666;
+  border-radius: 13px;
+  color: var(--music-kit-primary-color);
+  display: flex;
+  align-items: center;
+
+  .txt {
+    display: inline-block;
+    margin-left: 9px;
+    vertical-align: middle;
+    width: 30px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .bar_icon_arrow_ {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+  }
+
+  .playback_rate_out {
+    position: absolute;
+    bottom: 100%;
+    left: -58px;
+    z-index: 10000;
+    display: none;
+    padding-bottom: 15px;
+
+    .items {
+      width: 124px;
+      padding: 5px 0;
+      background: #fff;
+      box-shadow: 0 4px 20px 0 rgb(65 67 70 / 8%);
+
+      li {
+        height: 42px;
+        padding-left: 18px;
+        color: var(--music-kit-primary-color);
+        font-size: 14px;
+        line-height: 42px;
+        cursor: pointer;
+
+        &.active {
+          font-weight: 600;
+          background: var(--music-kit-button-primary);
+          color: #f0f0f0;
+        }
+
+        &:hover:not(.active) {
+          background: #f5f5f5;
+        }
+      }
+    }
+  }
+
+  &.disabled {
+    border-color: #999;
+  }
+
+  &:hover:not(.disabled) .playback_rate_out {
+    display: flex;
+  }
+}

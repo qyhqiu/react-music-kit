@@ -1,0 +1,110 @@
+---
+title: KaraokeLyric 卡拉OK歌词
+order: 3
+nav:
+  title: 组件
+  order: 1
+group:
+  title: 歌词
+  order: 2
+---
+
+# KaraokeLyric 卡拉 OK 歌词
+
+## 何时使用
+
+`KaraokeLyric` 是 **KTV 逐字歌词组件**：解析 YRC 格式歌词原文，以「当前行 + 下一行」双槽位布局展示，当前行内按字级物理进度驱动**逐字渐变填充与火花跟唱光标**，营造 KTV 舞台式跟唱体验。
+
+- **双行舞台布局**：第一槽位放当前行（逐字进度 + 火花），第二槽位放下一行（静态占位），行切换由播放进度自动驱动
+- **逐字物理进度**：每个字按自身时长占整行的物理宽度比例（flex-grow 权重），进度条、文字填充、火花位置、星星平移全部基于同一进度值，**绝无延迟**
+- **火花跟唱光标**：当前字进度 0~1 之间时，火花（`ProgressSpark`，含星星点缀与动画）通过 `--progress` 精准定位在进度条尾部
+- **零外部滚动依赖**：固定双行展示，不需要 BetterScroll；切歌即切换槽位内容
+- **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
+
+适合全屏 / 竖屏的沉浸式 KTV 跟唱歌词页。如果需要完整歌词列表滚动，请使用 [Yrc](../Yrc/README.md) 或 [Lrc](../Lrc/README.md)。
+
+## 代码演示
+
+### 基础用法
+
+传入 YRC 歌词原文与高精度播放时间（毫秒）。下面的示例用 `setInterval` 模拟 `currentTimeMs` 前进，展示当前行逐字高亮、下一行占位与行切换；实际项目中通常由父组件订阅 `usePlaybackTimeStore` 后传入。
+
+<code src="./demo/basic.tsx"></code>
+
+### 手动控制进度
+
+组件完全受 `currentTimeMs` 驱动：暂停时间推进或拖动进度条改变 `currentTimeMs`，歌词会立即跟随定位与更新逐字进度。
+
+<code src="./demo/manual.tsx"></code>
+
+### 配合 AudioPlayer 使用
+
+实际项目中将 `usePlaybackTimeStore(selectPlaybackTimeMs)` 的高精度时间传给 `currentTimeMs`，切歌时 `useAudioPlayer` 会自动重置时间 store：
+
+<code src="./demo/with-player.tsx"></code>
+
+## API
+
+| 参数            | 说明                                                                                                           | 类型                  | 默认值 |
+| --------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
+| `lyric`         | YRC 歌词原文；变化时重置槽位与进度（切歌场景直接换值即可）                                                     | `string \| undefined` | `""`   |
+| `currentTimeMs` | 高精度播放时间（毫秒），用于定位当前行与逐字进度；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入 | `number`              | `0`    |
+| `className`     | 追加到容器 `.karaoke-lyric-container` 上的类名                                                                 | `string`              | `""`   |
+
+### 类型定义
+
+```ts
+export interface KaraokeLyricProps {
+  /** 歌词原文（YRC 格式） */
+  lyric: string | undefined;
+  /** 高精度播放时间（毫秒） */
+  currentTimeMs: number;
+  /** 额外类名 */
+  className?: string;
+}
+```
+
+## 说明
+
+### 目录结构
+
+| 文件                                   | 职责                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------- |
+| [index.tsx](index.tsx)                 | 组件主体：解析 YRC、定位当前行、组装「当前行 + 下一行」双槽位                |
+| [CurrentLine.tsx](CurrentLine.tsx)     | 当前行：字级物理权重计算、行进度累计、逐字 `--progress` 写入、火花与星星挂载 |
+| [NextLine.tsx](NextLine.tsx)           | 下一行：静态占位（进度条 invisible，保证与上方文字对齐）                     |
+| [ProgressSpark.tsx](ProgressSpark.tsx) | 火花跟唱光标：光芒射线 + 核心，由 `--progress` 定位在进度条尾部              |
+
+### 双槽位布局与行切换
+
+`currentIndex` 由 `findLyricIndex(list, currentTimeMs)` 按毫秒级时间定位（时间来自外部 prop），并用 `Math.max(0, idx)` 兜底（所以尚未到达第一行时也展示第一行）：第一槽位渲染 `CurrentLine`（当前行），第二槽位渲染 `NextLine`（下一行）；行号变化时两个槽位内容随之切换，无滚动动画、无 BetterScroll 依赖。
+
+### 字级物理权重（`--grow-ratio`）
+
+每个字在整行中的**物理宽度占比** = 该字时长 / 整行时长，以 `--grow-ratio` CSS 变量写入 `flex-grow`——字唱得越久占位越宽，进度条、文字、火花的横向推进与真实演唱节奏严格同步（时长数据缺失时退化为均分权重）。
+
+### 行进度与火花定位（`--progress`）
+
+- 行进度按「已唱完的字累计权重 + 当前字内进度 × 当前字权重」精确计算，钳制 0~1
+- 每个字的扫过进度由 `getWordSweepProgress(w, w.startTime, currentTime)` 计算，写入字的 `--progress`
+- **火花只在 `0 < progress < 1` 时渲染**，位置同样由 `--progress` 驱动——进度条尾部与火花零延迟同步，无 React 中间状态
+
+### 渲染性能
+
+`CurrentLine` / `NextLine` / `ProgressSpark` 均为 `memo` 组件；高频 `currentTime` 更新只影响当前行组件，下一行内容不变时命中 memo。
+
+### 使用场景
+
+1. **KTV 跟唱**：配合 `AudioPlayer` / `useAudioPlayer`，从 `react-music-kit/hooks` 的 `usePlaybackTimeStore(selectPlaybackTimeMs)` 订阅毫秒时间后传入，YRC 歌词存在时优先展示舞台式双行跟唱
+2. **沉浸式歌词页**：双行 + 火花 + 星星的组合适合全屏歌词场景；列表滚动场景请用 [Yrc](../Yrc/README.md) / [Lrc](../Lrc/README.md)
+3. **MV / 歌词竖屏**：无滚动依赖，天然适配窄高容器
+
+### 注意事项
+
+- **时间由外部传入**：组件接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
+- **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 在 `currentSong?.id` 变化时强制 `reset()` 时间 store——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
+- **逐字效果依赖逐字时间轴**：YRC 原文必须带每字时间信息，否则权重退化为均分、逐字进度失效（仍可展示）
+- **固定双行、无手动滚动**：本组件没有滚动容器与用户滚动打断逻辑，展示范围就是两行；需要完整歌词滚动请用 [Yrc](../Yrc/README.md)
+- **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 变量由组件样式消费，引入组件即自动带样式
+- **解析容错**：`parseYRC` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃
+- **SSR 安全**：解析与定位均为纯计算（`useMemo`），无浏览器 API 依赖，服务端渲染安全

@@ -1,0 +1,19 @@
+import React from 'react';
+import { PlayButton } from '../parts/PlayButton';
+import { ProgressBar } from '../parts/ProgressBar';
+import { RateControl } from '../parts/RateControl';
+import { TimeDisplay } from '../parts/TimeDisplay';
+import { VolumeControl } from '../parts/VolumeControl';
+
+export const AudioControlsPreset: React.FC = () => (
+  <div
+    className="audio-controls-preset"
+    style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
+  >
+    <PlayButton />
+    <ProgressBar />
+    <TimeDisplay />
+    <VolumeControl />
+    <RateControl />
+  </div>
+);

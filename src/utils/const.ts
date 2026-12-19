@@ -1,0 +1,44 @@
+import { PlayMode } from '../types';
+
+// 播放模式配置：点击播放模式图标按顺序循环切换
+export const PLAYMODES: { key: PlayMode; title: string; icon: string }[] = [
+  { key: 'single', title: '单曲循环', icon: 'icon-bar_icon_repeat_' },
+  { key: 'loop', title: '循环播放', icon: 'icon-bar_icon_loop_' },
+  { key: 'order', title: '顺序播放', icon: 'icon-bar_icon_list_' },
+  { key: 'random', title: '随机播放', icon: 'icon-bar_icon_random_' },
+];
+
+// 列表为空时的占位封面
+export const EMPTY_COVER =
+  'data:image/png;base64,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';
+
+const escapeRegExp = (str: string) =>
+  str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * @description 从 url 中获取指定 query 参数的值
+ * @param name 参数名
+ * @param url 目标 url，默认为当前页面 location.search
+ * @returns 参数值，不存在时返回空字符串
+ */
+export const getQueryParams = (name: string, url?: string): string => {
+  const rawQuery =
+    url ?? (typeof window === 'undefined' ? '' : window.location.search);
+  // 取第一个 "?" 之后的内容作为 query 串
+  // 注意：参数值中可能包含未编码的 "?"（如 ?redirect=http://x.com?a=1），
+  // 按最后一个 "?" 切分会把前面的参数全部丢掉
+  const queryStart = rawQuery.indexOf('?');
+  const query = queryStart === -1 ? rawQuery : rawQuery.slice(queryStart + 1);
+  const reg = new RegExp(`(^|&)${escapeRegExp(name)}=([^&]*)(&|$)`);
+  const matched = query.match(reg);
+
+  if (matched === null) return '';
+
+  try {
+    return decodeURIComponent(matched[2].replace(/\+/g, ' '));
+  } catch (error) {
+    return matched[2];
+  }
+};
+
+export const isDebug = getQueryParams('debug') === 'true';

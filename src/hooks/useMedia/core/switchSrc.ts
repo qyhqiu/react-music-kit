@@ -1,0 +1,371 @@
+import { type Dispatch, type SetStateAction } from 'react';
+
+import type {
+  BufferedRange,
+  MediaErrorReason,
+  SourceAdapter,
+  SourceAdapterContext,
+  SourceAdapterHandle,
+  SourceType,
+} from '../../../types';
+import { isDebug } from '../../../utils/const';
+import {
+  EXPECT_ABORT_MS,
+  RATE_ENFORCE_EVENTS,
+  RATE_ENFORCE_INTERVAL_MS,
+  RATE_ENFORCE_TRIES,
+  RATE_EPSILON,
+  SWITCH_CANPLAY_FALLBACK_MS,
+} from '../constants';
+import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
+import { createHlsSourceAdapter } from '../utils/hlsAdapter';
+import { resolvePreload, type PreloadMode } from '../utils/preload';
+
+export type SwitchSrcDeps = {
+  getEl: () => HTMLMediaElement | null;
+  mountedRef: React.RefObject<boolean>;
+  latestPropsRef: React.RefObject<LatestMediaProps>;
+  preloadRef: React.RefObject<PreloadMode>;
+  seekingRef: React.RefObject<boolean>;
+  isSwitchingSrcRef: React.RefObject<boolean>;
+  pendingCanPlayRef: React.RefObject<(() => void) | null>;
+  switchTimerRef: React.RefObject<ReturnType<typeof setTimeout> | null>;
+  rateEnforceCleanupRef: React.RefObject<(() => void) | null>;
+  playPendingRef: React.RefObject<Promise<void> | null>;
+  markExpectAbort: (ms?: number) => void;
+  setSeeking: Dispatch<SetStateAction<boolean>>;
+  setCurrentTime: Dispatch<SetStateAction<number>>;
+  setDuration: Dispatch<SetStateAction<number>>;
+  setBuffered: Dispatch<SetStateAction<BufferedRange[]>>;
+  setEnded: Dispatch<SetStateAction<boolean>>;
+  setPlaying: Dispatch<SetStateAction<boolean>>;
+  setBuffering: Dispatch<SetStateAction<boolean>>;
+  setIsLive: Dispatch<SetStateAction<boolean>>;
+  setIsReady: Dispatch<SetStateAction<boolean>>;
+
+  sourceAdapterRef: React.RefObject<SourceAdapter | undefined>;
+  sourceTypeRef: React.RefObject<SourceType>;
+  attachSeqRef: React.RefObject<number>;
+  destroySourceRef: React.RefObject<(() => void) | null>;
+  currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
+  adapterIsLiveRef: React.RefObject<boolean>;
+  hasSourceRef: React.RefObject<boolean>;
+  onErrorRef: React.RefObject<
+    ((reason: MediaErrorReason, message: string) => void) | undefined
+  >;
+  isAtLiveEdgeRef: React.RefObject<boolean>;
+  liveEdgeTimeRef: React.RefObject<number>;
+  setSeekable: Dispatch<SetStateAction<BufferedRange[]>>;
+  setIsAtLiveEdge: Dispatch<SetStateAction<boolean>>;
+};
+
+export type SwitchSrcOptions = {
+  onSrcChange?: (src: string) => void;
+};
+
+/**
+ * 切源统一流程：
+ *
+ *  清理上一轮 → 复位源引用 → 判定续播意图 → 停止旧源并复位 UI 状态
+ *    → 选择适配器 → 设置 preload
+ *    → 适配器路径（HLS 等，不直接赋 el.src，交给 adapter 接管）
+ *    → 原生路径（直接 el.src = src）
+ *    → afterAttach：应用属性 + 倍速纠偏 + 等 canplay/超时兜底后尝试自动播放
+ */
+export function createSwitcher(deps: SwitchSrcDeps) {
+  const {
+    getEl,
+    mountedRef,
+    latestPropsRef,
+    preloadRef,
+    seekingRef,
+    isSwitchingSrcRef,
+    pendingCanPlayRef,
+    switchTimerRef,
+    rateEnforceCleanupRef,
+    playPendingRef,
+    isAtLiveEdgeRef,
+    liveEdgeTimeRef,
+    attachSeqRef,
+    destroySourceRef,
+    currentSourceHandleRef,
+    hasSourceRef,
+    adapterIsLiveRef,
+    sourceAdapterRef,
+    sourceTypeRef,
+    onErrorRef,
+    markExpectAbort,
+    setSeeking,
+    setCurrentTime,
+    setDuration,
+    setBuffered,
+    setEnded,
+    setPlaying,
+    setBuffering,
+    setIsLive,
+    setIsReady,
+    setSeekable,
+    setIsAtLiveEdge,
+  } = deps;
+
+  // —— 选择源适配器（返回 undefined 表示走原生加载）——
+  function pickAdapter(
+    src: string,
+    el: HTMLMediaElement,
+  ): SourceAdapter | undefined {
+    if (sourceAdapterRef.current) return sourceAdapterRef.current;
+
+    const type = sourceTypeRef.current ?? 'auto';
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(src);
+    if (type !== 'hls' && !(type === 'auto' && isHlsUrl)) return undefined;
+
+    const canNative =
+      typeof el.canPlayType === 'function' &&
+      el.canPlayType('application/vnd.apple.mpegurl') !== '';
+
+    // 强制 hls，或浏览器无法原生播 HLS（Safari 之外）时用 hls.js
+    if (type === 'hls' || !canNative) return createHlsSourceAdapter();
+
+    return undefined; // 原生可播 HLS（Safari）
+  }
+
+  return function switchSrcInternal(
+    nextSrc: string,
+    autoPlayOpt?: boolean,
+    opts?: SwitchSrcOptions,
+  ) {
+    const el = getEl();
+    if (!el) return;
+
+    // —— 1. 清理上一轮 ——
+    if (pendingCanPlayRef.current) {
+      el.removeEventListener('canplay', pendingCanPlayRef.current);
+      pendingCanPlayRef.current = null;
+    }
+    if (switchTimerRef.current) {
+      clearTimeout(switchTimerRef.current);
+      switchTimerRef.current = null;
+    }
+    if (rateEnforceCleanupRef.current) {
+      rateEnforceCleanupRef.current();
+      rateEnforceCleanupRef.current = null;
+    }
+
+    // —— 2. 源引用复位 ——
+    attachSeqRef.current += 1;
+    const attachSeq = attachSeqRef.current;
+    destroySourceRef.current?.();
+    destroySourceRef.current = null;
+    currentSourceHandleRef.current = null;
+    hasSourceRef.current = false;
+    adapterIsLiveRef.current = false;
+
+    // —— 3. 判定续播意图 ——
+    const wasPlaying = !el.paused && !el.ended;
+    const shouldAutoPlay = autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
+
+    // —— 4. 停止旧源 + 复位 UI 状态 ——
+    playPendingRef.current = null;
+    el.pause();
+    markExpectAbort(EXPECT_ABORT_MS);
+    isSwitchingSrcRef.current = true;
+
+    setSeeking(false);
+    seekingRef.current = false;
+
+    el.removeAttribute('src');
+    el.load();
+
+    setCurrentTime(0);
+    setDuration(0);
+    setBuffered([]);
+    setEnded(false);
+    setPlaying(false);
+    setBuffering(false);
+    setIsLive(false);
+    setIsReady(false);
+    setSeekable([]);
+    setIsAtLiveEdge(false);
+    isAtLiveEdgeRef.current = false;
+    liveEdgeTimeRef.current = 0;
+
+    opts?.onSrcChange?.(nextSrc);
+
+    // 清空源：直接收尾
+    if (!nextSrc) {
+      applyLatestProps(el, latestPropsRef.current);
+      isSwitchingSrcRef.current = false;
+      return;
+    }
+
+    // —— 5. 共享工具 ——
+    const setLive = (live: boolean) => {
+      adapterIsLiveRef.current = live;
+      setIsLive(live);
+      if (live) setDuration(0);
+    };
+
+    const applyHandle = (handle?: SourceAdapterHandle | void) => {
+      const h = (handle ?? null) as SourceAdapterHandle | null;
+      currentSourceHandleRef.current = h;
+      destroySourceRef.current = h?.destroy ?? null;
+      if (h && typeof h.isLive === 'boolean') setLive(h.isLive);
+      hasSourceRef.current = true;
+    };
+
+    // 切歌后倍速纠偏：浏览器在切源过程中可能把 playbackRate 复位为 1
+    const enforceRateAfterSwitch = () => {
+      const enforce = () => {
+        const cur = getEl();
+        if (!cur || cur !== el) return;
+        const expected = latestPropsRef.current.playbackRate;
+        if (Math.abs(cur.playbackRate - expected) > RATE_EPSILON) {
+          cur.defaultPlaybackRate = expected;
+          cur.playbackRate = expected;
+        }
+      };
+      enforce();
+
+      const handlers: Array<() => void> = [];
+      RATE_ENFORCE_EVENTS.forEach((ev) => {
+        const h = () => enforce();
+        handlers.push(h);
+        el.addEventListener(ev, h, { once: true });
+      });
+
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries += 1;
+        enforce();
+        if (tries >= RATE_ENFORCE_TRIES) clearInterval(timer);
+      }, RATE_ENFORCE_INTERVAL_MS);
+
+      return () => {
+        handlers.forEach((h, i) =>
+          el.removeEventListener(RATE_ENFORCE_EVENTS[i], h),
+        );
+        clearInterval(timer);
+      };
+    };
+
+    // 统一用 hasSourceRef 判定（适配器路径 el.src 为空，不能依赖 el.src）
+    const tryAutoPlay = () => {
+      if (!shouldAutoPlay || !hasSourceRef.current) {
+        isSwitchingSrcRef.current = false;
+        return;
+      }
+
+      applyLatestProps(el, latestPropsRef.current);
+      el.play()
+        .catch((e: DOMException) => {
+          if (!mountedRef.current) return;
+          if (e.name === 'NotAllowedError') {
+            if (isDebug) console.warn('[Media] 切歌自动播放被拦截');
+            setPlaying(false);
+          } else if (e.name !== 'AbortError') {
+            if (isDebug) console.warn('切歌自动播放失败', e);
+            setPlaying(false);
+          }
+        })
+        .finally(() => {
+          // 无论成功失败，等 play 落定后再复位，外部意图同步在此之前仍被拦截
+          isSwitchingSrcRef.current = false;
+        });
+    };
+
+    const handleCanPlayForSwitch = () => {
+      el.removeEventListener('canplay', handleCanPlayForSwitch);
+      if (pendingCanPlayRef.current === handleCanPlayForSwitch) {
+        pendingCanPlayRef.current = null;
+      }
+      if (switchTimerRef.current) {
+        clearTimeout(switchTimerRef.current);
+        switchTimerRef.current = null;
+      }
+      tryAutoPlay();
+    };
+
+    // 源可用后：应用属性 + 倍速纠偏 + 等可播以自动播放
+    const afterAttach = () => {
+      if (attachSeq !== attachSeqRef.current) return;
+
+      applyLatestProps(el, latestPropsRef.current);
+      rateEnforceCleanupRef.current = enforceRateAfterSwitch();
+
+      // 已经能播（如缓存命中）：直接尝试
+      if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+        tryAutoPlay();
+        return;
+      }
+
+      // 否则等 canplay，或超时兜底
+      pendingCanPlayRef.current = handleCanPlayForSwitch;
+      el.addEventListener('canplay', handleCanPlayForSwitch, { once: true });
+      switchTimerRef.current = setTimeout(() => {
+        switchTimerRef.current = null;
+        tryAutoPlay();
+      }, SWITCH_CANPLAY_FALLBACK_MS);
+    };
+
+    // —— 6. 统一预加载 ——
+    el.preload = resolvePreload(preloadRef.current, shouldAutoPlay);
+
+    const adapter = pickAdapter(nextSrc, el);
+
+    // ============ 适配器路径（HLS 等：源由适配器接管，不直接给 el.src 赋值）============
+    if (adapter) {
+      let adapterFailed = false;
+      const ctx: SourceAdapterContext = {
+        setLive,
+        emitError: (code, message) => {
+          adapterFailed = true;
+          onErrorRef.current?.(code, message ?? 'source adapter error');
+        },
+      };
+
+      let res: SourceAdapterHandle | void | Promise<SourceAdapterHandle | void>;
+      try {
+        res = adapter(el, nextSrc, ctx);
+      } catch (err) {
+        isSwitchingSrcRef.current = false;
+        onErrorRef.current?.('MEDIA_ERR_SRC_NOT_SUPPORTED', String(err));
+        return;
+      }
+
+      const attach = (handle?: SourceAdapterHandle | void) => {
+        if (attachSeq !== attachSeqRef.current || el !== getEl()) {
+          (handle as SourceAdapterHandle | undefined)?.destroy?.();
+          return;
+        }
+
+        // 适配器已明确报错（hls.js 未安装 / 不支持 HLS 等）：不要误判为有源
+        if (adapterFailed) {
+          isSwitchingSrcRef.current = false;
+          return;
+        }
+
+        applyHandle(handle);
+        afterAttach();
+      };
+
+      if (res && typeof (res as Promise<unknown>).then === 'function') {
+        (res as Promise<SourceAdapterHandle | void>)
+          .then(attach)
+          .catch((err) => {
+            if (attachSeq !== attachSeqRef.current) return;
+            isSwitchingSrcRef.current = false;
+            onErrorRef.current?.('MEDIA_ERR_SRC_NOT_SUPPORTED', String(err));
+          });
+      } else {
+        attach(res as SourceAdapterHandle | void);
+      }
+      return;
+    }
+
+    // ============ 原生路径 ============
+    el.src = nextSrc;
+    el.load();
+    hasSourceRef.current = true;
+    afterAttach();
+  };
+}

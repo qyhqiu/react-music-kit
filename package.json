@@ -1,0 +1,129 @@
+{
+  "name": "react-music-kit",
+  "version": "0.0.1",
+  "description": "基于 React + Zustand 5 的网页音视频播放器组件库。内置「通用媒体层 `useMedia` → 特化 Hook（`useAudio`）→ 通用 UI（`Audio`）→ 业务 Hook（`useAudioPlayer`）→ 业务 UI（`AudioPlayer`）」多层播放器体系，支持直播流（HLS/DVR）、封面频谱可视化、LRC / YRC / KTV 逐字歌词。",
+  "homepage": "https://github.com/qyhqiu/react-music-kit#readme",
+  "bugs": {
+    "url": "https://github.com/qyhqiu/react-music-kit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qyhqiu/react-music-kit.git"
+  },
+  "license": "MIT",
+  "author": "qyhqiu",
+  "sideEffects": [
+    "**/*.css",
+    "**/*.less"
+  ],
+  "exports": {
+    ".": {
+      "types": "./esm/index.d.ts",
+      "import": "./esm/index.js",
+      "default": "./esm/index.js"
+    },
+    "./Audio": {
+      "types": "./esm/components/Audio/index.d.ts",
+      "import": "./esm/components/Audio/index.js",
+      "default": "./esm/components/Audio/index.js"
+    },
+    "./AudioPlayer": {
+      "types": "./esm/components/AudioPlayer/index.d.ts",
+      "import": "./esm/components/AudioPlayer/index.js",
+      "default": "./esm/components/AudioPlayer/index.js"
+    },
+    "./Icon": {
+      "types": "./esm/components/Icon/index.d.ts",
+      "import": "./esm/components/Icon/index.js",
+      "default": "./esm/components/Icon/index.js"
+    },
+    "./hooks": {
+      "types": "./esm/hooks/index.d.ts",
+      "import": "./esm/hooks/index.js",
+      "default": "./esm/hooks/index.js"
+    },
+    "./selectors": {
+      "types": "./esm/selectors/index.d.ts",
+      "import": "./esm/selectors/index.js",
+      "default": "./esm/selectors/index.js"
+    },
+    "./esm/*": "./esm/*",
+    "./package.json": "./package.json"
+  },
+  "main": "esm/index.js",
+  "module": "esm/index.js",
+  "types": "esm/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "Audio": [
+        "./esm/components/Audio/index.d.ts"
+      ],
+      "AudioPlayer": [
+        "./esm/components/AudioPlayer/index.d.ts"
+      ],
+      "Icon": [
+        "./esm/components/Icon/index.d.ts"
+      ],
+      "hooks": [
+        "./esm/hooks/index.d.ts"
+      ],
+      "selectors": [
+        "./esm/selectors/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "esm",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "father build && node scripts/build-css.mjs",
+    "build:watch": "father dev",
+    "dev": "dumi dev",
+    "docs:build": "dumi build",
+    "docs:preview": "dumi preview",
+    "doctor": "father doctor",
+    "lint": "npm run lint:es && npm run lint:css",
+    "lint:css": "stylelint \"{src,test}/**/*.{css,less}\"",
+    "lint:es": "eslint \"{src,test}/**/*.{js,jsx,ts,tsx}\"",
+    "prepare": "husky install && dumi setup",
+    "prepublishOnly": "father doctor && npm run build",
+    "start": "npm run dev"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.29.20",
+    "@better-scroll/core": "^2.5.1",
+    "@better-scroll/mouse-wheel": "^2.5.1",
+    "@better-scroll/scroll-bar": "^2.5.1",
+    "classnames": "^2.5.1",
+    "lyric-kit": "^0.7.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@umijs/lint": "^4.7.46",
+    "dumi": "^2.4.59",
+    "eslint": "^8.57.1",
+    "father": "^4.6.45",
+    "husky": "^8.0.3",
+    "less": "^4.9.1",
+    "lint-staged": "^13.3.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "prettier-plugin-packagejson": "^3.1.0",
+    "stylelint": "^14.16.1"
+  },
+  "peerDependencies": {
+    "antd": "^6.7.4",
+    "hls.js": "^1.7.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

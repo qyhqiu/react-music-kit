@@ -1,0 +1,44 @@
+// 歌词
+.lyric-yrc-container {
+  position: relative;
+  height: 429px;
+  margin-top: 48px;
+  overflow: hidden;
+  color: #666;
+  line-height: 24px;
+
+  .lyric-line {
+    color: #666;
+    white-space: pre-wrap;
+
+    &.active {
+      font-weight: bolder;
+    }
+
+    .line-word {
+      position: relative;
+      display: inline-block;
+
+      &::after {
+        content: attr(data-text); /* 直接读取 data-text 的内容 */
+        position: absolute;
+        top: 0;
+        left: 0;
+
+        color: var(--music-kit-primary-color); /* 高亮颜色 */
+        white-space: nowrap; /* 防止高亮文字换行错位 */
+
+        /* 初始状态默认全部隐藏 */
+        clip-path: inset(0 100% 0 0);
+        /* 动态裁切：利用 CSS 变量 --progress (0 到 1) */
+        clip-path: inset(0 calc(100% - var(--progress) * 100%) 0 0);
+
+        /* 性能优化 */
+        will-change: clip-path;
+        pointer-events: none;
+
+        transition: clip-path 0.08s linear;
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+---
+title: react-music-kit
+hero:
+  title: react-music-kit
+  description: 基于 React 19 + Zustand 5 的网页音视频播放器组件库，内置音频/视频播放 Hack、播放列表、直播 HLS/DVR、逐字歌词与频谱可视化能力
+  actions:
+    - text: 快速上手
+      link: /guide
+    - text: 组件文档
+      link: /components/audio-player
+features:
+  - title: AudioPlayer
+    emoji: 🎧
+    description: 业务级完整播放器，内置播放列表、播放模式、取链 service、倍速/音量、多实例隔离与可组合子组件
+  - title: Audio
+    emoji: 🎵
+    description: 通用音频 UI，支持 progress / controls / icon 预设与 type="none" 自由组装，内置高频状态精准订阅
+  - title: useAudio / useMedia
+    emoji: 🪝
+    description: 音频与通用媒体底层 Hook，覆盖元素生命周期、事件映射、切源竞态、直播 DVR 与 HLS 适配
+  - title: 逐字歌词
+    emoji: 🎤
+    description: Lrc 逐行滚动、Yrc 逐字扫光、KaraokeLyric 双行 KTV 舞台跟唱，一次订阅高精度时间即可驱动
+  - title: 频谱可视化
+    emoji: 📊
+    description: useAudioGraph + AudioVisualizer，Web Audio AnalyserNode 频域采样，7 种 Canvas 波形模式零重渲染直绘
+  - title: 状态管理层
+    emoji: 🗂
+    description: 意图态 / 物理态 / 高精度时间 / 控制器四层 Zustand store，按 audioId 多实例隔离并支持本地持久化
+---
+
+## 快速安装
+
+```bash
+npm install react-music-kit react react-dom antd
+# 可选：播放 HLS 直播流时需要
+npm install hls.js
+```
+
+## 一分钟上手
+
+```tsx | pure
+import { AudioPlayer } from 'react-music-kit';
+
+const service = async () => 'https://example.com/song.mp3';
+
+const defaultPlayList = [
+  {
+    id: 1,
+    name: '示例歌曲',
+    duration: 235505,
+    album: { id: 1, name: '示例专辑' },
+    artist: { id: 1, name: '示例歌手' },
+  },
+];
+
+export default () => (
+  <AudioPlayer
+    service={service}
+    defaultPlayList={defaultPlayList}
+    audioId="main-player"
+  />
+);
+```
+
+更多用法请阅读 [快速上手](/guide)、[组件文档](/components/audio-player) 与 [Hooks 文档](/hooks/use-audio)。
