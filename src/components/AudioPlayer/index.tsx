@@ -14,8 +14,8 @@ import { PlayList } from './parts/PlayList';
 import { PlayListControl } from './parts/PlayListControl';
 import { PrevButton } from './parts/PrevButton';
 
+import { PlaybackRateControl } from './parts/PlaybackRateControl';
 import { ProgressBar } from './parts/ProgressBar';
-import { RateControl } from './parts/RateControl';
 import { SongInfo } from './parts/SongInfo';
 import { TimeDisplay } from './parts/TimeDisplay';
 import { VolumeControl } from './parts/VolumeControl';
@@ -63,7 +63,7 @@ const AudioPlayerRoot: React.FC<AudioPlayerProps> = ({
       <div className="flex-c right">
         <ModeButton />
         <PlayListControl />
-        <RateControl />
+        <PlaybackRateControl />
         <VolumeControl />
       </div>
     </div>
@@ -90,7 +90,7 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
   MuteButton: typeof MuteButton;
   PlayListControl: typeof PlayListControl;
   PlayList: typeof PlayList;
-  RateControl: typeof RateControl;
+  PlaybackRateControl: typeof PlaybackRateControl;
   TimeDisplay: typeof TimeDisplay;
   SongInfo: typeof SongInfo;
 }
@@ -108,7 +108,7 @@ export const AudioPlayer: AudioPlayerComponent = Object.assign(
     MuteButton,
     PlayListControl,
     PlayList,
-    RateControl,
+    PlaybackRateControl,
     TimeDisplay,
     SongInfo,
   },

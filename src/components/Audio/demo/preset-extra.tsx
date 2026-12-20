@@ -5,6 +5,6 @@ export default () => (
     src="https://storage.360buyimg.com/jdcdkh/SMB/VCG231024564.wav"
     type="progress"
   >
-    <Audio.RateControl />
+    <Audio.PlaybackRateControl />
   </Audio>
 );

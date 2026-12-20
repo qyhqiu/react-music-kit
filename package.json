@@ -1,7 +1,7 @@
 {
   "name": "react-music-kit",
-  "version": "0.0.6",
-  "description": "基于 React + Zustand 5 的网页音视频播放器组件库。内置「通用媒体层 `useMedia` → 特化 Hook（`useAudio`）→ 通用 UI（`Audio`）→ 业务 Hook（`useAudioPlayer`）→ 业务 UI（`AudioPlayer`）」多层播放器体系，支持直播流（HLS/DVR）、封面频谱可视化、LRC / YRC / KTV 逐字歌词。",
+  "version": "0.0.7",
+  "description": "基于 React 19 + Zustand 5 的网页音视频播放器组件库。内置「通用媒体层 `useMedia` → 特化 Hook（`useAudio`）→ 通用 UI（`Audio`）→ 业务 Hook（`useAudioPlayer`）→ 业务 UI（`AudioPlayer`）」多层播放器体系，支持直播流（HLS/DVR）、封面频谱可视化、LRC / YRC / KTV 逐字歌词。",
   "keywords": [
     "audio",
     "audio-player",

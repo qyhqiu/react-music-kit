@@ -83,7 +83,7 @@ export default function Demo() {
             )}
           />
         </AudioPlayer.PlayListControl>
-        <AudioPlayer.RateControl />
+        <AudioPlayer.PlaybackRateControl />
         <AudioPlayer.VolumeControl />
       </div>
     </AudioPlayer>

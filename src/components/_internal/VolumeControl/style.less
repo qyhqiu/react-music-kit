@@ -21,13 +21,11 @@
   height: 100%;
   margin: 0;
 
-  /* 轨道宽度 (垂直时控制的是 width) */
   .ant-slider-rail {
     width: 3px;
     border-radius: 2px;
   }
 
-  /* 已填充的音量宽度 */
   .ant-slider-track {
     width: 3px;
   }
@@ -72,4 +70,11 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     border-radius: 24px;
   }
+}
+
+/* 建议补上：避免 hover Popover 时触发器区域过窄 */
+.mute-btn-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

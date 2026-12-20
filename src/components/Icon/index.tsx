@@ -163,7 +163,7 @@ export interface DynamicIconProps extends IconProps {
  * 动态图标入口（type 来自数据 / 状态时使用）：
  *
  * ```tsx
- * <Icon type={playing ? 'pause' : 'play'} />
+ * <Icon type={playing ? 'pause-circle' : 'play-circle'} />
  * <Icon type={playMode} />
  * ```
  *

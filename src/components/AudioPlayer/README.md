@@ -145,7 +145,7 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
   MuteButton: typeof MuteButton;
   PlayListControl: typeof PlayListControl;
   PlayList: typeof PlayList;
-  RateControl: typeof RateControl;
+  PlaybackRateControl: typeof PlaybackRateControl;
   TimeDisplay: typeof TimeDisplay;
   SongInfo: typeof SongInfo;
 }
@@ -204,7 +204,7 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 <AudioPlayer.ModeButton />
 <AudioPlayer.PlayListControl />
 <AudioPlayer.PlayList />
-<AudioPlayer.RateControl />
+<AudioPlayer.PlaybackRateControl />
 <AudioPlayer.VolumeControl />
 <AudioPlayer.MuteButton />
 ```
@@ -220,7 +220,7 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 | `ModeButton`                | 播放模式循环切换（`single → loop → order → random`），图标与 title 来自 `PLAYMODES`                                                                                                                                        | `{ className?: string }`                                           |
 | `PlayListControl`           | 播放列表入口（Ant Design `Popover` 弹层）：数量角标（> 99 显示 `99+`），点击弹出内置 `PlayList`；可通过 `children` 注入自定义列表内容（自动注入 `isOpen` / `closePopover`）                                                | `{ className?: string; children?: React.ReactNode }`               |
 | `PlayList`                  | **可独立使用**的播放列表主体（支持 `audioId` prop）：常驻（`isOpen` 默认 true）或弹窗形态、自定义高度、`renderItem` 整体替换 + 5 个细粒度插槽、自定义头部/空态（见下）                                                     | `PlayListProps`                                                    |
-| `RateControl`               | 倍速下拉：0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×；列表为空时 `no_list` / `disabled` 禁用样式                                                                                                                                | `{ className?: string }`                                           |
+| `PlaybackRateControl`       | 倍速下拉：内置 0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×，支持 `options` 自定义倍速列表；列表为空时 `no_list` / `disabled` 禁用样式                                                                                            | `{ className?: string; options?: PlaybackRateOption[] }`           |
 | `VolumeControl`             | 音量滑块 + 静音按钮：拖动期间只更新内部状态，抬起才写回 store；`orientation: "vertical"` 时滑块收纳进 Popover（hover 弹出）                                                                                                | `{ className?: string; orientation?: 'horizontal' \| 'vertical' }` |
 | `MuteButton`                | 静音切换：调用 `onToggleMute`（底层 `toggleMute` 切换元素静音）；图标按 `muted \| volume <= 0` 判定静音态                                                                                                                  | `{ className?: string }`                                           |
 
@@ -358,34 +358,37 @@ const actions = usePlayerActions();
 
 ### 目录结构
 
-| 文件                                                                                                     | 职责                                                                                        |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                                                                                   | 组件主体：调用 `useAudioPlayer`、创建 Context、渲染默认预设 / children、挂载子组件          |
-| [index.less](index.less) / [preset.less](preset.less)                                                    | 组件与默认预设样式（引入自动生效）                                                          |
-| [parts/AlbumCover/index.tsx](parts/AlbumCover/index.tsx)                                                 | 封面 + 内置 Loading（过滤拖拽期 buffering 防闪动）+ 覆盖层                                  |
-| [parts/SongInfo/index.tsx](parts/SongInfo/index.tsx)                                                     | 歌名 / 歌手                                                                                 |
-| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                                                           | 时间展示（真实时长优先，回退歌曲元数据时长）                                                |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                               | 进度条 + 缓冲条（订阅时间 store / 物理 store，`seeking` 状态解锁 + `isDraggingRef` 防闪动） |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                             | 播放 / 暂停（意图态 + 就绪态综合判定图标；空列表 `no_list`）                                |
-| [parts/PrevButton.tsx](parts/PrevButton.tsx) / [parts/NextButton.tsx](parts/NextButton.tsx)              | 上一首 / 下一首                                                                             |
-| [parts/ModeButton.tsx](parts/ModeButton.tsx)                                                             | 播放模式切换                                                                                |
-| [parts/MuteButton/index.tsx](parts/MuteButton/index.tsx)                                                 | 静音切换                                                                                    |
-| [parts/VolumeControl/index.tsx](parts/VolumeControl/index.tsx)                                           | 音量滑块 + 静音（`orientation` 水平/垂直 Popover 模式）                                     |
-| [parts/RateControl/index.tsx](parts/RateControl/index.tsx)                                               | 倍速选择（空列表 `no_list` 禁用样式）                                                       |
-| [parts/PlayListControl/index.tsx](parts/PlayListControl/index.tsx)                                       | 列表入口 + Ant Design Popover 弹层（注入 `isOpen` / `closePopover`；命名空间挂 `PlayList`） |
-| [parts/PlayList/index.tsx](parts/PlayList/index.tsx)                                                     | 播放列表主体（常驻/弹窗双形态、BetterScroll、切歌/删除/清空、滚动定位、插槽定制）           |
-| [parts/PlayList/Header.tsx](parts/PlayList/Header.tsx)                                                   | 列表头部（标题 / 数量 / 清空确认 / 关闭按钮，可整体替换）                                   |
-| [parts/PlayList/SongItem.tsx](parts/PlayList/SongItem.tsx)                                               | 列表项（序号/波浪、封面、信息、时长、操作按钮，各区可插槽替换）                             |
-| [parts/PlayList/EmptyState.tsx](parts/PlayList/EmptyState.tsx)                                           | 空态（插图 + 「去发现」回调，可 `emptyContent` 替换）                                       |
-| [parts/PlayList/types.ts](parts/PlayList/types.ts)                                                       | `PlayListProps` / `SongListItemProps` 等类型定义                                            |
-| [components/Loading/index.tsx](components/Loading/index.tsx)                                             | 封面加载态 Loading 组件                                                                     |
-| [components/Wave/index.tsx](components/Wave/index.tsx)                                                   | 列表项当前歌曲播放波浪动画                                                                  |
-| [../../hooks/player/context.ts](../../hooks/player/context.ts)                                           | `AudioPlayerContext`（仅存放 `audioId`，供子组件与配套 Hooks 解析实例）                     |
-| [../../hooks/player/instances.ts](../../hooks/player/instances.ts)                                       | `usePlayerInstances`：显式 `audioId` → Context → `"__default__"` 的实例解析与 store 获取    |
-| [../../hooks/player/hooks/usePlayerStore.ts](../../hooks/player/hooks/usePlayerStore.ts)                 | `usePlayerStore` 实现                                                                       |
-| [../../hooks/player/hooks/usePlayerPhysicalStore.ts](../../hooks/player/hooks/usePlayerPhysicalStore.ts) | `usePlayerPhysicalStore` 实现                                                               |
-| [../../hooks/player/hooks/usePlaybackTimeStore.ts](../../hooks/player/hooks/usePlaybackTimeStore.ts)     | `usePlaybackTimeStore` 实现                                                                 |
-| [../../hooks/player/hooks/usePlayerActions.ts](../../hooks/player/hooks/usePlayerActions.ts)             | `usePlayerActions` 实现（含未注册兜底 Proxy）                                               |
+| 文件                                                                                                     | 职责                                                                                                           |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [index.tsx](index.tsx)                                                                                   | 组件主体：调用 `useAudioPlayer`、创建 Context、渲染默认预设 / children、挂载子组件                             |
+| [index.less](index.less) / [preset.less](preset.less)                                                    | 组件与默认预设样式（引入自动生效）                                                                             |
+| [parts/AlbumCover/index.tsx](parts/AlbumCover/index.tsx)                                                 | 封面 + 内置 Loading（过滤拖拽期 buffering 防闪动）+ 覆盖层                                                     |
+| [parts/SongInfo/index.tsx](parts/SongInfo/index.tsx)                                                     | 歌名 / 歌手                                                                                                    |
+| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                                                           | 时间展示（真实时长优先，回退歌曲元数据时长）                                                                   |
+| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                               | 进度条 + 缓冲条（订阅时间 store / 物理 store，`seeking` 状态解锁 + `isDraggingRef` 防闪动）                    |
+| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                             | 播放 / 暂停（意图态 + 就绪态综合判定图标；空列表 `no_list`）                                                   |
+| [parts/PrevButton.tsx](parts/PrevButton.tsx) / [parts/NextButton.tsx](parts/NextButton.tsx)              | 上一首 / 下一首                                                                                                |
+| [parts/ModeButton.tsx](parts/ModeButton.tsx)                                                             | 播放模式切换                                                                                                   |
+| [parts/MuteButton/index.tsx](parts/MuteButton/index.tsx)                                                 | 静音切换                                                                                                       |
+| [parts/VolumeControl.tsx](parts/VolumeControl.tsx)                                                       | 音量滑块 + 静音薄封装：订阅 store 状态，复用 `_internal/VolumeControl`（`orientation` 水平/垂直 Popover 模式） |
+| [parts/PlaybackRateControl.tsx](parts/PlaybackRateControl.tsx)                                           | 倍速选择薄封装：订阅 store 状态，复用 `_internal/PlaybackRateControl`（支持 `options`；空列表 `no_list` 禁用） |
+| [../../_internal/PlaybackRateControl](../../_internal/PlaybackRateControl)                               | 共享倍速选择器实现（`PlaybackRateOption` / `DEFAULT_PLAYBACK_RATES` / 归一化校验）                             |
+| [../../_internal/VolumeControl](../../_internal/VolumeControl)                                           | 共享音量滑块实现（水平 / 垂直 Popover 两种形态）                                                               |
+| [../../_internal/ProgressSlider](../../_internal/ProgressSlider)                                         | 共享进度条实现（顶层 Slider + 底层缓冲 Progress）                                                              |
+| [parts/PlayListControl/index.tsx](parts/PlayListControl/index.tsx)                                       | 列表入口 + Ant Design Popover 弹层（注入 `isOpen` / `closePopover`；命名空间挂 `PlayList`）                    |
+| [parts/PlayList/index.tsx](parts/PlayList/index.tsx)                                                     | 播放列表主体（常驻/弹窗双形态、BetterScroll、切歌/删除/清空、滚动定位、插槽定制）                              |
+| [parts/PlayList/Header.tsx](parts/PlayList/Header.tsx)                                                   | 列表头部（标题 / 数量 / 清空确认 / 关闭按钮，可整体替换）                                                      |
+| [parts/PlayList/SongItem.tsx](parts/PlayList/SongItem.tsx)                                               | 列表项（序号/波浪、封面、信息、时长、操作按钮，各区可插槽替换）                                                |
+| [parts/PlayList/EmptyState.tsx](parts/PlayList/EmptyState.tsx)                                           | 空态（插图 + 「去发现」回调，可 `emptyContent` 替换）                                                          |
+| [parts/PlayList/types.ts](parts/PlayList/types.ts)                                                       | `PlayListProps` / `SongListItemProps` 等类型定义                                                               |
+| [components/Loading/index.tsx](components/Loading/index.tsx)                                             | 封面加载态 Loading 组件                                                                                        |
+| [components/Wave/index.tsx](components/Wave/index.tsx)                                                   | 列表项当前歌曲播放波浪动画                                                                                     |
+| [../../hooks/player/context.ts](../../hooks/player/context.ts)                                           | `AudioPlayerContext`（仅存放 `audioId`，供子组件与配套 Hooks 解析实例）                                        |
+| [../../hooks/player/instances.ts](../../hooks/player/instances.ts)                                       | `usePlayerInstances`：显式 `audioId` → Context → `"__default__"` 的实例解析与 store 获取                       |
+| [../../hooks/player/hooks/usePlayerStore.ts](../../hooks/player/hooks/usePlayerStore.ts)                 | `usePlayerStore` 实现                                                                                          |
+| [../../hooks/player/hooks/usePlayerPhysicalStore.ts](../../hooks/player/hooks/usePlayerPhysicalStore.ts) | `usePlayerPhysicalStore` 实现                                                                                  |
+| [../../hooks/player/hooks/usePlaybackTimeStore.ts](../../hooks/player/hooks/usePlaybackTimeStore.ts)     | `usePlaybackTimeStore` 实现                                                                                    |
+| [../../hooks/player/hooks/usePlayerActions.ts](../../hooks/player/hooks/usePlayerActions.ts)             | `usePlayerActions` 实现（含未注册兜底 Proxy）                                                                  |
 
 ### 核心机制
 

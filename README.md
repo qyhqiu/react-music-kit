@@ -142,7 +142,7 @@ export default function App() {
         <Audio.PlayButton />
         <Audio.ProgressBar />
         <Audio.TimeDisplay />
-        <Audio.RateControl />
+        <Audio.PlaybackRateControl />
       </Audio>
     </div>
   );

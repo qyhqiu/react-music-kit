@@ -1,7 +1,7 @@
 import React from 'react';
+import { PlaybackRateControl } from '../parts/PlaybackRateControl';
 import { PlayButton } from '../parts/PlayButton';
 import { ProgressBar } from '../parts/ProgressBar';
-import { RateControl } from '../parts/RateControl';
 import { TimeDisplay } from '../parts/TimeDisplay';
 import { VolumeControl } from '../parts/VolumeControl';
 
@@ -14,6 +14,6 @@ export const AudioControlsPreset: React.FC = () => (
     <ProgressBar />
     <TimeDisplay />
     <VolumeControl />
-    <RateControl />
+    <PlaybackRateControl />
   </div>
 );

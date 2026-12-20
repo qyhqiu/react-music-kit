@@ -60,7 +60,18 @@ export default function Demo() {
         <AudioPlayer.NextButton />
         <AudioPlayer.ModeButton />
         <AudioPlayer.PlayListControl />
-        <AudioPlayer.RateControl />
+        <AudioPlayer.PlaybackRateControl
+          options={[
+            {
+              label: '1倍',
+              value: 1,
+            },
+            {
+              label: '1.5倍',
+              value: 1.5,
+            },
+          ]}
+        />
         <AudioPlayer.VolumeControl orientation="vertical" />
       </div>
     </AudioPlayer>

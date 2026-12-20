@@ -1,37 +1,43 @@
 import { Popover, Slider } from 'antd';
 import classNames from 'classnames';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useAudioContext } from '../../context';
-import { MuteButton } from '../MuteButton';
 
+import '../../../styles/variables.less';
 import './style.less';
 
 export interface VolumeControlProps {
-  className?: string;
+  /** 当前音量 0 ~ 1 */
+  volume: number;
+  /** 是否静音 */
+  muted: boolean;
+  /** 音量变化回调（松手后触发） */
+  onChange: (value: number) => void;
   /** 排列方向，默认水平 */
   orientation?: 'horizontal' | 'vertical';
+  className?: string;
+  style?: React.CSSProperties;
+  /** 静音按钮节点，由适配层绑定各自的 MuteButton */
+  muteButton?: React.ReactNode;
 }
 
 export const VolumeControl: React.FC<VolumeControlProps> = ({
-  className,
+  volume,
+  muted,
+  onChange,
   orientation = 'horizontal',
+  className,
+  style,
+  muteButton,
 }) => {
-  const { volume, setVolume, muted } = useAudioContext();
-
   const [innerVolume, setInnerVolume] = useState(volume);
   // 拖拽期间不被外部 volume 覆盖，防止滑块乱跳
   const isDraggingRef = useRef(false);
 
   useEffect(() => {
-    setInnerVolume(muted ? 0 : volume);
-  }, [setInnerVolume, volume, muted]);
-
-  useEffect(() => {
-    // 只有在非拖拽状态下，才同步外部 volume
     if (!isDraggingRef.current) {
-      setInnerVolume(volume);
+      setInnerVolume(muted ? 0 : volume);
     }
-  }, [volume]);
+  }, [volume, muted]);
 
   const handleChange = useCallback((value: number) => {
     isDraggingRef.current = true;
@@ -41,14 +47,14 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
   const handleAfterChange = useCallback(
     (value: number) => {
       isDraggingRef.current = false;
-      setVolume?.(value);
+      onChange?.(value);
     },
-    [setVolume],
+    [onChange],
   );
-  // 将 Slider 抽离成公共变量，根据 orientation 动态增加 vertical 属性
+
   const sliderNode = (
     <Slider
-      className={classNames('volume_slider')}
+      className="volume_slider"
       orientation={orientation}
       value={innerVolume}
       tooltip={{ open: false }}
@@ -60,19 +66,23 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
     />
   );
 
-  // 如果是水平方向，保持原有布局
   if (orientation === 'horizontal') {
     return (
-      <div className={classNames('audio-volume_control_wrap', className)}>
-        <MuteButton />
+      <div
+        className={classNames('audio-volume_control_wrap', className)}
+        style={style}
+      >
+        {muteButton}
         {sliderNode}
       </div>
     );
   }
 
-  // 如果是垂直方向，使用 Popover 弹出
   return (
-    <div className={classNames('audio-volume_control_wrap', className)}>
+    <div
+      className={classNames('audio-volume_control_wrap', className)}
+      style={style}
+    >
       <Popover
         content={<div className="vertical-volume-wrapper">{sliderNode}</div>}
         placement="top"
@@ -81,11 +91,10 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
         align={{ offset: [0, -8] }}
         classNames={{ root: 'audio-volume-popover' }}
       >
-        <div className="mute-btn-trigger">
-          <MuteButton />
-        </div>
+        <div className="mute-btn-trigger">{muteButton}</div>
       </Popover>
     </div>
   );
 };
-VolumeControl.displayName = 'Audio.VolumeControl';
+
+VolumeControl.displayName = 'VolumeControl';
