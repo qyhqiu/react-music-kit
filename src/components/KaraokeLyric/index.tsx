@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 
 import classNames from 'classnames';
 import { findLyricIndex, parseYRC } from 'lyric-kit';
+import '../../styles/variables.less';
 import { CurrentLine } from './CurrentLine';
 import { NextLine } from './NextLine';
 import './style.less';

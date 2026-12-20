@@ -17,7 +17,7 @@ group:
 
 - **内置预设布局**：`progress`（进度条版，默认）/ `controls`（完整控制栏）/ `icon`（仅播放按钮），以及 `type="none"` 自由组装
 - **完全自定义**：`type="none"` + `children` 自由组装；也可以在使用预设的基础上追加自定义内容
-- **组合式子组件**：`Audio.PlayButton` / `Audio.ProgressBar` / `Audio.TimeDisplay` / `Audio.VolumeControl` / `Audio.RateControl` / `Audio.MuteButton`，可单独取用
+- **组合式子组件**：`Audio.PlayButton` / `Audio.ProgressBar` / `Audio.TimeDisplay` / `Audio.VolumeControl` / `Audio.PlaybackRateControl` / `Audio.MuteButton`，可单独取用
 - **高频状态精准订阅**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 抽离到独立的**迷你高频 store**，通过 `useAudioSelector(selector)`（基于 zustand `useStore` / `useSyncExternalStore`）精准订阅——高频更新只重渲染订阅了对应字段的子组件，整棵子树不受影响
 - **播放完成回调**：`onEnded` 在播放结束时触发（业务级回调，无 Event 入参，常用于自动切歌、播放完成埋点）
 - **直播流适配**：`isLive` 时进度条 / 时间展示渲染直播图标，倍速选择器禁用（「直播不支持倍速」）
@@ -46,6 +46,12 @@ group:
 
 <code src="./demo/preset-extra.tsx"></code>
 
+### 预设 + 自定义播放速度
+
+`Audio.PlaybackRateControl` 支持 `options` 自定义倍速列表（如只保留「1 倍 / 1.5 倍」），不传时使用内置默认档位：
+
+<code src="./demo/preset-extra-playback-rate-options.tsx"></code>
+
 ### 完全自定义 UI（`useAudioContext` + `useAudioSelector`）
 
 <code src="./demo/use-audio-context.tsx"></code>
@@ -63,7 +69,7 @@ group:
 
 <code src="./demo/live.tsx"></code>
 
-直播流（`isLive`）下 `ProgressBar` / `TimeDisplay` 渲染 `LiveIcon`，`RateControl` 禁用（title 提示「直播不支持倍速」），`PlayButton` 的禁用判定为 `!isReady && !isLive`（直播流不受 `isReady` 限制）。`.m3u8` 地址会被底层自动识别并走 HLS 适配器（依赖 `hls.js` 或浏览器原生 HLS 支持）。
+直播流（`isLive`）下 `ProgressBar` / `TimeDisplay` 渲染 `LiveIcon`，`PlaybackRateControl` 禁用（title 提示「直播不支持倍速」），`PlayButton` 的禁用判定为 `!isReady && !isLive`（直播流不受 `isReady` 限制）。`.m3u8` 地址会被底层自动识别并走 HLS 适配器（依赖 `hls.js` 或浏览器原生 HLS 支持）。
 
 ## API
 
@@ -143,8 +149,15 @@ export interface VolumeControlProps {
   /** 排列方向，默认 "horizontal" */
   orientation?: 'horizontal' | 'vertical';
 }
-export interface RateControlProps {
+/** 倍速选项 */
+export interface PlaybackRateOption {
+  label?: string;
+  value: number;
+}
+export interface PlaybackRateControlProps {
   className?: string;
+  /** 自定义倍速列表（不传使用内置默认 0.5× ~ 2×）；非法项会被过滤、超范围项会被钳制并排序 */
+  options?: PlaybackRateOption[];
 }
 export interface MuteButtonProps {
   className?: string;
@@ -160,18 +173,18 @@ export interface MuteButtonProps {
 <Audio.ProgressBar />
 <Audio.TimeDisplay />
 <Audio.VolumeControl />
-<Audio.RateControl />
+<Audio.PlaybackRateControl />
 <Audio.MuteButton />
 ```
 
-| 子组件          | 说明                                                                                                                                                                                                  | 类型                           | 默认值 |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------ |
-| `PlayButton`    | 播放/暂停按钮（走 `togglePlay`）；未就绪（`!isReady && !isLive`）时带 `disabled` 样式                                                                                                                 | `React.FC<PlayButtonProps>`    | -      |
-| `ProgressBar`   | 进度条（顶层 `Slider` + 底层 `Progress` **缓冲条**）：高频进度/缓冲/拖拽状态用 `useAudioSelector` 精准订阅；拖动显示预览、抬起 `seek` 定位，`seeking` 结束自动清预览（防闪动）；直播流渲染 `LiveIcon` | `React.FC<ProgressBarProps>`   | -      |
-| `TimeDisplay`   | 当前时间 / 总时长（`formatSeconds`，`mm:ss`，超 1 小时自动 `hh:mm:ss`）；`currentTime` 经 `useAudioSelector` 订阅；直播流渲染 `LiveIcon`                                                              | `React.FC<TimeDisplayProps>`   | -      |
-| `VolumeControl` | 静音按钮 + 音量滑块：拖动期间只更新内部状态，抬起才调用 `setVolume`；`orientation: "vertical"` 时滑块收纳进 Popover（hover 弹出）                                                                     | `React.FC<VolumeControlProps>` | -      |
-| `RateControl`   | 倍速下拉：0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×；**直播流（`isLive`）禁用**（title 提示「直播不支持倍速」）                                                                                           | `React.FC<RateControlProps>`   | -      |
-| `MuteButton`    | 静音切换：图标按 `muted \| volume <= 0` 判定静音态，点击调用 `toggleMute` 切换元素静音                                                                                                                | `React.FC<MuteButtonProps>`    | -      |
+| 子组件                | 说明                                                                                                                                                                                                  | 类型                                 | 默认值 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------ |
+| `PlayButton`          | 播放/暂停按钮（走 `togglePlay`）；未就绪（`!isReady && !isLive`）时带 `disabled` 样式                                                                                                                 | `React.FC<PlayButtonProps>`          | -      |
+| `ProgressBar`         | 进度条（顶层 `Slider` + 底层 `Progress` **缓冲条**）：高频进度/缓冲/拖拽状态用 `useAudioSelector` 精准订阅；拖动显示预览、抬起 `seek` 定位，`seeking` 结束自动清预览（防闪动）；直播流渲染 `LiveIcon` | `React.FC<ProgressBarProps>`         | -      |
+| `TimeDisplay`         | 当前时间 / 总时长（`formatSeconds`，`mm:ss`，超 1 小时自动 `hh:mm:ss`）；`currentTime` 经 `useAudioSelector` 订阅；直播流渲染 `LiveIcon`                                                              | `React.FC<TimeDisplayProps>`         | -      |
+| `VolumeControl`       | 静音按钮 + 音量滑块：拖动期间只更新内部状态，抬起才调用 `setVolume`；`orientation: "vertical"` 时滑块收纳进 Popover（hover 弹出）                                                                     | `React.FC<VolumeControlProps>`       | -      |
+| `PlaybackRateControl` | 倍速下拉：内置 0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×，支持 `options` 自定义倍速列表（非法项过滤、超范围钳制、自动排序）；**直播流（`isLive`）禁用**（title 提示「直播不支持倍速」）                   | `React.FC<PlaybackRateControlProps>` | -      |
+| `MuteButton`          | 静音切换：图标按 `muted \| volume <= 0` 判定静音态，点击调用 `toggleMute` 切换元素静音                                                                                                                | `React.FC<MuteButtonProps>`          | -      |
 
 > 高频更新不穿透组件树：`ProgressBar` / `TimeDisplay` 通过 `useAudioSelector` 直接订阅高频 store，`timeupdate` / `progress` 等高频变化只触发这两个组件自身重渲染，外层 `Audio` 与其子树不参与。
 
@@ -229,12 +242,12 @@ export interface AudioContextValue extends Omit<
 
 ### 预设布局
 
-| type       | 组合                                                                           |
-| ---------- | ------------------------------------------------------------------------------ |
-| `progress` | `PlayButton` + `ProgressBar` + `TimeDisplay` + `MuteButton`（默认）            |
-| `controls` | `PlayButton` + `ProgressBar` + `TimeDisplay` + `VolumeControl` + `RateControl` |
-| `icon`     | `PlayButton`                                                                   |
-| `none`     | 仅渲染 `children`；未传 `children` 时为空容器                                  |
+| type       | 组合                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `progress` | `PlayButton` + `ProgressBar` + `TimeDisplay` + `MuteButton`（默认）                    |
+| `controls` | `PlayButton` + `ProgressBar` + `TimeDisplay` + `VolumeControl` + `PlaybackRateControl` |
+| `icon`     | `PlayButton`                                                                           |
+| `none`     | 仅渲染 `children`；未传 `children` 时为空容器                                          |
 
 ## 说明
 
@@ -287,7 +300,7 @@ AudioContext.Provider value = {
 #### 5. 直播流适配
 
 - `ProgressBar` / `TimeDisplay` 在 `isLive` 时渲染 `LiveIcon`；
-- `RateControl` 在 `isLive` 时整体禁用（`disabled` 样式 + title「直播不支持倍速」），点击倍速项不生效；
+- `PlaybackRateControl` 在 `isLive` 时整体禁用（`disabled` 样式 + title「直播不支持倍速」），点击倍速项不生效；
 - `PlayButton` 的禁用逻辑为 `!isReady && !isLive`（直播流不受 `isReady` 限制）。
 
 #### 6. 播放完成回调（`onEnded`）
@@ -300,23 +313,26 @@ AudioContext.Provider value = {
 
 ### 目录结构
 
-| 文件                                                           | 职责                                                                                                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                                         | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、`ended` → `onEnded` 桥接、渲染预设 / children、挂载子组件 |
-| [context.ts](context.ts)                                       | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）                                     |
-| [types.ts](types.ts)                                           | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                                                |
-| [utils/audioStore.ts](utils/audioStore.ts)                     | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）                             |
-| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)       | `progress` 预设：播放 + 进度 + 时间 + 静音                                                                                   |
-| [presets/ControlsPreset.tsx](presets/ControlsPreset.tsx)       | `controls` 预设：播放 + 进度 + 时间 + 音量 + 倍速                                                                            |
-| [presets/IconPreset.tsx](presets/IconPreset.tsx)               | `icon` 预设：仅播放按钮                                                                                                      |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)                   | 播放/暂停按钮（`togglePlay`）                                                                                                |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)     | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、缓冲百分比 `useMemo`、`seeking` 结束清预览、直播图标                           |
-| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                 | 时间展示：`useAudioSelector` 订阅 `currentTime`                                                                              |
-| [parts/VolumeControl/index.tsx](parts/VolumeControl/index.tsx) | 音量滑块 + 静音按钮（`orientation` 支持水平/垂直 Popover 模式）                                                              |
-| [parts/RateControl.tsx](parts/RateControl.tsx)                 | 倍速选择器（直播禁用）                                                                                                       |
-| [parts/MuteButton.tsx](parts/MuteButton.tsx)                   | 静音按钮（`toggleMute` 切换）                                                                                                |
-| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                       | 直播标识 SVG                                                                                                                 |
-| [index.less](index.less) / [preset.less](preset.less)          | 组件与预设样式（引入组件自动生效）                                                                                           |
+| 文件                                                                       | 职责                                                                                                                         |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [index.tsx](index.tsx)                                                     | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、`ended` → `onEnded` 桥接、渲染预设 / children、挂载子组件 |
+| [context.ts](context.ts)                                                   | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）                                     |
+| [types.ts](types.ts)                                                       | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                                                |
+| [utils/audioStore.ts](utils/audioStore.ts)                                 | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）                             |
+| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)                   | `progress` 预设：播放 + 进度 + 时间 + 静音                                                                                   |
+| [presets/ControlsPreset.tsx](presets/ControlsPreset.tsx)                   | `controls` 预设：播放 + 进度 + 时间 + 音量 + 倍速                                                                            |
+| [presets/IconPreset.tsx](presets/IconPreset.tsx)                           | `icon` 预设：仅播放按钮                                                                                                      |
+| [parts/PlayButton.tsx](parts/PlayButton.tsx)                               | 播放/暂停按钮（`togglePlay`）                                                                                                |
+| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                 | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、缓冲百分比 `useMemo`、`seeking` 结束清预览、直播图标                           |
+| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                             | 时间展示：`useAudioSelector` 订阅 `currentTime`                                                                              |
+| [parts/VolumeControl.tsx](parts/VolumeControl.tsx)                         | 音量滑块 + 静音按钮薄封装：从 Context 取状态，复用 `_internal/VolumeControl`（`orientation` 支持水平/垂直 Popover 模式）     |
+| [parts/PlaybackRateControl.tsx](parts/PlaybackRateControl.tsx)             | 倍速选择器薄封装：从 Context 取倍速，复用 `_internal/PlaybackRateControl`（支持 `options` 自定义档位；直播禁用）             |
+| [parts/MuteButton.tsx](parts/MuteButton.tsx)                               | 静音按钮（`toggleMute` 切换）                                                                                                |
+| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                                   | 直播标识 SVG                                                                                                                 |
+| [../../_internal/PlaybackRateControl](../../_internal/PlaybackRateControl) | 共享倍速选择器实现（`PlaybackRateOption` / `DEFAULT_PLAYBACK_RATES` / 归一化校验）                                           |
+| [../../_internal/VolumeControl](../../_internal/VolumeControl)             | 共享音量滑块实现（水平 / 垂直 Popover 两种形态）                                                                             |
+| [../../_internal/ProgressSlider](../../_internal/ProgressSlider)           | 共享进度条实现（顶层 Slider + 底层缓冲 Progress）                                                                            |
+| [index.less](index.less) / [preset.less](preset.less)                      | 组件与预设样式（引入组件自动生效）                                                                                           |
 
 ### 使用场景
 
@@ -336,5 +352,5 @@ AudioContext.Provider value = {
 - **拖拽解锁依赖 `seeking` 状态**：抬起后若底层未产生实际 seek（如点击进度条原位置，`seeking` 不变化），预览态不会被清理、进度停留在预览值。这是「防闪动」设计的取舍。
 - **`type="none"` 仅渲染 `children`**：未传 `children` 时为空容器，不会自动回退为 `progress` 预设。
 - **静音与音量的关系**：`MuteButton` 调用 `toggleMute` 切换元素的 `muted` 状态；`VolumeControl` 滑块调用 `setVolume`（音量 > 0 时会自动解除静音）；图标按 `muted || volume <= 0` 判定。
-- **样式自动引入**：`index.tsx` 已 import `index.less` / `preset.less`，引入组件即带样式。
+- **样式自动引入**：`index.tsx` 已 import `styles/variables.less` / `index.less` / `preset.less`，引入组件即带样式。
 - **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要用户手势；`preload` 与 `autoPlay` 的协同规则见 [useAudio 文档](../../hooks/useAudio/README.md)。

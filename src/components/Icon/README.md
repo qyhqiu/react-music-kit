@@ -15,7 +15,7 @@ group:
 
 `Icon` 内置 **40 个 SVG 图标**（播放控制、音量、播放模式、箭头、列表操作、音质角标、锁定、通用操作等），提供两种使用方式：
 
-- **统一入口 `<Icon type="..." />`**：`type` 来自数据 / 状态时使用，如 `<Icon type={playing ? 'pause' : 'play'} />`；
+- **统一入口 `<Icon type="..." />`**：`type` 来自数据 / 状态时使用，如 `<Icon type={playing ? 'pause-circle' : 'play-circle'} />`；
 - **按需导入**：`import { PlayCircle } from 'react-music-kit/Icon'`，静态场景 tree-shaking 更友好；
 - **颜色继承**：所有图标使用 `currentColor`，颜色随 `color` 样式继承；
 - **尺寸控制**：SVG 自带默认尺寸（常规 24×24，角标类 40~48×24），通过外层容器或 CSS 控制实际大小。

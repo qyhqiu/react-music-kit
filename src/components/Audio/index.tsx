@@ -7,15 +7,16 @@ import type { AudioContextValue, AudioProps } from './types';
 import { createAudioStore } from './utils/audioStore';
 
 import { MuteButton } from './parts/MuteButton';
+import { PlaybackRateControl } from './parts/PlaybackRateControl';
 import { PlayButton } from './parts/PlayButton';
 import { ProgressBar } from './parts/ProgressBar';
-import { RateControl } from './parts/RateControl';
 import { TimeDisplay } from './parts/TimeDisplay';
 import { VolumeControl } from './parts/VolumeControl';
 import { AudioControlsPreset } from './presets/ControlsPreset';
 import { AudioIconPreset } from './presets/IconPreset';
 import { AudioProgressPreset } from './presets/ProgressPreset';
 
+import '../../styles/variables.less';
 import './index.less';
 import './preset.less';
 
@@ -206,7 +207,7 @@ export interface AudioComponent extends React.FC<AudioProps> {
   ProgressBar: typeof ProgressBar;
   TimeDisplay: typeof TimeDisplay;
   VolumeControl: typeof VolumeControl;
-  RateControl: typeof RateControl;
+  PlaybackRateControl: typeof PlaybackRateControl;
   MuteButton: typeof MuteButton;
 }
 
@@ -215,7 +216,7 @@ export const Audio: AudioComponent = Object.assign(AudioRoot, {
   ProgressBar,
   TimeDisplay,
   VolumeControl,
-  RateControl,
+  PlaybackRateControl,
   MuteButton,
 });
 

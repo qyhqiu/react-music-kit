@@ -21,13 +21,11 @@
   height: 100%;
   margin: 0;
 
-  /* 轨道宽度 (垂直时控制的是 width) */
   .ant-slider-rail {
     width: 3px;
     border-radius: 2px;
   }
 
-  /* 已填充的音量宽度 */
   .ant-slider-track {
     width: 3px;
   }
@@ -37,19 +35,22 @@
 .ant-slider.ant-slider-vertical.volume_slider {
   .ant-slider-track {
     border-radius: 3px;
-    background: var(--music-kit-slider-track);
+    background-color: var(--music-kit-slider-track, #c71721);
   }
 
   .ant-slider-handle {
     &::after {
       box-shadow: 0 0 0 var(--ant-slider-handle-line-width)
-        var(--music-kit-slider-handle);
+        var(--music-kit-slider-handle, #c71721);
     }
 
     &:hover:not(.ant-slider-handle-disabled)::after,
     &:focus:not(.ant-slider-handle-disabled)::after,
     &:active:not(.ant-slider-handle-disabled)::after {
-      outline-color: var(--music-kit-slider-handle-hover);
+      outline-color: var(
+        --music-kit-slider-handle-hover,
+        rgba(255, 87, 31, 0.218)
+      );
     }
   }
 }
@@ -64,9 +65,16 @@
 
 .ant-popover.audio-volume-popover {
   .ant-popover-container {
-    background: rgba(255, 255, 255, 0.85);
+    background-color: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     border-radius: 24px;
   }
+}
+
+/* 建议补上：避免 hover Popover 时触发器区域过窄 */
+.mute-btn-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

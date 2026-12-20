@@ -1,4 +1,4 @@
-import React, {
+import {
   memo,
   useCallback,
   useEffect,
@@ -13,6 +13,7 @@ import MouseWheel from '@better-scroll/mouse-wheel';
 import classNames from 'classnames';
 import { findLyricIndex, getWordSweepProgress, parseYRC } from 'lyric-kit';
 
+import '../../styles/variables.less';
 import './style.less';
 
 // 用户停止手动滚动多久后恢复自动滚动（毫秒）
