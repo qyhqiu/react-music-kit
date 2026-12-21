@@ -38,7 +38,7 @@ export const SongItem = memo(function SongListItem(props: Props) {
     <div
       data-song-id={item.id}
       className={classNames('playlist-item list-item', 'flex-c', {
-        'is-active': isCurrent,
+        'active-cur': isCurrent,
       })}
       onClick={() => (isCurrent ? onTogglePlay() : switchToPlaylistSong(item))}
     >
