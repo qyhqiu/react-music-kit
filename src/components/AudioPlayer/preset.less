@@ -1,4 +1,4 @@
-.preset-container {
+.music-kit-audio-player-preset-container {
   position: relative;
   display: flex;
   align-items: center;
@@ -20,13 +20,13 @@
     width: 460px;
   }
 
-  .info_con {
+  .info-con {
     justify-content: space-between;
     width: 370px;
     margin-bottom: 11px;
   }
 
-  .flex-c.middle .play_toggle {
+  .flex-c.middle .play-toggle {
     margin: 0 31px;
     text-align: center;
     cursor: pointer;
@@ -34,19 +34,23 @@
 
   .flex-c.right {
     flex-shrink: 0;
-    color: #666;
+    color: var(--music-kit-color-gray-7, #666);
     max-width: 460px;
 
-    .audio-play_list_control {
-      margin-left: 28px;
+    .music-kit-play-list-control {
+      margin-left: 22px;
     }
 
-    .audio-playback_rate_control {
-      margin-left: 31px;
+    .music-kit-playback-rate-control {
+      margin-left: 25px;
     }
 
-    .audio-volume_control_wrap {
-      margin-left: 28px;
+    .music-kit-volume-control-wrapper {
+      margin-left: 22px;
+    }
+
+    .svg-icon.icon_loop {
+      height: 24px;
     }
   }
 }

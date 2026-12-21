@@ -86,6 +86,24 @@ import type { IconProps, IconType } from 'react-music-kit/Icon';
 
 ## 🚀 快速开始
 
+### 本地开发
+
+克隆仓库、安装依赖并启动本地开发服务，在线体验全部组件 Demo 与文档：
+
+```bash
+# 克隆仓库
+git clone https://github.com/qyhqiu/react-music-kit.git
+cd react-music-kit
+
+# 安装依赖
+npm install
+
+# 启动本地开发（dumi dev，默认 http://localhost:8000）
+npm run dev
+```
+
+> 本地开发基于 [dumi](https://dumi.umijs.org/) 启动文档站点，可在线调试组件 Demo；构建组件产物使用 `npm run build`，构建文档站点使用 `npm run docs:build`。
+
 ### AudioPlayer：完整业务播放器
 
 传入 `service`（播放地址服务）与 `defaultPlayList` 即可得到完整播放器（封面 / 歌曲信息 / 进度 / 播放控制 / 模式 / 列表 / 倍速 / 音量），样式自动生效、无需单独引入：

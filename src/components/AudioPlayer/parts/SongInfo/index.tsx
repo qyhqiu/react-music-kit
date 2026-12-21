@@ -11,17 +11,17 @@ export const SongInfo: React.FC<{ className?: string }> = ({ className }) => {
   const currentSong = usePlayerStore(selectCurrentSong);
 
   return (
-    <div className={classNames('audio-song_info', className)}>
+    <div className={classNames('music-kit-song-info-wrapper', className)}>
       {currentSong ? (
-        <div>
-          <span className="song_name" title={currentSong?.name}>
+        <>
+          <div className="song-name" title={currentSong?.name}>
             {currentSong?.name}
-          </span>
-          <span className="artist" title={currentSong?.artist?.name}>
+          </div>
+          <div className="artist" title={currentSong?.artist?.name}>
             &nbsp;{'-'}&nbsp;
             {currentSong?.artist?.name}
-          </span>
-        </div>
+          </div>
+        </>
       ) : (
         <div>音乐-陪着我·不要停</div>
       )}

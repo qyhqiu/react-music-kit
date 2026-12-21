@@ -1,10 +1,9 @@
-import { useMemo } from 'react';
+import classNames from 'classnames';
 
+import { playModeMap } from '../../../constants/playMode';
 import { selectPlayMode } from '../../../selectors';
-import { PLAYMODES } from '../../../utils/const';
 import { Icon } from '../../Icon';
 
-import classNames from 'classnames';
 import { usePlayerActions, usePlayerStore } from '../../../hooks';
 
 export const ModeButton = ({ className }: { className?: string }) => {
@@ -12,16 +11,13 @@ export const ModeButton = ({ className }: { className?: string }) => {
 
   const playMode = usePlayerStore(selectPlayMode);
 
-  const currentMode = useMemo(
-    () => PLAYMODES.find((m) => m.key === playMode) || PLAYMODES[0],
-    [playMode],
-  );
+  const current = playModeMap[playMode];
 
   return (
     <Icon
-      title={currentMode.title}
+      title={current.title}
       className={classNames(className)}
-      type={currentMode.key}
+      type={current.key}
       onClick={onSwitchPlayMode}
     />
   );

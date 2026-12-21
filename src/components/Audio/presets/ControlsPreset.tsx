@@ -7,7 +7,7 @@ import { VolumeControl } from '../parts/VolumeControl';
 
 export const AudioControlsPreset: React.FC = () => (
   <div
-    className="audio-controls-preset"
+    className="music-kit-audio-controls-preset"
     style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
   >
     <PlayButton />

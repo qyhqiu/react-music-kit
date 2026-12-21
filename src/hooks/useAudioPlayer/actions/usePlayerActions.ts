@@ -2,7 +2,7 @@ import { useCallback, type RefObject } from 'react';
 
 import type { PlayerStoreApi } from '../../../store/player/core';
 
-import { playModeKeys } from '../../../types';
+import { getNextPlayMode } from '../../../constants/playMode';
 import { SWITCH_THROTTLE_MS } from '../constants';
 
 type Deps = {
@@ -120,8 +120,7 @@ export function usePlayerActions(deps: Deps, store: PlayerStoreApi) {
 
   const onSwitchPlayMode = useCallback(() => {
     const { playMode, setPlayMode } = store.getState();
-    const idx = playModeKeys.findIndex((item) => item === playMode);
-    setPlayMode(playModeKeys[(idx + 1) % playModeKeys.length]);
+    setPlayMode(getNextPlayMode(playMode));
   }, [store]);
 
   const onSeek = useCallback(

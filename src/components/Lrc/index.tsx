@@ -308,7 +308,7 @@ export const Lrc = ({
 
   return (
     <div
-      className={classNames('lyric-lrc-container', className)}
+      className={classNames('music-kit-lyric-lrc-container', className)}
       ref={scrollRef}
     >
       <div ref={lyricLineRef}>

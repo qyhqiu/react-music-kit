@@ -342,7 +342,7 @@ export const Yrc = ({
 
   return (
     <div
-      className={classNames('lyric-yrc-container', className)}
+      className={classNames('music-kit-lyric-yrc-container', className)}
       ref={scrollRef}
     >
       <div ref={lyricLineRef}>

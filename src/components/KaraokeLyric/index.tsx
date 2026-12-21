@@ -41,10 +41,15 @@ export const KaraokeLyric: React.FC<KaraokeLyricProps> = ({
   const currentLine = list[currentIndex];
   const nextLine = list[currentIndex + 1];
 
-  if (!currentLine) return <div className="karaoke-lyric-container" />;
+  if (!currentLine)
+    return (
+      <div
+        className={classNames('music-kit-karaoke-lyric-container', className)}
+      />
+    );
 
   return (
-    <div className={classNames('karaoke-lyric-container', className)}>
+    <div className={classNames('music-kit-karaoke-lyric-container', className)}>
       {/* 第一槽位：当前行 */}
       <div className="slot-item current-slot">
         <CurrentLine line={currentLine} currentTime={currentTimeMs} />

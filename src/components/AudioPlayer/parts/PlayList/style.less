@@ -1,9 +1,10 @@
-.audio-playlist {
+.music-kit-playlist {
   display: flex;
   flex-direction: column;
   width: 512px;
   padding: 34px 0 20px;
   background: #fff;
+  user-select: none;
 
   &-header {
     justify-content: space-between;
@@ -21,7 +22,7 @@
       font-size: 14px;
     }
 
-    .clear_all {
+    .clear-all {
       position: relative;
       display: flex;
       align-items: center;
@@ -31,7 +32,7 @@
         height: 18px;
       }
 
-      .clear_btn {
+      .clear-btn {
         display: inline-block;
         cursor: pointer;
       }
@@ -47,7 +48,7 @@
         background: #fff;
         box-shadow: 0 4px 20px 0 rgb(65 67 70 / 8%);
 
-        .confirm_tit {
+        .confirm-tit {
           justify-content: space-between;
           font-weight: 600;
           font-size: 16px;
@@ -56,7 +57,7 @@
 
         .text {
           margin-top: 31px;
-          color: #666;
+          color: var(--music-kit-color-gray-7, #666);
           font-weight: 300;
           font-size: 16px;
           line-height: 22px;
@@ -72,7 +73,7 @@
           background: var(--music-kit-button-primary, #e61723);
           border-radius: 23px;
           cursor: pointer;
-          color: #f0f0f0;
+          color: var(--music-kit-color-gray-4, #f0f0f0);
 
           &:hover {
             background-color: var(--music-kit-button-primary-hover, #eb454f);
@@ -80,19 +81,15 @@
         }
       }
     }
-
-    .close {
-      cursor: pointer;
-    }
   }
 
-  .flex_c {
+  .flex-c {
     display: flex;
     align-items: center;
   }
 
-  .no_list {
-    color: #999;
+  .no-list {
+    color: var(--music-kit-color-gray-7, #666);
   }
 
   &-scroll {
@@ -100,17 +97,17 @@
     flex: 1;
     overflow: hidden;
 
-    .list_item {
+    .list-item {
       height: 56px;
       padding: 0 25px;
       cursor: pointer;
 
-      .song_opts {
+      .song-opts {
         display: none;
         flex: 1;
-        text-align: right;
+        justify-content: end;
 
-        .icon {
+        .svg-icon {
           position: relative;
           width: 20px;
           height: 20px;
@@ -119,7 +116,7 @@
         }
       }
 
-      .list_idx {
+      .list-idx {
         position: relative;
         display: flex;
         width: 16px;
@@ -128,18 +125,13 @@
         line-height: 20px;
         text-align: center;
 
-        .playing {
-          display: flex;
-          background: #f7f7f7;
-        }
-
-        .idx_num {
-          color: #999;
+        .idx-num {
+          color: var(--music-kit-color-gray-7, #666);
           font-size: 12px;
         }
       }
 
-      .song_play_cover {
+      .song-play-cover {
         width: 48px;
         height: 48px;
         position: relative;
@@ -147,7 +139,7 @@
         overflow: hidden;
         margin-right: 8px;
 
-        .album_cover {
+        .album-cover {
           position: relative;
           cursor: pointer;
           width: 100%;
@@ -200,7 +192,7 @@
       .intros {
         flex: 1;
 
-        .song_name {
+        .song-name {
           width: 260px;
           height: 20px;
           overflow: hidden;
@@ -209,6 +201,7 @@
           white-space: nowrap;
           text-overflow: ellipsis;
           font-size: 14px;
+          color: var(--music-kit-color-gray-10, #333);
 
           span {
             cursor: pointer;
@@ -224,32 +217,32 @@
           white-space: nowrap;
           text-overflow: ellipsis;
           font-size: 12px;
-          color: rgb(105, 111, 128);
+          color: var(--music-kit-color-gray-7, #666);
 
           a {
-            color: rgb(105, 111, 128);
+            color: var(--music-kit-color-gray-7, #666);
           }
         }
       }
 
-      &.active_cur {
+      &.active-cur {
         background: hsl(0deg 0% 96.9% / 70%);
       }
 
       &:hover {
-        background: #f7f7f7;
+        background: var(--music-kit-color-gray-1);
       }
 
-      &:hover .song_play_cover .cover-mask {
+      &:hover .song-play-cover .cover-mask {
         background-color: rgba(0, 0, 0, 0.2);
       }
 
-      &:hover .song_play_cover .cover-play,
-      &:hover .song_play_cover .cover-pause {
+      &:hover .song-play-cover .cover-play,
+      &:hover .song-play-cover .cover-pause {
         display: block;
       }
 
-      &:hover .song_opts {
+      &:hover .song-opts {
         display: flex;
       }
 
@@ -262,6 +255,7 @@
         margin-left: 16px;
         font-weight: 600;
         line-height: 16px;
+        color: var(--music-kit-color-gray-10, #333);
       }
     }
 
@@ -275,7 +269,7 @@
     text-align: center;
 
     p {
-      color: #999;
+      color: var(--music-kit-color-gray-7, #666);
       line-height: 24px;
       .link-text {
         color: #296294;

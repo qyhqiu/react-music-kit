@@ -42,11 +42,11 @@ const AudioPlayerRoot: React.FC<AudioPlayerProps> = ({
   const ctxValue = useMemo(() => ({ audioId }), [audioId]);
   // preset
   const defaultPreset = (
-    <div className="preset-container">
+    <div className="music-kit-audio-player-preset-container">
       <div className="flex-c left">
         <AlbumCover />
         <div>
-          <div className="flex-c info_con">
+          <div className="flex-c info-con">
             <SongInfo />
             <TimeDisplay />
           </div>
@@ -71,7 +71,10 @@ const AudioPlayerRoot: React.FC<AudioPlayerProps> = ({
 
   return (
     <AudioPlayerContext.Provider value={ctxValue}>
-      <div className={classNames('audio-player-root', className)} style={style}>
+      <div
+        className={classNames('music-kit-audio-player-root', className)}
+        style={style}
+      >
         {children || defaultPreset}
       </div>
     </AudioPlayerContext.Provider>

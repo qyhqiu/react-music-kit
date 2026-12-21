@@ -175,7 +175,7 @@ export const PlayList: React.FC<PlayListProps> = (props) => {
 
   return (
     <div
-      className={classNames('audio-playlist', className)}
+      className={classNames('music-kit-playlist', className)}
       style={{ ...style, ...styles?.root }}
     >
       <PlayListHeader
@@ -190,7 +190,7 @@ export const PlayList: React.FC<PlayListProps> = (props) => {
       />
 
       <div
-        className={classNames('audio-playlist-scroll', {
+        className={classNames('music-kit-playlist-scroll', {
           'mt-20': showHeader,
         })}
         style={{

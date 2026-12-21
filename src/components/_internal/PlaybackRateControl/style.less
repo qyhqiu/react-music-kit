@@ -1,4 +1,4 @@
-.playback-rate-control {
+.music-kit-playback-rate-control {
   width: fit-content;
   position: relative;
   flex-shrink: 0;
@@ -7,9 +7,10 @@
   line-height: 18px;
   border: 1px solid #666;
   border-radius: 13px;
-  color: var(--music-kit-primary-color, #333);
+  color: var(--music-kit-color-gray-10, #333);
   display: flex;
   align-items: center;
+  user-select: none;
 
   .txt {
     display: inline-block;
@@ -20,13 +21,13 @@
     cursor: pointer;
   }
 
-  .bar_icon_arrow_ {
+  .bar-icon-arrow {
     width: 16px;
     height: 16px;
     margin-right: 6px;
   }
 
-  .playback_rate_out {
+  .playback-rate-out {
     position: absolute;
     bottom: 100%;
     left: -58px;
@@ -43,7 +44,7 @@
       li {
         height: 42px;
         padding-left: 18px;
-        color: var(--music-kit-primary-color, #333);
+        color: var(--music-kit-color-gray-10, #333);
         font-size: 14px;
         line-height: 42px;
         cursor: pointer;
@@ -52,21 +53,21 @@
         &.active {
           font-weight: 600;
           background: var(--music-kit-button-primary, #e61723);
-          color: #f0f0f0;
+          color: var(--music-kit-color-gray-2);
         }
 
         &:hover:not(.active) {
-          background: #f5f5f5;
+          background: var(--music-kit-color-gray-3);
         }
       }
     }
   }
 
   &.disabled {
-    border-color: #999;
+    border-color: var(--music-kit-color-gray-7, #666);
   }
 
-  &:hover:not(.disabled) .playback_rate_out {
+  &:hover:not(.disabled) .playback-rate-out {
     display: flex;
   }
 }

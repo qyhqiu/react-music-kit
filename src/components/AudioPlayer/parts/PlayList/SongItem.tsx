@@ -1,18 +1,12 @@
 import { memo } from 'react';
 
 import classNames from 'classnames';
-import { EMPTY_COVER } from '../../../../utils/const';
+import { EMPTY_COVER } from '../../../../constants';
 import { formatSeconds } from '../../../../utils/format';
 import { Icon } from '../../../Icon';
 
 import Wave from '../../components/Wave';
 import type { PlayListProps, SongListItemProps } from './types';
-
-const notImplemented = (feature: string) => {
-  if (process.env.NODE_ENV !== 'production') {
-    console.warn(`[TODO] ${feature} 暂未实现，待开发`);
-  }
-};
 
 type Props = SongListItemProps &
   Pick<
@@ -43,7 +37,7 @@ export const SongItem = memo(function SongListItem(props: Props) {
   return (
     <div
       data-song-id={item.id}
-      className={classNames('playlist-item list_item', 'flex_c', {
+      className={classNames('playlist-item list-item', 'flex-c', {
         'is-active': isCurrent,
       })}
       onClick={() => (isCurrent ? onTogglePlay() : switchToPlaylistSong(item))}
@@ -52,11 +46,11 @@ export const SongItem = memo(function SongListItem(props: Props) {
       {renderIndex ? (
         renderIndex(props)
       ) : (
-        <div className="list_idx">
+        <div className="list-idx">
           {isCurrent ? (
             <Wave active={waveActive} />
           ) : (
-            <span className="idx_num">{index + 1}</span>
+            <span className="idx-num">{index + 1}</span>
           )}
         </div>
       )}
@@ -65,11 +59,11 @@ export const SongItem = memo(function SongListItem(props: Props) {
       {renderCover ? (
         renderCover(props)
       ) : (
-        <div className="song_play_cover">
+        <div className="song-play-cover">
           <img
             src={item?.album?.picUrl || EMPTY_COVER}
             alt=""
-            className="song_img album_cover"
+            className="song-img album-cover"
           />
           <div className="cover-mask"></div>
           <div className={waveActive ? 'cover-pause' : 'cover-play'}></div>
@@ -81,7 +75,7 @@ export const SongItem = memo(function SongListItem(props: Props) {
         renderInfo(props)
       ) : (
         <div className="intros">
-          <div className="song_name">{item?.name}</div>
+          <div className="song-name">{item?.name}</div>
           <div className="artist">{item?.artist?.name}</div>
         </div>
       )}
@@ -103,28 +97,9 @@ export const SongItem = memo(function SongListItem(props: Props) {
           {renderActions(props)}
         </div>
       ) : (
-        <div className="song_opts flex_c" onClick={(e) => e.stopPropagation()}>
-          <Icon
-            title="添加歌曲"
-            className="icon icon_add_"
-            onClick={() => notImplemented('添加歌曲')}
-            type="add"
-          />
-          <Icon
-            title="收藏歌曲"
-            className="icon icon_heart"
-            onClick={() => notImplemented('收藏歌曲')}
-            type="like"
-          />
-          <Icon
-            title="下载歌曲"
-            className="icon icon_download"
-            onClick={() => notImplemented('下载歌曲')}
-            type="download"
-          />
+        <div className="song-opts flex-c" onClick={(e) => e.stopPropagation()}>
           <Icon
             title="删除歌曲"
-            className="icon icon_trash"
             onClick={() => removeFromPlaylist(item.id)}
             type="delete"
           />

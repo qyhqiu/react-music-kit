@@ -1,5 +1,6 @@
 import type { IAudioState } from '../audio';
-import type { PlayMode, SongItem } from '../song';
+import type { PlayMode } from '../playMode';
+import type { SongItem } from '../song';
 
 /**
  * 上层播放器暴露的状态。

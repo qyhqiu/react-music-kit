@@ -115,7 +115,7 @@ export const PlaybackRateControl: React.FC<PlaybackRateControlProps> = ({
   return (
     <div
       className={classNames(
-        'playback-rate-control',
+        'music-kit-playback-rate-control',
         {
           disabled,
         },
@@ -126,9 +126,9 @@ export const PlaybackRateControl: React.FC<PlaybackRateControlProps> = ({
     >
       <span className="txt">{currentRate.label}</span>
 
-      <Icon type="arrow-down" className="bar_icon_arrow_" />
+      <Icon type="arrow-down" className="bar-icon-arrow" />
 
-      <div className="playback_rate_out">
+      <div className="playback-rate-out">
         <ul className="items">
           {rates.map((item) => (
             <li

@@ -23,7 +23,7 @@ export const ProgressBar: React.FC<{
     return Math.min(100, (end / duration) * 100);
   }, [buffered, duration]);
 
-  if (isLive) return <LiveIcon className="is_live" />;
+  if (isLive) return <LiveIcon />;
 
   return (
     <ProgressSlider

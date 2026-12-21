@@ -15,8 +15,8 @@ export const NextButton: React.FC<{ className?: string }> = ({ className }) => {
   return (
     <div
       title="下一首"
-      className={classNames('play_next', className, {
-        no_list: !hasSongs,
+      className={classNames('play-next', className, {
+        'no-list': !hasSongs,
       })}
       onClick={playNext}
     >

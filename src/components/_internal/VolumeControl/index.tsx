@@ -54,7 +54,7 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
 
   const sliderNode = (
     <Slider
-      className="volume_slider"
+      className="music-kit-volume-slider"
       orientation={orientation}
       value={innerVolume}
       tooltip={{ open: false }}
@@ -69,7 +69,7 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
   if (orientation === 'horizontal') {
     return (
       <div
-        className={classNames('audio-volume_control_wrap', className)}
+        className={classNames('music-kit-volume-control-wrapper', className)}
         style={style}
       >
         {muteButton}
@@ -80,18 +80,20 @@ export const VolumeControl: React.FC<VolumeControlProps> = ({
 
   return (
     <div
-      className={classNames('audio-volume_control_wrap', className)}
+      className={classNames('music-kit-volume-control-wrapper', className)}
       style={style}
     >
       <Popover
-        content={<div className="vertical-volume-wrapper">{sliderNode}</div>}
+        content={
+          <div className="music-kit-vertical-volume-wrapper">{sliderNode}</div>
+        }
         placement="top"
         trigger="hover"
         arrow={false}
         align={{ offset: [0, -8] }}
-        classNames={{ root: 'audio-volume-popover' }}
+        classNames={{ root: 'music-kit-volume-popover' }}
       >
-        <div className="mute-btn-trigger">{muteButton}</div>
+        <div className="music-kit-mute-btn-trigger">{muteButton}</div>
       </Popover>
     </div>
   );

@@ -21,13 +21,12 @@ export default function PauseOutlined({
         height="24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="0.8"
+        strokeWidth="1"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <rect x="6.8" y="5.5" width="3.6" height="13" rx="1.5" />
-
-        <rect x="13.6" y="5.5" width="3.6" height="13" rx="1.5" />
+        <rect x="6.5" y="2.8" width="3.8" height="18.4" rx="1.9" />
+        <rect x="13.7" y="2.8" width="3.8" height="18.4" rx="1.9" />
       </svg>
     </span>
   );

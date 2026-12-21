@@ -22,7 +22,7 @@ export const PlaybackRateControl: React.FC<{
       disabled={isLive}
       disabledTip="直播不支持倍速"
       title="播放速度"
-      className={classNames('audio-rate_control', className)}
+      className={classNames('music-kit-audio-rate-control', className)}
     />
   );
 };

@@ -1,10 +1,17 @@
-.audio-volume_control_wrap {
+.music-kit-volume-control-wrapper {
   display: flex;
   align-items: center;
   gap: 3px;
+
+  /* 避免 hover Popover 时触发器区域过窄 */
+  .music-kit-mute-btn-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
-.ant-slider.ant-slider-horizontal.volume_slider {
+.ant-slider.ant-slider-horizontal.music-kit-volume-slider {
   width: 86px;
 
   .ant-slider-rail {
@@ -17,7 +24,7 @@
   }
 }
 
-.ant-slider.ant-slider-vertical.volume_slider {
+.ant-slider.ant-slider-vertical.music-kit-volume-slider {
   height: 100%;
   margin: 0;
 
@@ -31,8 +38,8 @@
   }
 }
 
-.ant-slider.ant-slider-horizontal.volume_slider,
-.ant-slider.ant-slider-vertical.volume_slider {
+.ant-slider.ant-slider-horizontal.music-kit-volume-slider,
+.ant-slider.ant-slider-vertical.music-kit-volume-slider {
   .ant-slider-track {
     border-radius: 3px;
     background-color: var(--music-kit-slider-track, #c71721);
@@ -55,7 +62,7 @@
   }
 }
 
-.vertical-volume-wrapper {
+.music-kit-vertical-volume-wrapper {
   height: 100px;
   display: flex;
   justify-content: center;
@@ -63,18 +70,11 @@
   padding: 6px 0;
 }
 
-.ant-popover.audio-volume-popover {
+.ant-popover.music-kit-volume-popover {
   .ant-popover-container {
     background-color: rgba(255, 255, 255, 0.85);
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     border-radius: 24px;
   }
-}
-
-/* 建议补上：避免 hover Popover 时触发器区域过窄 */
-.mute-btn-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }

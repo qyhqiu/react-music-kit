@@ -21,15 +21,19 @@ export default function PauseCircle({
         height="24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="0.8"
+        strokeWidth="1"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {/* <!-- 右下小缺口圆环（缺口约25°） --> */}
-        <path d="M 17.5 18.6 A 8.6 8.6 0 1 1 19.8 15.6" />
-        {/* <!-- 内部双竖线 --> */}
-        <line x1="10.2" y1="8.2" x2="10.2" y2="15.8" />
-        <line x1="13.8" y1="8.2" x2="13.8" y2="15.8" />
+        <circle
+          cx="12"
+          cy="12"
+          r="9.6"
+          strokeDasharray="55.62 4.7"
+          transform="rotate(56 12 12)"
+        />
+        <line x1="9.3" y1="7" x2="9.3" y2="17" />
+        <line x1="14.7" y1="7" x2="14.7" y2="17" />
       </svg>
     </span>
   );
