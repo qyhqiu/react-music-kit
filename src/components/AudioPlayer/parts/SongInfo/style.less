@@ -1,23 +1,29 @@
-.audio-song_info {
+.music-kit-song-info-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   width: 290px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  user-select: none;
+  font-size: 14px;
 
-  .song_name {
+  .song-name {
     max-width: 53.67%;
     line-height: 22px;
+    color: var(--music-kit-color-gray-10, #333);
   }
 
   .artist {
-    max-width: 31.63%;
-    color: #666;
+    max-width: 45.63%;
+    color: var(--music-kit-color-gray-7, #666);
     cursor: pointer;
   }
 
   .artist,
-  .song_name {
-    display: inline-block;
+  .song-name {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;

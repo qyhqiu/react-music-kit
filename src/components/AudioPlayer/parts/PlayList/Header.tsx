@@ -27,21 +27,21 @@ export const PlayListHeader: React.FC<PlayListHeaderProps> = (props) => {
   if (!showHeader) return null;
 
   const defaultHeaderNode = (
-    <div className="audio-playlist_header flex_c">
+    <div className="music-kit-playlist-header flex-c">
       <div>
         <span className="text">播放列表</span>
         <span className="num">(共{total}首)</span>
       </div>
-      <div className={classNames('flex_c', { no_list: !hasSongs })}>
+      <div className={classNames('flex-c', { 'no-list': !hasSongs })}>
         <div
-          className="clear_all"
+          className="clear-all"
           onClick={() => hasSongs && setShowConfirm(true)}
         >
           <Icon className="delete-icon" type="delete" />
-          <span className="clear_btn">清空列表</span>
+          <span className="clear-btn">清空列表</span>
           {showConfirm && (
             <div className="confirm" onClick={(e) => e.stopPropagation()}>
-              <div className="confirm_tit flex_c">
+              <div className="confirm-tit flex-c">
                 <span>清空列表</span>
                 <Icon onClick={() => setShowConfirm(false)} type="close" />
               </div>
@@ -62,9 +62,7 @@ export const PlayListHeader: React.FC<PlayListHeaderProps> = (props) => {
         </div>
 
         {/* closable 控制关闭按钮 */}
-        {closable && (
-          <Icon className="close" onClick={closePopover} type="close" />
-        )}
+        {closable && <Icon onClick={closePopover} type="close" />}
       </div>
     </div>
   );

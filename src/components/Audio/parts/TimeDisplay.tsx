@@ -13,10 +13,10 @@ export const TimeDisplay: React.FC<{ className?: string }> = ({
 
   const currentTime = useAudioSelector((s) => s.currentTime);
 
-  if (isLive) return <LiveIcon className="is_live" />;
+  if (isLive) return <LiveIcon className="isLive" />;
 
   return (
-    <span className={classNames('audio-time time', className)}>
+    <span className={classNames('music-kit-audio-time time', className)}>
       {formatSeconds(currentTime)}/{formatSeconds(duration)}
     </span>
   );

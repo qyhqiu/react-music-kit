@@ -12,7 +12,9 @@ export const PlayButton: React.FC<{ className?: string }> = ({ className }) => {
   return (
     <Icon
       type={playing ? 'pause-circle' : 'play-circle'}
-      className={classNames('audio-play play', className, {
+      className={classNames(className, {
+        'music-kit-audio-play': playing,
+        'music-kit-audio-pause': !playing,
         disabled,
       })}
 

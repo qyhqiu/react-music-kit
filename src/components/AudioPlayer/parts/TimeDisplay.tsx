@@ -26,7 +26,7 @@ export const TimeDisplay: React.FC<{ className?: string }> = ({
   const availableDuration = duration || (currentSong?.duration || 0) / 1000;
 
   return (
-    <span className={classNames('time_display', className)}>
+    <span className={classNames('time-display', className)}>
       {formatSeconds(currentTime)}/{formatSeconds(availableDuration)}
     </span>
   );

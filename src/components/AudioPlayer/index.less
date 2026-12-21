@@ -1,16 +1,18 @@
-.audio-player-root {
+.music-kit-audio-player-root {
   position: relative;
+  user-select: none;
 
-  .no_list {
-    color: #999;
+  .no-list {
+    color: var(--music-kit-color-gray-7, #666);
     pointer-events: none;
   }
 
-  .time_display {
-    color: #999;
+  .time-display {
+    color: var(--music-kit-color-gray-7, #666);
+    user-select: none;
   }
 
-  .play_toggle .svg-icon {
+  .play-toggle .svg-icon {
     width: 40px;
     height: 40px;
   }

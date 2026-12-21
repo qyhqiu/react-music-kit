@@ -21,14 +21,18 @@ export default function PlayCircle({
         height="24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="0.8"
+        strokeWidth="1"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {/* <!-- 右下小缺口圆环（缺口约25°） --> */}
-        <path d="M 17.5 18.6 A 8.6 8.6 0 1 1 19.8 15.6" />
-        {/* <!-- 内部空心播放三角 --> */}
-        <path d="M 9.8 8 L 15.6 12 L 9.8 16 Z" />
+        <circle
+          cx="12"
+          cy="12"
+          r="9.6"
+          strokeDasharray="55.62 4.7"
+          transform="rotate(56 12 12)"
+        />
+        <path d="M 8.6 7 L 16.6 12 L 8.6 17 Z" />
       </svg>
     </span>
   );

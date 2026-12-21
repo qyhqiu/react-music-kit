@@ -30,8 +30,8 @@ export const PlaybackRateControl: React.FC<{
       disabled={!hasSongs}
       disabledTip="播放列表为空，暂不支持倍速"
       title="速度"
-      className={classNames('audio-playback_rate_control', className, {
-        no_list: !hasSongs,
+      className={classNames(className, {
+        'no-list': !hasSongs,
       })}
     />
   );

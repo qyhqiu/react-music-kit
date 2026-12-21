@@ -32,8 +32,8 @@ export const PlayButton: React.FC<{ className?: string }> = ({ className }) => {
   return (
     <div
       title={playing ? '暂停' : '播放'}
-      className={classNames('play_toggle', className, {
-        no_list: !hasSongs,
+      className={classNames('play-toggle', className, {
+        'no-list': !hasSongs,
       })}
       onClick={onTogglePlay}
     >

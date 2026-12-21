@@ -84,7 +84,7 @@ export const ProgressSlider: React.FC<ProgressSliderProps> = ({
 
   return (
     <div
-      className={classNames('progress-slider-wrapper', className)}
+      className={classNames('music-kit-progress-slider-wrapper', className)}
       style={style}
     >
       {/* 底层：缓冲条 */}

@@ -6,7 +6,7 @@ import { TimeDisplay } from '../parts/TimeDisplay';
 
 export const AudioProgressPreset: React.FC = () => (
   <div
-    className="audio-progress-preset"
+    className="music-kit-audio-progress-preset"
     style={{ display: 'flex', alignItems: 'center', gap: 12 }}
   >
     <PlayButton />

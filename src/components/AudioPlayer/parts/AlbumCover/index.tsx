@@ -31,17 +31,17 @@ export const AlbumCover = ({
   const isLoading = !!currentSong && (!isReady || (buffering && !seeking));
 
   return (
-    <div className={classNames('audio-album_cover_wrap', className)}>
+    <div className={classNames('music-kit-album-cover-wrapper', className)}>
       <img
         src={currentSong?.album?.picUrl || EMPTY_COVER}
         alt=""
-        className="album_img"
+        className="album-img"
       />
 
       {isLoading ? (
         <Loading color="#fff" background="rgba(0, 0, 0, 0.25)" />
       ) : (
-        children && <div className="album_img_overlay">{children}</div>
+        children && <div className="album-img-overlay">{children}</div>
       )}
     </div>
   );

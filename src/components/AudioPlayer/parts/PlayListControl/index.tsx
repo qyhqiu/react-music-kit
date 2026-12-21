@@ -59,11 +59,11 @@ export const PlayListControlRoot: React.FC<PlayListButtonProps> = ({
         },
       }}
       classNames={{
-        root: 'audio-player-playlist-popover',
+        root: 'music-kit-playlist-popover',
       }}
     >
-      <span className={classNames('audio-play_list_control', className)}>
-        {count > 0 && <span className="play_count">{badgeText}</span>}
+      <span className={classNames('music-kit-play-list-control', className)}>
+        {count > 0 && <span className="play-count">{badgeText}</span>}
 
         <Icon title="歌曲列表" type="music-list" />
       </span>

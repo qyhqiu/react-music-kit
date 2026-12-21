@@ -13,8 +13,8 @@ export const PrevButton: React.FC<{ className?: string }> = ({ className }) => {
   return (
     <div
       title="上一首"
-      className={classNames('play_prev', className, {
-        no_list: !hasSongs,
+      className={classNames('play-prev', className, {
+        'no-list': !hasSongs,
       })}
       onClick={playPrev}
     >

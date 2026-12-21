@@ -21,11 +21,11 @@ export default function PlayOutlined({
         height="24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="0.8"
+        strokeWidth="1"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M 8.5 7.8 C 8.5 6.2 10.2 5.4 11.6 6.2 L 17.6 10.4 C 18.9 11.3 18.9 12.7 17.6 13.6 L 11.6 17.8 C 10.2 18.6 8.5 17.8 8.5 16.2 Z" />
+        <path d="M 2.8 5.2 C 2.8 3.5 4.5 2.4 6.2 3.3 L 19.2 10.4 C 21.0 11.4 21.0 12.6 19.2 13.6 L 6.2 20.7 C 4.5 21.6 2.8 20.5 2.8 18.8 Z" />
       </svg>
     </span>
   );
