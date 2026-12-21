@@ -27,7 +27,7 @@ export const PlayListHeader: React.FC<PlayListHeaderProps> = (props) => {
   if (!showHeader) return null;
 
   const defaultHeaderNode = (
-    <div className="audio-playlist-header flex_c">
+    <div className="audio-playlist_header flex_c">
       <div>
         <span className="text">播放列表</span>
         <span className="num">(共{total}首)</span>

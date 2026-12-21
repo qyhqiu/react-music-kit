@@ -1,4 +1,5 @@
-import type { IPlaylistActions, PlayMode, SongItem } from '../../types';
+import type { IPlaylistActions, SongItem } from '../../types';
+import type { PlayMode } from '../../types/playMode';
 
 // ===================== 状态分层 =====================
 

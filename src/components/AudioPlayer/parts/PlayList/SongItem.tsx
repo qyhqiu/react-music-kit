@@ -1,18 +1,12 @@
 import { memo } from 'react';
 
 import classNames from 'classnames';
-import { EMPTY_COVER } from '../../../../utils/const';
+import { EMPTY_COVER } from '../../../../constants';
 import { formatSeconds } from '../../../../utils/format';
 import { Icon } from '../../../Icon';
 
 import Wave from '../../components/Wave';
 import type { PlayListProps, SongListItemProps } from './types';
-
-const notImplemented = (feature: string) => {
-  if (process.env.NODE_ENV !== 'production') {
-    console.warn(`[TODO] ${feature} 暂未实现，待开发`);
-  }
-};
 
 type Props = SongListItemProps &
   Pick<
@@ -104,24 +98,6 @@ export const SongItem = memo(function SongListItem(props: Props) {
         </div>
       ) : (
         <div className="song_opts flex_c" onClick={(e) => e.stopPropagation()}>
-          <Icon
-            title="添加歌曲"
-            className="icon icon_add_"
-            onClick={() => notImplemented('添加歌曲')}
-            type="add"
-          />
-          <Icon
-            title="收藏歌曲"
-            className="icon icon_heart"
-            onClick={() => notImplemented('收藏歌曲')}
-            type="like"
-          />
-          <Icon
-            title="下载歌曲"
-            className="icon icon_download"
-            onClick={() => notImplemented('下载歌曲')}
-            type="download"
-          />
           <Icon
             title="删除歌曲"
             className="icon icon_trash"

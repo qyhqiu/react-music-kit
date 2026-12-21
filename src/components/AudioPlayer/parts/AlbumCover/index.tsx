@@ -9,8 +9,8 @@ import {
   selectSeeking,
 } from '../../../../selectors';
 
+import { EMPTY_COVER } from '../../../../constants';
 import { usePlayerPhysicalStore, usePlayerStore } from '../../../../hooks';
-import { EMPTY_COVER } from '../../../../utils/const';
 import Loading from '../../components/Loading';
 
 import './style.less';

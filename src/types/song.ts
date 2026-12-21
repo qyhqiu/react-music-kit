@@ -13,12 +13,8 @@ export interface SongItem {
     img1v1Url?: string; // 歌手头像
     name: string; // 歌手名
   };
-  raw?: any;
+  raw?: any; // 原始数据
 }
-
-/** 播放模式 */
-export const playModeKeys = ['single', 'loop', 'order', 'random'];
-export type PlayMode = (typeof playModeKeys)[number];
 
 /** 播放地址服务 */
 export type PlayUrlService = (

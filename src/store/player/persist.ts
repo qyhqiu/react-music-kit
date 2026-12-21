@@ -4,7 +4,7 @@ import {
   type PersistStorage,
   type StorageValue,
 } from 'zustand/middleware';
-import { playModeKeys } from '../../types';
+import { playModeKeys } from '../../constants/playMode';
 import type { PersistedState, PlayerStore } from './types';
 
 /**
