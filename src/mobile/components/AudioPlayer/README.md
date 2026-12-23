@@ -1,0 +1,375 @@
+---
+title: AudioPlayer 播放器
+order: 2
+nav:
+  title: Mobile
+  order: 1
+group:
+  title: 播放器
+  order: 1
+---
+
+# AudioPlayer 播放器 Mobile
+
+## 何时使用
+
+`AudioPlayer` 是**移动端业务层完整播放器组件**，内部基于 [`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) + [Zustand store](../../store/README.md) 编排，UI 实现依赖 `antd-mobile`。
+
+> PC 端请使用 [`react-music-kit/pc/AudioPlayer`](../../pc/components/AudioPlayer/README.md)（或根入口 `react-music-kit`）。
+
+- **开箱即用**：不传 `children` 时渲染移动端完整控制条（进度条 + 分栏时间 + 上一首/播放/下一首 + 模式 + 播放列表），底部内置 `SafeArea` 安全区适配
+- **空列表启动**：`defaultPlayList` 可选——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 等列表操作填充后，播放列表自然有值
+- **自由组装**：传入 `children` 即完全自定义；所有子组件挂在 `AudioPlayer.*` 命名空间上，可单独取用
+- **多实例隔离**：通过 `audioId` 隔离播放器 store / 物理 store / 时间 store / 控制器，多个播放器可共存
+- **配套 Hooks**：从 `react-music-kit/hooks` 导出 `usePlayerStore` / `usePlayerPhysicalStore` / `usePlaybackTimeStore` / `usePlayerActions`，业务组件可按需订阅状态、获取全局操作；选择器从 `react-music-kit/selectors` 导入
+- **播放列表**：[PlayListControl](parts/PlayListControl/index.tsx)（列表入口 + `antd-mobile` Popup 底部弹层）与独立 [PlayList](parts/PlayList/index.tsx)（BetterScroll 列表主体，支持常驻/弹窗两种形态、`renderItem` / 细粒度插槽定制，切歌 / 删除 / 清空 / 自动滚动）
+- **与 [Audio](../Audio/README.md) 的分工**：`Audio` 是单个音源的通用 UI；`AudioPlayer` 管播放列表、播放模式、取播放地址、全局控制等业务逻辑
+
+## 代码演示
+
+### 基础用法（默认预设）
+
+<code src="./demo/basic.tsx"></code>
+
+### 模式切换 Toast 提示（`showTips`）
+
+`AudioPlayer.ModeButton` 支持 `showTips`：切换播放模式后通过 `antd-mobile` `Toast` 提示当前模式名称（如「已切换为『单曲循环』」）：
+
+<code src="./demo/loop-mode-switch-tips.tsx"></code>
+
+### 结合歌词组件（`Lrc` / `Yrc` / `KaraokeLyric`）
+
+`AudioPlayer` 的 rAF 高精度时间写入 time store，订阅 `selectPlaybackTimeMs` 后传给歌词组件即可联动：
+
+<code src="./demo/lyrics.tsx"></code>
+
+### 结合频谱可视化（`AudioVisualizer`）
+
+通过 `usePlayerPhysicalStore(selectAudioEl)` 取真实 `audio` 元素，并给 `AudioPlayer` 传 `crossOrigin="anonymous"`（同时资源服务器需返回 CORS 头）：
+
+<code src="./demo/visualizer.tsx"></code>
+
+## API
+
+### Props（`AudioPlayerProps`）
+
+`AudioPlayerProps` 继承 [`IPlayerProps`](../../types/player/player-config.ts)，并追加 UI 配置：
+
+| 参数                | 说明                                                                                                                                                                      | 类型                                                       | 默认值          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------- |
+| `service`           | 播放地址服务；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                    | `(song: SongItem) => Promise<string \| null \| undefined>` | **必填**        |
+| `audioId`           | 播放器实例 ID：隔离 player store / physical store / time store / 控制器，也是持久化 key(`player-store_${audioId}`) 的一部分                                               | `string`                                                   | `"__default__"` |
+| `defaultPlayList`   | 初始播放列表（合并进已有列表；无有效当前歌曲时自动选中第一首用于预加载，不改变播放意图）。**可不传**——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 填充 | `SongItem[]`                                               | `[]`            |
+| `className`         | 追加到根容器 `.music-kit-mobile-audio-player-root` 的类名                                                                                                                 | `string`                                                   | -               |
+| `style`             | 根容器内联样式                                                                                                                                                            | `React.CSSProperties`                                      | -               |
+| `children`          | 传入即完全自定义布局（可组合内置子组件或自定义组件）；不传则渲染默认控制条                                                                                                | `React.ReactNode`                                          | -               |
+| `enableWakeLock`    | 播放时申请屏幕唤醒锁（需 HTTPS/localhost 且页面可见）                                                                                                                     | `boolean`                                                  | `false`         |
+| `timeScale`         | 快进/快退间隔（秒）                                                                                                                                                       | `number`                                                   | `15`            |
+| `h5`                | 透传底层：`<audio>` 标签模式                                                                                                                                              | `boolean`                                                  | `false`         |
+| `crossOrigin`       | 透传底层：跨域模式（需要频谱分析时传 `anonymous`，且资源服务器需返回 CORS 头）                                                                                            | `"" \| "anonymous" \| "use-credentials"`                   | -               |
+| `autoPlay`          | 透传底层：首次挂载自动播放（受浏览器策略限制）                                                                                                                            | `boolean`                                                  | `false`         |
+| `loop`              | **被内部接管**：恒等于 `playMode === "single"`，传入不生效                                                                                                                | `boolean`                                                  | `false`         |
+| `preload`           | 透传底层：预加载策略                                                                                                                                                      | `"none" \| "metadata" \| "auto"`                           | `"auto"`        |
+| `volume`            | **被内部接管**：音量以 store 中持久化的用户音量为准（初始默认 `0.3`），传入不生效                                                                                         | `number`                                                   | -               |
+| `muted`             | 透传底层：初始静音                                                                                                                                                        | `boolean`                                                  | `false`         |
+| `playbackRate`      | 透传底层：初始倍速（0.25 ~ 4）                                                                                                                                            | `number`                                                   | `1`             |
+| `preservesPitch`    | 透传底层：变速是否保持音调                                                                                                                                                | `boolean`                                                  | `true`          |
+| `sourceType`        | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                                                                                             | `"auto" \| "native" \| "hls"`                              | `"auto"`        |
+| `sourceAdapter`     | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                           | `SourceAdapter`                                            | -               |
+| `liveEdgeThreshold` | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                                                                                           | `number`                                                   | `5`             |
+| `onError`           | 错误回调；内部会先打印 + 暂停 + 重置播放意图，再调用业务回调                                                                                                              | `(code: MediaErrorReason, reason: string) => void`         | -               |
+| `onTimeUpdate`      | 透传底层：播放进度回调（秒）                                                                                                                                              | `(time: number) => void`                                   | -               |
+
+> `volume` / `loop` 会被内部逻辑接管：音量以 store 为准，`loop` 恒等于 `playMode === "single"`，传入不生效（详见 [useAudioPlayer 文档](../../hooks/useAudioPlayer/README.md#注意事项)）。
+
+### 类型定义
+
+```ts
+import type { IPlayerProps } from 'react-music-kit';
+// PlayListProps / SongListItemProps 也可从子路径导入：
+// import type { PlayListProps, SongListItemProps } from 'react-music-kit/mobile/AudioPlayer';
+
+export interface AudioPlayerProps extends IPlayerProps {
+  className?: string;
+  style?: React.CSSProperties;
+  children?: React.ReactNode;
+}
+
+export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
+  PlayButton: typeof PlayButton;
+  PrevButton: typeof PrevButton;
+  NextButton: typeof NextButton;
+  ProgressBar: typeof ProgressBar;
+  ModeButton: typeof ModeButton;
+  PlayListControl: typeof PlayListControl;
+  PlayList: typeof PlayList;
+  TimeDisplay: typeof TimeDisplay;
+}
+```
+
+### 播放列表操作速览（`IPlaylistActions`）
+
+5 个列表操作的类型统一来自 [`src/types/player/player-state.ts`](../../types/player/player-state.ts) 的 `IPlaylistActions`，可通过 `usePlayerActions()` / `useAudioPlayer` 返回值 / 全局 `usePlayerActions(audioId)` 调用（与 store action 是同一批函数，**无需直接依赖底层 store 方法**）：
+
+| 方法                         | 语义                                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addSongsAndPlay(songs)`     | **播放全部**：合并进播放列表（按 id 去重）+ 当前播放目标设为传入列表的第 1 首 + 意图置为播放。适合「播放全部」按钮、空列表首次填充即播                                             |
+| `addToPlaylist(songs)`       | **仅追加歌曲，不改变播放意图**；**无有效当前歌曲时自动选中列表第一首**（用于底层预加载，用户点播放时立刻响应）。适合「添加到播放列表」、首次初始化列表场景（全部重复时不更新引用） |
+| `switchToPlaylistSong(song)` | 播放单曲：不在列表则加入，切换目标 ID，意图置为播放。不发起请求/不动 DOM，`useAudioPlayer` 对账后自动接管加载与播放                                                                |
+| `removeFromPlaylist(id)`     | 移除单曲；移除的是当前歌曲时**自动接位**（切到原下一首；列表空则停止并重置意图）                                                                                                   |
+| `clearPlaylist()`            | 清空列表 + 清空当前歌曲 + 播放意图置为 false                                                                                                                                       |
+
+### 实例控制操作（`IPlayerActions`）
+
+通过 `usePlayerActions()`（`AudioPlayer` 内部组件自动解析 `audioId`）、`usePlayerActions(audioId)`（任意位置）或 `useAudioPlayer` 返回值获取：
+
+| 方法                               | 说明                                                               | 类型                        |
+| ---------------------------------- | ------------------------------------------------------------------ | --------------------------- |
+| `onTogglePlay`                     | 播放 / 暂停切换（按意图态取反；空列表不响应）                      | `() => void`                |
+| `onPlay` / `onPause`               | 带意图态同步的播放 / 暂停封装（`onPlay` 空列表不播）               | `() => void`                |
+| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流，列表越界回绕）                        | `() => void`                |
+| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换，**返回切换后的模式** | `() => PlayMode`            |
+| `onSeek`                           | 跳到指定秒，并确保播放（经 `canPlay` 校验）                        | `(seconds: number) => void` |
+| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒                                      | `() => void`                |
+| `onVolumeChange`                   | 设置音量（0 ~ 1，同步写回 store 并持久化）                         | `(volume: number) => void`  |
+| `onRateChange`                     | 设置倍速                                                           | `(rate: number) => void`    |
+| `onToggleMute` / `mute` / `unmute` | 静音 / 取消静音 / 切换静音                                         | `() => void`                |
+
+### 事件
+
+- **`onError(code, reason)`**：底层加载 / 解码 / HLS 适配器错误；内部先打印 + 暂停 + 重置播放意图，再调用业务回调。
+- **`onTimeUpdate(time)`**：底层 `timeupdate` 映射的秒级进度回调。
+- **原生媒体事件**：通过 `usePlayerPhysicalStore(selectAudioEl, audioId)` 获取真实 `audioEl` 后，在 `useEffect` 中 `addEventListener`（`play` / `pause` / `ended` / `waiting` / `canplay` / `seeked` 等），并在清理函数里 `removeEventListener`。
+
+### 内置子组件
+
+所有子组件都通过 `AudioPlayer.*` 挂载，可自由组合：
+
+```tsx | pure
+<AudioPlayer.ProgressBar />
+<AudioPlayer.TimeDisplay split>
+  <AudioPlayer.TimeDisplay.CurrentTime />
+  <AudioPlayer.TimeDisplay.Duration />
+</AudioPlayer.TimeDisplay>
+<AudioPlayer.PrevButton />
+<AudioPlayer.PlayButton />
+<AudioPlayer.NextButton />
+<AudioPlayer.ModeButton />
+<AudioPlayer.PlayListControl />
+<AudioPlayer.PlayList />
+```
+
+| 子组件                      | 说明                                                                                                                                                                                                      | Props 类型                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ProgressBar`               | 进度条（基于共享 `ProgressSlider`，`antd-mobile` Slider）：进度订阅时间 store、缓冲订阅物理 store，拖动预览、抬起 `onSeek` 定位（由物理 `seeking` 状态解锁）                                              | `{ className?: string; style?: React.CSSProperties }`                                                      |
+| `TimeDisplay`               | 时间展示复合组件：`split` 分栏 + `CurrentTime` / `Duration` 子组件；时长优先取真实 `duration`，未知时回退歌曲元数据时长                                                                                   | `React.FC<TimeDisplayProps> & { CurrentTime: React.FC<TimePartProps>; Duration: React.FC<TimePartProps> }` |
+| `PlayButton`                | 播放/暂停按钮：图标由**意图态 + 就绪态**综合判定（`isPlaying && (isReady \|\| physicalPlaying)`）；列表为空时带 `no_list` 样式                                                                            | `{ className?: string }`                                                                                   |
+| `PrevButton` / `NextButton` | 上一首 / 下一首（300ms 节流在 `useAudioPlayer` 内部）                                                                                                                                                     | `{ className?: string }`                                                                                   |
+| `ModeButton`                | 播放模式循环切换（`single → loop → order → random`），图标与 title 来自 `PLAYMODES`；`showTips` 开启后切换模式弹出 `antd-mobile` `Toast` 提示（如「已切换为『单曲循环』」）                               | `{ className?: string; showTips?: boolean }`                                                               |
+| `PlayListControl`           | 播放列表入口（`antd-mobile` `Popup` 底部弹层）：数量角标（> 99 显示 `99+`），点击弹出内置 `PlayList`；可通过 `children` 注入自定义列表内容（自动注入 `isOpen` / `closePopover`）                          | `{ className?: string; children?: React.ReactNode }`                                                       |
+| `PlayList`                  | **可独立使用**的播放列表主体（支持 `audioId` prop）：常驻（`isOpen` 默认 true）或弹窗形态、自定义高度、`renderItem` 整体替换 + `renderCover` / `renderInfo` / `renderActions` 细粒度插槽、自定义头部/空态 | `PlayListProps`                                                                                            |
+
+> 移动端未提供 `AlbumCover` / `SongInfo` / `VolumeControl` / `MuteButton` / `PlaybackRateControl`（PC 专属）；音量与倍速通过 `usePlayerActions` 的 `onVolumeChange` / `onRateChange` 接入。
+
+### 播放列表（`PlayListControl` + `PlayList`）
+
+**`PlayListControl`**（入口 + 弹层）：
+
+- `antd-mobile` `Popup` 底部弹层（关闭即销毁）；
+- 数量角标（> 99 显示 `99+`）；不传 `children` 时默认渲染内置 `PlayList`；
+- 传入 `children` 时自动遍历并向子组件**注入 `isOpen` / `closePopover`**（如 `PlayListControl.PlayList` 挂在命名空间上，可直接组合）。
+
+`PlayListControl` Props：
+
+| 参数        | 说明                                                     | 类型              | 默认值         |
+| ----------- | -------------------------------------------------------- | ----------------- | -------------- |
+| `className` | 追加到入口元素的类名                                     | `string`          | -              |
+| `children`  | 自定义弹层内容；子元素会被注入 `isOpen` / `closePopover` | `React.ReactNode` | `<PlayList />` |
+
+**`PlayList`**（列表主体，可独立使用）：
+
+- **双形态**：常驻（侧边栏 / 页面内嵌，`isOpen` 默认 `true`）与弹窗（由 `PlayListControl` 注入 `isOpen` 控制挂载/销毁，关闭时释放 BScroll 与 `ResizeObserver`）；
+- BetterScroll 滚动（挂 `scroll-bar` / `mouse-wheel` 插件）+ `ResizeObserver` 监听容器尺寸变化自动 `refresh`（滚动逻辑抽离在共享 `usePlaylistScroll` Hook 中）；
+- 列表项 `memo`：当前歌曲波浪动画（`isCurrent && isVisualPlaying`——过滤缓冲期的假播放）；
+- 点击当前歌曲 = 播放/暂停；点击其他歌曲 = `switchToPlaylistSong` 切歌；删除走 `removeFromPlaylist`（删除当前歌曲时 store 自动接位）；清空带二次确认走 `clearPlaylist`；
+- 自动滚动到当前歌曲（`CSS.escape` 转义 id）；内容不足一屏时不滚动；
+- 上述列表操作来自 `usePlayerActions(audioId)`（全局注册的控制器方法），**不直接依赖底层 store 方法**；列表数据（`playList` / `currentPlayingSongId`）与播放/缓冲状态仍按需从对应 store 订阅。
+
+`PlayList` Props（`PlayListProps`）：
+
+| 参数            | 说明                                                                                                                                    | 类型                                                            | 默认值     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------- |
+| `isOpen`        | 控制播放列表开启 / 挂载状态：常驻场景无需传入；弹窗场景由 `PlayListControl` 注入，打开时初始化 BScroll、关闭时销毁并释放 ResizeObserver | `boolean`                                                       | `true`     |
+| `audioId`       | 播放器实例 ID；在 `AudioPlayer` 内部使用时自动从 Context 获取，外部独立调用时需手动传入                                                 | `string`                                                        | -          |
+| `closePopover`  | 关闭弹窗 / 列表的回调（通常由外层 Popup 注入）                                                                                          | `() => void`                                                    | `() => {}` |
+| `className`     | 外层容器自定义类名                                                                                                                      | `string`                                                        | `""`       |
+| `height`        | 滚动容器的固定高度；内容超出时出现 BScroll 滚动条，内容不足时按实际高度展示                                                             | `number \| string`                                              | `360`      |
+| `style`         | 根节点（`.audio-playlist`）的行内样式                                                                                                   | `React.CSSProperties`                                           | `{}`       |
+| `styles`        | 分区样式对象：`{ root?: CSSProperties; content?: CSSProperties }`，`root` 优先级高于 `style`；`content` 作用于滚动内容区域              | `{ root?: React.CSSProperties; content?: React.CSSProperties }` | `{}`       |
+| `closable`      | 是否显示右上角关闭按钮（仅针对内置 Header，自定义 header 时不生效）                                                                     | `boolean`                                                       | `true`     |
+| `showHeader`    | 是否显示整个头部区域                                                                                                                    | `boolean`                                                       | `true`     |
+| `header`        | 自定义头部：传 `ReactNode` 直接替换；传函数 `(defaultHeader) => ReactNode` 在默认头部基础上包装                                         | `ReactNode \| ((defaultHeader: ReactNode) => ReactNode)`        | -          |
+| `renderItem`    | 整体替换列表项（使用后所有细粒度 `renderXxx` 插槽失效）；根元素需保留 `data-song-id={item.id}` 以支持自动定位                           | `(props: SongListItemProps) => ReactNode`                       | -          |
+| `renderCover`   | 自定义封面区                                                                                                                            | `(props: SongListItemProps) => ReactNode`                       | -          |
+| `renderInfo`    | 自定义歌曲信息区（歌名、歌手，可追加 VIP 标签等）                                                                                       | `(props: SongListItemProps) => ReactNode`                       | -          |
+| `renderActions` | 自定义右侧操作按钮区（默认：添加 / 收藏 / 下载 / 删除）                                                                                 | `(props: SongListItemProps) => ReactNode`                       | -          |
+| `emptyContent`  | 自定义空状态 UI；不传时回退内置 `EmptyState`                                                                                            | `ReactNode`                                                     | -          |
+| `onDiscover`    | 点击空状态「去发现」文案时的回调（替代硬编码 `<a>`，适配 SPA 路由）                                                                     | `() => void`                                                    | -          |
+
+自定义渲染 API 的类型定义（由 `react-music-kit/mobile/AudioPlayer` 导出）：
+
+```ts
+import type { ReactNode } from 'react';
+import type { SongItem } from 'react-music-kit';
+
+/** 所有 renderXxx 插槽 / renderItem 的回参类型 */
+export interface SongListItemProps {
+  /** 当前歌曲数据 */
+  item: SongItem;
+  /** 歌曲在列表中的索引 */
+  index: number;
+  /** 是否为当前正在播放的歌曲 */
+  isCurrent: boolean;
+  /** 是否展示跳动的波形动画（通常是 isCurrent && 且真正处于播放状态时） */
+  waveActive: boolean;
+  /** 点击当前歌曲时的播放/暂停切换回调 */
+  onTogglePlay: () => void;
+  /** 点击非当前歌曲时，切换并播放该歌曲的回调 */
+  switchToPlaylistSong: (item: SongItem) => void;
+  /** 从播放列表移除该歌曲的回调 */
+  removeFromPlaylist: (id: SongItem['id']) => void;
+}
+
+export interface PlayListProps {
+  isOpen?: boolean;
+  audioId?: string;
+  closePopover?: () => void;
+  className?: string;
+  height?: number | string;
+  style?: React.CSSProperties;
+  styles?: {
+    root?: React.CSSProperties;
+    content?: React.CSSProperties;
+  };
+  closable?: boolean;
+  showHeader?: boolean;
+  header?: ReactNode | ((defaultHeader: ReactNode) => ReactNode);
+  renderItem?: (props: SongListItemProps) => ReactNode;
+  renderCover?: (props: SongListItemProps) => ReactNode;
+  renderInfo?: (props: SongListItemProps) => ReactNode;
+  renderActions?: (props: SongListItemProps) => ReactNode;
+  emptyContent?: ReactNode;
+  onDiscover?: () => void;
+}
+```
+
+> 移动端 `PlayList` 未提供 `renderIndex` / `renderDuration` 插槽（PC 专属）：序号 / 波浪区与右侧时长区由内置实现渲染，如需完全控制请使用 `renderItem`。
+
+### 配套 Hooks
+
+由 `react-music-kit/hooks` 导出（内部实现位于 `src/hooks/player/`），选择器从 `react-music-kit/selectors` 导入。实例解析优先级：**显式传入的 `audioId` → `AudioPlayerContext` 中的 `audioId` → `"__default__"`**。
+
+| Hook                     | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `usePlayerStore`         | 订阅播放器 store **状态**（意图态 + 音量），类型为 `PlayerState`——**不含任何 action**（类型层面不混淆）。物理态已拆分，见下一行；操作统一走 `usePlayerActions`                                                                                                                                                                                                                                                                                                                        |
+| `usePlayerPhysicalStore` | 订阅物理态（`playing` / `duration` / `isReady` / `audioEl` / `buffering` / `buffered` / `isLive` / `seeking` / `muted` / `preservesPitch` / `playbackRate` / `ended`）：非持久化 store，高频更新零落盘开销                                                                                                                                                                                                                                                                            |
+| `usePlaybackTimeStore`   | 订阅高精度时间 store：`usePlaybackTimeStore(selector, audioId?)`，常配合 `selectPlaybackTimeMs` / `selectPlaybackTimeSeconds`                                                                                                                                                                                                                                                                                                                                                         |
+| `usePlayerActions`       | 获取注册在控制器里的**全部操作**（`onTogglePlay` / `onPlay` / `onPause` / `playNext` / `playPrev` / `onSeek` 系列 / `onSwitchPlayMode` / `onVolumeChange` / `onRateChange` / `onToggleMute` / `mute` / `unmute` + 列表操作 `switchToPlaylistSong` / `removeFromPlaylist` / `clearPlaylist` / `addToPlaylist` / `addSongsAndPlay`；**不暴露底层 `play`/`pause`/`toggle`**）；未注册时返回兜底 Proxy（任意方法均为返回 `Promise.resolve()` 的 no-op，开发环境下对被吞掉的调用输出警告） |
+
+> 开发环境防呆：为**尚未挂载播放器**的 `audioId` 订阅状态时（通常意味着 `audioId` 拼写不一致），会在控制台输出警告。
+
+```tsx | pure
+import {
+  usePlayerStore,
+  usePlayerPhysicalStore,
+  usePlaybackTimeStore,
+  usePlayerActions,
+} from 'react-music-kit/hooks';
+import {
+  selectCurrentSong,
+  selectPlayList,
+  selectPlaying,
+  selectPlaybackTimeSeconds,
+} from 'react-music-kit/selectors';
+
+// 在 React 组件内使用：
+const playing = usePlayerPhysicalStore(selectPlaying);
+const playList = usePlayerStore(selectPlayList);
+const currentSong = usePlayerStore(selectCurrentSong);
+const currentTime = usePlaybackTimeStore(selectPlaybackTimeSeconds);
+const actions = usePlayerActions();
+```
+
+### 目录结构
+
+| 文件                                                                                                     | 职责                                                                                               |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [index.tsx](index.tsx)                                                                                   | 组件主体：调用 `useAudioPlayer`、创建 Context、渲染默认预设（含 `SafeArea`）/ children、挂载子组件 |
+| [index.less](index.less) / [preset.less](preset.less)                                                    | 组件与默认预设样式（引入自动生效）                                                                 |
+| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                               | 进度条 + 缓冲条（订阅时间 store / 物理 store；共享 `_internal/mobile/ProgressSlider`）             |
+| [parts/TimeDisplay/index.tsx](parts/TimeDisplay/index.tsx)                                               | 时间展示复合组件（`split` 分栏 + `CurrentTime` / `Duration` 子组件）                               |
+| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                             | 播放 / 暂停（意图态 + 就绪态综合判定图标；空列表 `no_list`）                                       |
+| [parts/PrevButton.tsx](parts/PrevButton.tsx) / [parts/NextButton.tsx](parts/NextButton.tsx)              | 上一首 / 下一首                                                                                    |
+| [parts/ModeButton.tsx](parts/ModeButton.tsx)                                                             | 播放模式切换                                                                                       |
+| [parts/PlayListControl/index.tsx](parts/PlayListControl/index.tsx)                                       | 列表入口 + `antd-mobile` Popup 底部弹层（注入 `isOpen` / `closePopover`；命名空间挂 `PlayList`）   |
+| [parts/PlayList/index.tsx](parts/PlayList/index.tsx)                                                     | 播放列表主体（常驻/弹窗双形态、BetterScroll、切歌/删除/清空、滚动定位、插槽定制）                  |
+| [parts/PlayList/Header.tsx](parts/PlayList/Header.tsx)                                                   | 列表头部（标题 / 数量 / 清空确认 / 关闭按钮，可整体替换）                                          |
+| [parts/PlayList/SongItem.tsx](parts/PlayList/SongItem.tsx)                                               | 列表项（序号/波浪、封面、信息、时长、操作按钮，各区可插槽替换）                                    |
+| [parts/PlayList/EmptyState.tsx](parts/PlayList/EmptyState.tsx)                                           | 空态（插图 + 「去发现」回调，可 `emptyContent` 替换）                                              |
+| [parts/PlayList/types.ts](parts/PlayList/types.ts)                                                       | `PlayListProps` / `SongListItemProps` 等类型定义                                                   |
+| [../../shared/_internal/mobile/ProgressSlider](../../shared/_internal/mobile/ProgressSlider)             | 移动端共享进度条实现（`antd-mobile` Slider）                                                       |
+| [../../shared/_internal/hooks/usePlaylistScroll](../../shared/_internal/hooks/usePlaylistScroll)         | 共享播放列表滚动逻辑（BScroll 生命周期 / 自动滚动 / 尺寸刷新）                                     |
+| [../../hooks/player/context.ts](../../hooks/player/context.ts)                                           | `AudioPlayerContext`（仅存放 `audioId`，供子组件与配套 Hooks 解析实例）                            |
+| [../../hooks/player/instances.ts](../../hooks/player/instances.ts)                                       | `usePlayerInstances`：显式 `audioId` → Context → `"__default__"` 的实例解析与 store 获取           |
+| [../../hooks/player/hooks/usePlayerStore.ts](../../hooks/player/hooks/usePlayerStore.ts)                 | `usePlayerStore` 实现                                                                              |
+| [../../hooks/player/hooks/usePlayerPhysicalStore.ts](../../hooks/player/hooks/usePlayerPhysicalStore.ts) | `usePlayerPhysicalStore` 实现                                                                      |
+| [../../hooks/player/hooks/usePlaybackTimeStore.ts](../../hooks/player/hooks/usePlaybackTimeStore.ts)     | `usePlaybackTimeStore` 实现                                                                        |
+| [../../hooks/player/hooks/usePlayerActions.ts](../../hooks/player/hooks/usePlayerActions.ts)             | `usePlayerActions` 实现（含未注册兜底 Proxy）                                                      |
+
+### 核心机制
+
+#### 1. 多实例隔离（`audioId`）
+
+与 PC 端完全一致：player store / physical store / time store / 控制器均按 `audioId` 隔离，PC 与移动端共用同一套 store 体系（见 [store 文档](../../store/README.md)）。
+
+#### 2. 默认预设布局（[index.tsx](index.tsx)）
+
+不传 `children` 时渲染移动端控制条（`children || defaultPreset`）：
+
+```
+┌────────────────────────────────────┐
+│ ProgressBar                        │
+│ TimeDisplay（split 分栏：当前/总长）│
+├────────────────────────────────────┤
+│ Mode │  Prev  Play  Next  │ PlayList│
+└────────────────────────────────────┘
+  SafeArea（底部安全区适配）
+```
+
+#### 3. 状态来源
+
+- 子组件不接收播放状态 props，而是按 `audioId` 直接订阅 store（与 PC 端共用同一套 `usePlayerStore` / `usePlayerPhysicalStore` / `usePlaybackTimeStore` / `usePlayerActions`）；
+- 配套 Hooks 与 `PlayList` 支持显式 `audioId`，可在组件树任意位置使用；其余内置子组件依赖 `AudioPlayerContext`，需放在 `<AudioPlayer>` 内（或使用配套 Hooks 自行渲染）。
+
+### 使用场景
+
+1. **移动端完整播放器**：一行接入，适合 H5 底部播放条 / 移动端播放页。
+2. **空列表 + 运行时填充**：不传 `defaultPlayList`，用 `addSongsAndPlay` / `addToPlaylist` 等操作按需填充列表（用户搜索选歌、外部数据源推送等场景）。
+3. **品牌化自定义 UI**：子组件自由组合，或用配套 Hooks 自行渲染。
+4. **多播放器共存**：如主播放器 + 迷你播放器，使用不同 `audioId` 隔离（PC 与移动端实例互通）。
+5. **全局控制**：在任意组件用 `usePlayerActions("audioId")` 控制指定实例，无需依赖组件树。
+6. **歌词 / 频谱联动**：把 `usePlayerPhysicalStore((s) => s.audioEl)` 交给 [AudioVisualizer](../../shared/components/AudioVisualizer/README.md)，或把 `usePlaybackTimeStore` 的时间传给 [Lrc](../../shared/components/Lrc/README.md) / [Yrc](../../shared/components/Yrc/README.md) / [KaraokeLyric](../../shared/components/KaraokeLyric/README.md)。
+
+### 注意事项
+
+- **依赖 `antd-mobile`**：移动端组件 UI 基于 `antd-mobile`（peerDependency），使用 `react-music-kit/mobile` 前请安装。
+- **`service` 必填**：未提供时无法取到播放地址，`useAudioPlayer` 会暂停并停止播放意图。
+- **内置子组件的 `audioId` 依赖 `AudioPlayerContext`**：`PlayList` 支持 `audioId` prop，可在 `AudioPlayer` 外独立使用；其余内置子组件需放在 `<AudioPlayer>` 内使用，或在业务组件中用 `usePlayerStore(selector, audioId)` 等 hooks 显式传 `audioId` 自行渲染。
+- **多实例同 id 冲突**：同一 `audioId` 只应挂载一个 `AudioPlayer`（控制器后注册会覆盖先前注册）。
+- **持久化**：player store 只持久化 `playList` / `currentPlayingSongId` / `playMode` / `volume`（key 为 `player-store_${audioId}`），物理态与时间 store 不落盘；同一 `audioId` 下次挂载会恢复上次的列表与音量。
+- **操作兜底**：`usePlayerActions` 在控制器未注册时返回兜底 Proxy，所有方法调用不报错但也不生效（适合 SSR / 播放器未挂载阶段）。
+- **空列表时播放控制空转**：不传 `defaultPlayList` 且未添加歌曲时，播放/切歌等操作不会生效（意图层有防御）；先通过 `addSongsAndPlay` / `addToPlaylist` 填充列表。
+- **频谱需自行开启 CORS**：`AudioPlayer` 不强制 `crossOrigin`；需要频谱分析时传入 `crossOrigin="anonymous"` 并确保资源服务器返回 CORS 头。
+- **移动端无封面 / 音量 / 倍速子组件**：`AlbumCover` / `SongInfo` / `VolumeControl` / `MuteButton` / `PlaybackRateControl` 为 PC 专属；移动端用配套 Hooks（`usePlayerStore(selectCurrentSong)`、`usePlayerActions().onVolumeChange / onRateChange`）自行接入。
+- **切歌期间进度短暂归零**：换源瞬间 `duration` / 进度 / 缓冲百分比会重置，UI 需容忍过渡（可结合 `isReady` / `buffering` 展示加载态）。
+- **SSR 安全**：音频元素在 `useEffect` 中创建，store 持久化对 `window` 做了守卫，服务端渲染输出静态 UI。

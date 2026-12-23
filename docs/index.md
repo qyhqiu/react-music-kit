@@ -2,13 +2,18 @@
 title: react-music-kit
 hero:
   title: react-music-kit
-  description: 基于 React 19 + Zustand 5 的网页音视频播放器组件库，内置音频/视频播放 Hack、播放列表、直播 HLS/DVR、逐字歌词与频谱可视化能力
+  description: 基于 React 19 + Zustand 5 的网页音视频播放器组件库，PC / 移动端双端适配，内置播放列表、直播 HLS/DVR、逐字歌词与频谱可视化能力
   actions:
     - text: 快速上手
       link: /guide
-    - text: 组件文档
+    - text: PC 组件文档
       link: /components/audio-player
+    - text: 移动端组件文档
+      link: /mobiles/audio-player
 features:
+  - title: PC / Mobile 双端
+    emoji: 🖥️
+    description: react-music-kit（PC，基于 antd）与 react-music-kit/mobile（基于 antd-mobile）两套 UI，共享同一套 Hooks / Store / 类型，按需选择
   - title: AudioPlayer
     emoji: 🎧
     description: 业务级完整播放器，内置播放列表、播放模式、取链 service、倍速/音量、多实例隔离与可组合子组件
@@ -24,6 +29,9 @@ features:
   - title: 频谱可视化
     emoji: 📊
     description: useAudioGraph + AudioVisualizer，Web Audio AnalyserNode 频域采样，7 种 Canvas 波形模式零重渲染直绘
+  - title: Icon 图标
+    emoji: 🔣
+    description: 60 个 SVG 图标，支持 <Icon type> 统一入口与按需导入，颜色继承 currentColor，内置状态切换动画与文本图标
   - title: 状态管理层
     emoji: 🗂
     description: 意图态 / 物理态 / 高精度时间 / 控制器四层 Zustand store，按 audioId 多实例隔离并支持本地持久化
@@ -33,6 +41,8 @@ features:
 
 ```bash
 npm install react-music-kit react react-dom antd
+# 可选：移动端组件（react-music-kit/mobile）
+npm install antd-mobile
 # 可选：播放 HLS 直播流时需要
 npm install hls.js
 ```
@@ -40,6 +50,7 @@ npm install hls.js
 ## 一分钟上手
 
 ```tsx | pure
+// PC 端（根入口默认导出 PC 组件）
 import { AudioPlayer } from 'react-music-kit';
 
 const service = async () => 'https://example.com/song.mp3';
@@ -63,4 +74,6 @@ export default () => (
 );
 ```
 
-更多用法请阅读 [快速上手](/guide)、[组件文档](/components/audio-player) 与 [Hooks 文档](/hooks/use-audio)。
+移动端只需把导入换成 `react-music-kit/mobile`（基于 antd-mobile，API 与 PC 端一致，共享同一套 Hooks / Store）。
+
+更多用法请阅读 [快速上手](/guide)、[PC 组件文档](/components/audio-player)、[移动端组件文档](/mobiles/audio-player) 与 [Hooks 文档](/hooks/use-audio)。

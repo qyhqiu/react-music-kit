@@ -120,7 +120,9 @@ export function usePlayerActions(deps: Deps, store: PlayerStoreApi) {
 
   const onSwitchPlayMode = useCallback(() => {
     const { playMode, setPlayMode } = store.getState();
-    setPlayMode(getNextPlayMode(playMode));
+    const next = getNextPlayMode(playMode);
+    setPlayMode(next);
+    return next;
   }, [store]);
 
   const onSeek = useCallback(

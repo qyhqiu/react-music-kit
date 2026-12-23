@@ -5,8 +5,9 @@ nav:
   title: Hooks
   order: 2
 group:
-  title: Web Audio
+  title: 业务层
   order: 3
+mobile: false
 ---
 
 # useAudioGraph 音频图谱
@@ -16,13 +17,13 @@ group:
 `useAudioGraph` 是**基于 Web Audio API 的频谱分析 Hook**：把任意媒体元素（`<audio>` / `<video>`）接入 `AnalyserNode`，用 rAF 循环采样频率 / 波形数据，产出可供 Canvas 或状态渲染的频谱帧。
 
 - 需要**频谱 / 波形数据**驱动 Canvas、音量电平、律动动画时使用本 Hook；
-- 只需要现成的频谱绘制 UI 时，可直接使用 [`AudioVisualizer`](../../components/AudioVisualizer/README.md)（内部基于本 Hook + 7 种绘制模式）；
+- 只需要现成的频谱绘制 UI 时，可直接使用 [`AudioVisualizer`](../../shared/components/AudioVisualizer/README.md)（内部基于本 Hook + 7 种绘制模式）；
 - **数据输出双路径**：`onFrame` 回调（零拷贝直绘，60fps 不触发 React 重渲染）/ `setState` 降级路径（低频次返回 `frame` 状态）；
 - **零重建调参**：`fftSize`、`smoothing`、灵敏度等配置动态同步，**不重建 AudioNode**，无断流 / 破音；
 - **性能内建**：内存复用（buffer / frame 对象）、`minInterval` 限帧、暂停 / 页面隐藏自动停帧；
 - **共享资源**：全局单例 `AudioContext` + 按元素缓存的 `MediaElementAudioSourceNode`；
-- **定位**：数据采集层，负责「媒体元素 → 频谱数据」；可视化交给 [`AudioVisualizer`](../../components/AudioVisualizer/README.md) 或自定义 Canvas 绘制；
-- **接入来源**：`useAudio` 返回值、`useAudioPlayer` 返回值、[`AudioPlayer`](../../components/AudioPlayer/README.md) physical store 中的 `audioEl` 均可作为 `mediaEl`（跨域音频需开启 `crossOrigin="anonymous"`）。
+- **定位**：数据采集层，负责「媒体元素 → 频谱数据」；可视化交给 [`AudioVisualizer`](../../shared/components/AudioVisualizer/README.md) 或自定义 Canvas 绘制；
+- **接入来源**：`useAudio` 返回值、`useAudioPlayer` 返回值、[`AudioPlayer`](../../pc/components/AudioPlayer/README.md) physical store 中的 `audioEl` 均可作为 `mediaEl`（跨域音频需开启 `crossOrigin="anonymous"`）。
 
 ## 代码演示
 
@@ -46,7 +47,7 @@ group:
 
 ### 配合 AudioVisualizer
 
-把 `useAudio` 的 `audioEl` 交给 [`AudioVisualizer`](../../components/AudioVisualizer/README.md) 即可使用内置的 7 种频谱绘制模式。
+把 `useAudio` 的 `audioEl` 交给 [`AudioVisualizer`](../../shared/components/AudioVisualizer/README.md) 即可使用内置的 7 种频谱绘制模式。
 
 <code src="./demo/with-visualizer.tsx"></code>
 
@@ -214,7 +215,7 @@ export interface SpectrumFrame {
 
 ### 使用场景
 
-1. **频谱可视化**：`onFrame` + Canvas 直绘（本仓库 [`AudioVisualizer`](../../components/AudioVisualizer/README.md) 即此模式）。
+1. **频谱可视化**：`onFrame` + Canvas 直绘（本仓库 [`AudioVisualizer`](../../shared/components/AudioVisualizer/README.md) 即此模式）。
 2. **音量指示 / 电平表**：用 `frame.level` / `frame.peak` 渲染简单 UI（`setState` 降级路径，配 `stateUpdateInterval` 控制刷新率）。
 3. **律动 / 节拍驱动**：用 `frame.bass` 能量驱动动画（如背景缩放、灯光变化）。
 4. **自定义节点图**：拿返回值里的 `analyser` 自行接入其他 Web Audio 节点。

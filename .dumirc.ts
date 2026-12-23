@@ -7,34 +7,60 @@ export default defineConfig({
 
   themeConfig: {
     name: 'Music-kit',
-    // 2. 配置顶部导航（可以在这里写死，也可以依赖 md 文件中的 nav 字段自动生成）
-    nav: [
-      { title: '指南', link: '/guide' },
-      { title: '组件', link: '/components/audio' },
-      { title: 'Hooks', link: '/hooks/use-audio' },
-      { title: '状态管理', link: '/stores' },
-    ],
+    deviceWidth: 375,
+    hd: {
+      rules: [{ mode: 'vw', options: [100, 750] }],
+    },
   },
 
   resolve: {
     entryFile: './src/index.ts',
     atomDirs: [
-      { type: 'component', dir: 'src/components' },
+      { type: 'component', dir: 'src/pc/components' },
+      { type: 'mobile', dir: 'src/mobile/components' },
+      { type: 'shared', dir: 'src/shared/components' },
       { type: 'hook', dir: 'src/hooks' },
       { type: 'store', dir: 'src/store' },
     ],
   },
+
   alias: {
-    'react-music-kit/Audio': path.resolve(__dirname, 'src/components/Audio'),
-    'react-music-kit/AudioPlayer': path.resolve(
+    // 移动端
+    'react-music-kit/mobile/Audio': path.resolve(
       __dirname,
-      'src/components/AudioPlayer',
+      'src/mobile/components/Audio',
     ),
-    'react-music-kit/Icon': path.resolve(__dirname, 'src/components/Icon'),
+    'react-music-kit/mobile/AudioPlayer': path.resolve(
+      __dirname,
+      'src/mobile/components/AudioPlayer',
+    ),
+    'react-music-kit/mobile': path.resolve(__dirname, 'src/mobile'),
+
+    // PC
+    'react-music-kit/pc/Audio': path.resolve(
+      __dirname,
+      'src/pc/components/Audio',
+    ),
+    'react-music-kit/pc/AudioPlayer': path.resolve(
+      __dirname,
+      'src/pc/components/AudioPlayer',
+    ),
+    'react-music-kit/pc': path.resolve(__dirname, 'src/pc'),
+
+    //
+    'react-music-kit/icons': path.resolve(
+      __dirname,
+      'src/shared/components/Icons',
+    ),
+
+    // 公共逻辑层
     'react-music-kit/hooks': path.resolve(__dirname, 'src/hooks'),
     'react-music-kit/selectors': path.resolve(__dirname, 'src/selectors'),
     'react-music-kit/store': path.resolve(__dirname, 'src/store'),
+
+    // 默认入口 PC，放最后
     'react-music-kit': path.resolve(__dirname, 'src'),
   },
+
   apiParser: {},
 });
