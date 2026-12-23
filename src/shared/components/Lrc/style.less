@@ -1,0 +1,26 @@
+.music-kit-lyric-lrc-container {
+  position: relative;
+  height: 429px;
+  overflow: hidden;
+  color: var(--music-kit-color-gray-7, #666);
+  line-height: 24px;
+
+  .lyric-line {
+    font-size: 16px;
+
+    &.active {
+      color: var(--music-kit-lyric-active-color, #333);
+      font-weight: bolder;
+    }
+  }
+
+  /* 定义颜色渐变动画 */
+  @keyframes colorChange {
+    from {
+      color: #666;
+    }
+    to {
+      color: #d18aff;
+    }
+  }
+}

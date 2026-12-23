@@ -1,0 +1,66 @@
+.music-kit-mobile-audio-player-preset-container {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 375px;
+  padding: 0 24px;
+  box-sizing: border-box;
+
+  .flex-c {
+    display: flex;
+    align-items: center;
+  }
+
+  .flex-c.top {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 320px;
+  }
+  .control {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    padding-top: 24px;
+  }
+
+  .flex-c.middle .play-toggle {
+    margin: 0 31px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .music-kit-mobile-audio-time {
+    margin-top: 12px;
+  }
+
+  .flex-c.right {
+    flex-shrink: 0;
+    color: var(--music-kit-color-gray-7, #666);
+    max-width: 460px;
+
+    .music-kit-play-list-control {
+      margin-left: 22px;
+    }
+
+    .music-kit-playback-rate-control {
+      margin-left: 25px;
+    }
+
+    .music-kit-volume-control-wrapper {
+      margin-left: 22px;
+    }
+
+    .svg-icon.icon_loop {
+      height: 24px;
+    }
+  }
+}

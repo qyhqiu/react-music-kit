@@ -1,4 +1,5 @@
 import type { IAudioActions } from '../audio';
+import { PlayMode } from '../playMode';
 import { IPlaylistActions } from './player-state';
 
 /**
@@ -12,7 +13,7 @@ export interface IPlayerActions
   /** 上一首 */
   playPrev: () => void;
   /** 切换播放模式 */
-  onSwitchPlayMode: () => void;
+  onSwitchPlayMode: () => PlayMode;
   /** 拖动进度条到指定秒数 */
   onSeek: (seconds: number) => void;
   /** 快进 timeScale 秒 */

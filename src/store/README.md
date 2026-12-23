@@ -2,11 +2,12 @@
 title: Store 状态管理
 order: 1
 nav:
-  title: Hooks
+  title: Store
   order: 2
 group:
   title: 状态管理
   order: 4
+mobile: false
 ---
 
 # Store 状态管理
@@ -243,9 +244,9 @@ React 订阅 Hook 位于 [`hooks/player/hooks/usePlaybackTimeStore.ts`](../hooks
 
 ### 使用场景
 
-1. **UI 订阅渲染**：播放列表（[AudioPlayer/PlayList](../components/AudioPlayer/parts/PlayList/index.tsx)）、歌曲信息（[AudioPlayer/SongInfo](../components/AudioPlayer/parts/SongInfo/index.tsx)）直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关；
+1. **UI 订阅渲染**：播放列表（[AudioPlayer/PlayList](../pc/components/AudioPlayer/parts/PlayList/index.tsx)）、歌曲信息（[AudioPlayer/SongInfo](../pc/components/AudioPlayer/parts/SongInfo/index.tsx)）直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关；
 2. **真实播放状态**：播放按钮、进度条、缓冲展示订阅 `usePlayerPhysicalStore(selector, audioId)`；
-3. **歌词联动**：[Lrc](../components/Lrc/README.md) / [Yrc](../components/Yrc/README.md) / [KaraokeLyric](../components/KaraokeLyric/README.md) 的 `currentTimeMs` 通常由父组件订阅 `usePlaybackTimeStore` 后传入；
+3. **歌词联动**：[Lrc](../shared/components/Lrc/README.md) / [Yrc](../shared/components/Yrc/README.md) / [KaraokeLyric](../shared/components/KaraokeLyric/README.md) 的 `currentTimeMs` 通常由父组件订阅 `usePlaybackTimeStore` 后传入；
 4. **全局控制**：任意组件用 `usePlayerActions(audioId)` 拿指定实例的全局操作（含兜底），无需层层传 props；
 5. **多播放器**：不同 `audioId` 各自持有一套 player / physical / time store + 控制器 + 持久化数据；
 6. **状态持久化**：播放列表 / 当前歌曲 / 播放模式 / 音量刷新恢复（页面恢复时不自动播放）。

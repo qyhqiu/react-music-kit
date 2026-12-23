@@ -7,6 +7,7 @@ nav:
 group:
   title: 业务层
   order: 2
+mobile: false
 ---
 
 # useAudioPlayer 业务播放器
@@ -16,8 +17,8 @@ group:
 `useAudioPlayer` 是**业务层播放器 Hook**，基于底层 [`useAudio`](../useAudio/README.md) + Zustand store 编排而成。它把「播放列表、播放模式、播放地址解析、意图/物理态分离、全局控制、歌词时间」等音乐播放器业务逻辑打包为一个开箱即用的 Hook。
 
 - 需要**播放列表、播放模式、异步播放地址解析、全局控制、高精度歌词时间**等完整播放器业务时，使用本 Hook；
-- 只需要播放**单个音源**（无列表 / 无模式）时，使用底层 [`useAudio`](../useAudio/README.md) 或 [`Audio`](../../components/Audio/README.md)；
-- 需要**开箱即用的播放器 UI** 时，使用 [`AudioPlayer`](../../components/AudioPlayer/README.md)（内部即调用本 Hook）。
+- 只需要播放**单个音源**（无列表 / 无模式）时，使用底层 [`useAudio`](../useAudio/README.md) 或 [`Audio`](../../pc/components/Audio/README.md)；
+- 需要**开箱即用的播放器 UI** 时，使用 [`AudioPlayer`](../../pc/components/AudioPlayer/README.md)（内部即调用本 Hook）。
 - **职责边界**：`useAudio` 只管单个 `<audio>` 元素，`useAudioPlayer` 管「哪首歌、什么时候播、播完怎么办、状态写回 store」；
 - **意图态 / 物理态分离**：用户意图（想播/想切歌）与音频物理状态（真实在播/时长）分两层存储，UI 用物理态渲染真实状态；
 - **地址解析**：通过 `service(song)` 异步换取播放地址，内置竞态保护（快速切歌不会串歌）；
@@ -49,13 +50,13 @@ group:
 
 ### 配合 AudioVisualizer
 
-返回的 `audioEl` 可直接交给 [`AudioVisualizer`](../../components/AudioVisualizer/README.md) 做频谱可视化（跨域音频需 `crossOrigin="anonymous"` 且资源服务器支持 CORS）。
+返回的 `audioEl` 可直接交给 [`AudioVisualizer`](../../shared/components/AudioVisualizer/README.md) 做频谱可视化（跨域音频需 `crossOrigin="anonymous"` 且资源服务器支持 CORS）。
 
 <code src="./demo/with-visualizer.tsx"></code>
 
 ### 配合 AudioPlayer 组件
 
-[`AudioPlayer`](../../components/AudioPlayer/README.md) 是 `useAudioPlayer` 的完整 UI 封装，不传 `children` 时渲染默认控制栏。
+[`AudioPlayer`](../../pc/components/AudioPlayer/README.md) 是 `useAudioPlayer` 的完整 UI 封装，不传 `children` 时渲染默认控制栏。
 
 <code src="./demo/with-audio-player.tsx"></code>
 
@@ -120,7 +121,7 @@ group:
 | `onPlay` / `onPause`               | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`） |
 | `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                        |
 | `onTogglePlay`                     | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                  |
-| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式                                                   |
+| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）               |
 | `onSeek(seconds)`                  | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）               |
 | `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                      |
 | `onVolumeChange(v)`                | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                      |
@@ -186,7 +187,7 @@ export interface IPlayerActions
   extends IPlaylistActions, Pick<IAudioActions, 'mute' | 'unmute'> {
   playNext: () => void;
   playPrev: () => void;
-  onSwitchPlayMode: () => void;
+  onSwitchPlayMode: () => PlayMode;
   onSeek: (seconds: number) => void;
   onSeekForward: () => void;
   onSeekBackward: () => void;
@@ -333,7 +334,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 6. 高精度时间（[useRafTimeSync.ts](effects/useRafTimeSync.ts)）
 
-播放中 rAF 循环把 `audioEl.currentTime` 写入**对应 audioId** 的时间 store（秒 → 毫秒），供 [Lrc](../../components/Lrc/index.tsx) / [Yrc](../../components/Yrc/index.tsx) 逐字歌词等高频消费方使用；暂停时强制同步一次最终位置。
+播放中 rAF 循环把 `audioEl.currentTime` 写入**对应 audioId** 的时间 store（秒 → 毫秒），供 [Lrc](../../shared/components/Lrc/index.tsx) / [Yrc](../../shared/components/Yrc/index.tsx) 逐字歌词等高频消费方使用；暂停时强制同步一次最终位置。
 
 **切歌重置**：`useAudioPlayer` 监听 `currentSong?.id` 变化，切歌时强制调用时间 store 的 `reset()` 归零——防止旧歌的残留毫秒值在新歌加载初期（rAF 尚未启动、`playing` 尚未变 true 的空窗期）被歌词组件消费，出现「新歌开头闪现旧歌进度」的问题。
 
@@ -352,9 +353,9 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 ### 使用场景
 
 1. **自定义播放器 UI**：在业务组件内直接调用 `useAudioPlayer`，自取自用状态与操作——简单直接，适合完全自定义 UI。
-2. **开箱即用的业务播放器 UI**：[`AudioPlayer`](../../components/AudioPlayer/README.md) 内部调用本 Hook，并提供完整控制栏与子组件。
+2. **开箱即用的业务播放器 UI**：[`AudioPlayer`](../../pc/components/AudioPlayer/README.md) 内部调用本 Hook，并提供完整控制栏与子组件。
 3. **全局控制**：在应用某处挂载使用某个 `audioId` 的播放器（或直接 `useAudioPlayer`），任意子组件用 `usePlayerActions(audioId)` 拿全局操作（含兜底）。
-4. **歌词联动**：[Lrc](../../components/Lrc/README.md) / [Yrc](../../components/Yrc/README.md) / [KaraokeLyric](../../components/KaraokeLyric/README.md) 播放进度由外部从时间 store 订阅后传入。
+4. **歌词联动**：[Lrc](../../shared/components/Lrc/README.md) / [Yrc](../../shared/components/Yrc/README.md) / [KaraokeLyric](../../shared/components/KaraokeLyric/README.md) 播放进度由外部从时间 store 订阅后传入。
 5. **store 驱动 UI**：播放列表弹层、歌曲信息等组件直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关。
 6. **多播放器**：不同 `audioId` 的主播放器 / 迷你播放器可共存，互不干扰。
 
@@ -376,4 +377,4 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 - **`audioId` 动态变化会重置加载状态**：切换 `audioId` 时内部清空已加载 / 加载中标记与节流时间戳，旧实例状态不会带入新实例（但 `audioEl` 元素本身不重建，换 id 后由对账 effect 自动换歌）。
 - **切歌会强制重置高精度时间**：`currentSong?.id` 变化时立即调用时间 store 的 `reset()` 归零，歌词 / 进度条等高频消费方不会读到旧歌残留的毫秒值。
 - **同 id 重复挂载有开发警告**：同一 `audioId` 挂载多个实例时，后挂载的会覆盖控制器注册，开发环境下会 `console.warn` 提示。
-- **与 `useAudio` 的分工**：只做单音频播放（无列表 / 无模式）用底层 Hook（或 [`Audio`](../../components/Audio/README.md) UI）；涉及列表、模式、地址解析、全局控制时用本 Hook（或 [`AudioPlayer`](../../components/AudioPlayer/README.md)）。
+- **与 `useAudio` 的分工**：只做单音频播放（无列表 / 无模式）用底层 Hook（或 [`Audio`](../../pc/components/Audio/README.md) UI）；涉及列表、模式、地址解析、全局控制时用本 Hook（或 [`AudioPlayer`](../../pc/components/AudioPlayer/README.md)）。

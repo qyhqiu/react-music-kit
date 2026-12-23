@@ -1,6 +1,6 @@
 {
   "name": "react-music-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "基于 React 19 + Zustand 5 的网页音视频播放器组件库。内置「通用媒体层 `useMedia` → 特化 Hook（`useAudio`）→ 通用 UI（`Audio`）→ 业务 Hook（`useAudioPlayer`）→ 业务 UI（`AudioPlayer`）」多层播放器体系，支持直播流（HLS/DVR）、封面频谱可视化、LRC / YRC / KTV 逐字歌词。",
   "keywords": [
     "audio",
@@ -37,20 +37,30 @@
       "import": "./esm/index.js",
       "default": "./esm/index.js"
     },
-    "./Audio": {
-      "types": "./esm/components/Audio/index.d.ts",
-      "import": "./esm/components/Audio/index.js",
-      "default": "./esm/components/Audio/index.js"
+    "./pc": {
+      "types": "./esm/pc/index.d.ts",
+      "import": "./esm/pc/index.js",
+      "default": "./esm/pc/index.js"
     },
-    "./AudioPlayer": {
-      "types": "./esm/components/AudioPlayer/index.d.ts",
-      "import": "./esm/components/AudioPlayer/index.js",
-      "default": "./esm/components/AudioPlayer/index.js"
+    "./pc/*": {
+      "types": "./esm/pc/components/*/index.d.ts",
+      "import": "./esm/pc/components/*/index.js",
+      "default": "./esm/pc/components/*/index.js"
     },
-    "./Icon": {
-      "types": "./esm/components/Icon/index.d.ts",
-      "import": "./esm/components/Icon/index.js",
-      "default": "./esm/components/Icon/index.js"
+    "./mobile": {
+      "types": "./esm/mobile/index.d.ts",
+      "import": "./esm/mobile/index.js",
+      "default": "./esm/mobile/index.js"
+    },
+    "./mobile/*": {
+      "types": "./esm/mobile/components/*/index.d.ts",
+      "import": "./esm/mobile/components/*/index.js",
+      "default": "./esm/mobile/components/*/index.js"
+    },
+    "./icons": {
+      "types": "./esm/shared/components/Icons/index.d.ts",
+      "import": "./esm/shared/components/Icons/index.js",
+      "default": "./esm/shared/components/Icons/index.js"
     },
     "./hooks": {
       "types": "./esm/hooks/index.d.ts",
@@ -70,14 +80,20 @@
   "types": "esm/index.d.ts",
   "typesVersions": {
     "*": {
-      "Audio": [
-        "./esm/components/Audio/index.d.ts"
+      "pc": [
+        "./esm/pc/index.d.ts"
       ],
-      "AudioPlayer": [
-        "./esm/components/AudioPlayer/index.d.ts"
+      "pc/*": [
+        "./esm/pc/components/*/index.d.ts"
       ],
-      "Icon": [
-        "./esm/components/Icon/index.d.ts"
+      "mobile": [
+        "./esm/mobile/index.d.ts"
+      ],
+      "mobile/*": [
+        "./esm/mobile/components/*/index.d.ts"
+      ],
+      "icons": [
+        "./esm/shared/components/Icons/index.d.ts"
       ],
       "hooks": [
         "./esm/hooks/index.d.ts"
@@ -122,6 +138,7 @@
     "@types/react-dom": "^19.3.0",
     "@umijs/lint": "^4.7.46",
     "dumi": "^2.4.59",
+    "dumi-theme-mobile": "^2.3.5",
     "eslint": "^8.57.1",
     "father": "^4.6.45",
     "husky": "^8.0.3",
@@ -134,6 +151,7 @@
   },
   "peerDependencies": {
     "antd": "^6.7.4",
+    "antd-mobile": "^5.43.0",
     "hls.js": "^1.7.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

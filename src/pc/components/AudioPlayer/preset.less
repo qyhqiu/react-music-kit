@@ -1,0 +1,56 @@
+.music-kit-audio-player-preset-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  position: relative;
+  max-width: 1640px;
+  margin: 0 auto;
+  background-color: #fff;
+
+  .flex-c {
+    display: flex;
+    align-items: center;
+  }
+
+  .flex-c.left {
+    position: relative;
+    flex-shrink: 0;
+    width: 460px;
+  }
+
+  .info-con {
+    justify-content: space-between;
+    width: 370px;
+    margin-bottom: 11px;
+  }
+
+  .flex-c.middle .play-toggle {
+    margin: 0 31px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .flex-c.right {
+    flex-shrink: 0;
+    color: var(--music-kit-color-gray-7, #666);
+    max-width: 460px;
+
+    .music-kit-play-list-control {
+      margin-left: 22px;
+    }
+
+    .music-kit-playback-rate-control {
+      margin-left: 25px;
+    }
+
+    .music-kit-volume-control-wrapper {
+      margin-left: 22px;
+    }
+
+    .svg-icon.icon_loop {
+      height: 24px;
+    }
+  }
+}

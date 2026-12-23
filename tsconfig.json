@@ -3,17 +3,12 @@
     "strict": true,
     "declaration": true,
     "skipLibCheck": true,
-    "esModuleInterop": true,
+    "moduleResolution": "bundler",
+    "module": "ESNext",
     "jsx": "react-jsx",
     "paths": {
       "@@/*": ["./.dumi/tmp/*"],
-      "react-music-kit": ["./src/index.ts"],
-      "react-music-kit/Audio": ["./src/components/Audio/index.tsx"],
-      "react-music-kit/AudioPlayer": ["./src/components/AudioPlayer/index.tsx"],
-      "react-music-kit/Icon": ["./src/components/Icon/index.tsx"],
-      "react-music-kit/hooks": ["./src/hooks/index.ts"],
-      "react-music-kit/selectors": ["./src/selectors/index.ts"],
-      "react-music-kit/*": ["./src/*", "./*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [".dumirc.ts", ".fatherrc.ts", "src/**/*"]
