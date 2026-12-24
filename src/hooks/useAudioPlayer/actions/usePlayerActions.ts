@@ -84,9 +84,29 @@ export function usePlayerActions(deps: Deps, store: PlayerStoreApi) {
       const now = Date.now();
       if (now - lastUserSwitchAtRef.current < SWITCH_THROTTLE_MS) return;
       lastUserSwitchAtRef.current = now;
-
-      const { playList: list, currentPlayingSongId } = store.getState();
+      const {
+        playList: list,
+        currentPlayingSongId,
+        playMode,
+      } = store.getState();
       if (!list.length) return;
+
+      if (playMode === 'random') {
+        const nextId = store.getState().nextShuffleSongId(offset > 0 ? 1 : -1);
+        if (nextId == null) return;
+
+        const baseId = currentPlayingSongId ?? loadedSongIdRef.current;
+        if (nextId === baseId) {
+          seek(0);
+          setIsPlaying(true);
+          play();
+          return;
+        }
+
+        setIsPlaying(true);
+        setCurrentPlayingSongId(nextId);
+        return;
+      }
 
       const baseId = currentPlayingSongId ?? loadedSongIdRef.current;
       const index = list.findIndex((s) => s.id === baseId);

@@ -13,6 +13,10 @@ export interface IntentState {
   playMode: PlayMode;
   currentPlayingSongId: number | null;
   playList: SongItem[];
+  /** 随机播放洗牌队列（歌曲 id） */
+  shuffleOrder: number[];
+  /** 当前歌曲在 shuffleOrder 中的位置 */
+  shuffleIndex: number;
 }
 
 /**
@@ -36,6 +40,15 @@ export interface IntentActions {
   setCurrentPlayingSongId: (currentPlayingSongId: number | null) => void;
   /** 写音量（持久化；由 useAudioPlayer 的 useVolumeSync 在 audio → store 方向调用） */
   setVolume: (volume: number) => void;
+
+  /**
+   * 按洗牌队列前进/后退，返回目标歌曲 id。
+   * 到达队尾时会重新洗牌开启新一轮。
+   */
+  nextShuffleSongId: (offset: 1 | -1) => number | null;
+
+  /** 重新生成洗牌队列 */
+  regenerateShuffleOrder: (currentSongId?: number | null) => void;
 }
 
 /** Store 全量动作 */

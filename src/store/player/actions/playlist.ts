@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { IPlaylistActions, SongItem } from '../../../types';
+import { syncShuffleAfterListChange } from '../shuffle';
 import type { PlayerStore } from '../types';
 
 /** 合并去重：新增歌曲按 id 去重，引用不变则返回原数组 */
@@ -32,10 +33,27 @@ export const createPlaylistActions: StateCreator<
     set((state) => {
       const exists = state.playList.some((item) => item.id === song.id);
       const playList = exists ? state.playList : [...state.playList, song];
+
+      let shuffleOrder = state.shuffleOrder;
+      let shuffleIndex = state.shuffleIndex;
+
+      if (state.playMode === 'random') {
+        const synced = syncShuffleAfterListChange(
+          state.shuffleOrder,
+          state.shuffleIndex,
+          playList,
+          song.id,
+        );
+        shuffleOrder = synced.shuffleOrder;
+        shuffleIndex = synced.shuffleIndex;
+      }
+
       return {
         playList,
         currentPlayingSongId: song.id,
-        isPlaying: true, // 唤醒意图：目标态为播放
+        isPlaying: true,
+        shuffleOrder,
+        shuffleIndex,
       };
     }),
   /**
@@ -49,16 +67,49 @@ export const createPlaylistActions: StateCreator<
 
       const playList = state.playList.filter((item) => item.id !== id);
       let currentPlayingSongId = state.currentPlayingSongId;
-      // 若移除的是当前播放歌曲，自动切歌
+
       if (id === currentPlayingSongId) {
-        currentPlayingSongId = playList.length
-          ? playList[index % playList.length].id
-          : null;
-        // 如果列表空了，意图必须置为 false
+        if (state.playMode === 'random') {
+          // 优先从洗牌队列取下一首
+          const filteredOrder = state.shuffleOrder.filter((x) => x !== id);
+          const nextId =
+            filteredOrder[state.shuffleIndex % filteredOrder.length] ??
+            filteredOrder[0] ??
+            null;
+
+          currentPlayingSongId = nextId;
+        } else {
+          currentPlayingSongId = playList.length
+            ? playList[index % playList.length].id
+            : null;
+        }
+
         if (!currentPlayingSongId) {
-          return { playList, currentPlayingSongId, isPlaying: false };
+          return {
+            playList,
+            currentPlayingSongId: null,
+            isPlaying: false,
+            shuffleOrder: [],
+            shuffleIndex: -1,
+          };
         }
       }
+
+      if (state.playMode === 'random') {
+        const synced = syncShuffleAfterListChange(
+          state.shuffleOrder.filter((x) => x !== id),
+          state.shuffleIndex,
+          playList,
+          currentPlayingSongId,
+        );
+        return {
+          playList,
+          currentPlayingSongId,
+          shuffleOrder: synced.shuffleOrder,
+          shuffleIndex: synced.shuffleIndex,
+        };
+      }
+
       return { playList, currentPlayingSongId };
     }),
   /**
@@ -70,6 +121,8 @@ export const createPlaylistActions: StateCreator<
       playList: [],
       currentPlayingSongId: null,
       isPlaying: false,
+      shuffleOrder: [],
+      shuffleIndex: -1,
     }),
   /**
    * 仅向播放列表追加歌曲（不改变播放意图）
@@ -78,20 +131,31 @@ export const createPlaylistActions: StateCreator<
   addToPlaylist: (songs) =>
     set((state) => {
       const playList = mergePlayList(state.playList, songs);
-      // 如果列表没有变化，直接返回原 state
       if (playList === state.playList) return state;
 
-      //  如果当前没有有效的播放目标，默认选中列表第一首
-      // 这样底层可以预加载，用户手动点击播放时能立刻响应
       const hasValidCurrent =
-        state.currentPlayingSongId !== null &&
+        state.currentPlayingSongId != null &&
         playList.some((song) => song.id === state.currentPlayingSongId);
 
       const currentPlayingSongId = hasValidCurrent
         ? state.currentPlayingSongId
         : (playList[0]?.id ?? null);
 
-      return { playList, currentPlayingSongId };
+      let shuffleOrder = state.shuffleOrder;
+      let shuffleIndex = state.shuffleIndex;
+
+      if (state.playMode === 'random') {
+        const synced = syncShuffleAfterListChange(
+          state.shuffleOrder,
+          state.shuffleIndex,
+          playList,
+          currentPlayingSongId,
+        );
+        shuffleOrder = synced.shuffleOrder;
+        shuffleIndex = synced.shuffleIndex;
+      }
+
+      return { playList, currentPlayingSongId, shuffleOrder, shuffleIndex };
     }),
   /**
    * 播放全部（点击“播放全部”按钮）
@@ -105,10 +169,28 @@ export const createPlaylistActions: StateCreator<
       if (!songs.length) return state;
       const playList = mergePlayList(state.playList, songs);
       const isListChanged = playList !== state.playList;
+      const targetId = songs[0].id;
+
+      let shuffleOrder = state.shuffleOrder;
+      let shuffleIndex = state.shuffleIndex;
+
+      if (state.playMode === 'random') {
+        const synced = syncShuffleAfterListChange(
+          state.shuffleOrder,
+          state.shuffleIndex,
+          playList,
+          targetId,
+        );
+        shuffleOrder = synced.shuffleOrder;
+        shuffleIndex = synced.shuffleIndex;
+      }
+
       return {
         ...(isListChanged ? { playList } : {}),
-        currentPlayingSongId: songs[0].id,
+        currentPlayingSongId: targetId,
         isPlaying: true,
+        shuffleOrder,
+        shuffleIndex,
       };
     }),
 });

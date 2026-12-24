@@ -52,18 +52,21 @@ export function useEndedHandler(deps: Deps, store: PlayerStoreApi) {
       return;
     }
 
-    let nextIndex: number;
     if (mode === 'random') {
-      if (list.length === 1) nextIndex = 0;
-      else {
-        do {
-          nextIndex = Math.floor(Math.random() * list.length);
-        } while (nextIndex === safeIndex);
+      const nextId = store.getState().nextShuffleSongId(1);
+      if (nextId == null) return;
+
+      setIsPlaying(true);
+      if (nextId === loadedSongIdRef.current) {
+        seek(0);
+        play();
+      } else {
+        setCurrentPlayingSongId(nextId);
       }
-    } else {
-      nextIndex = (safeIndex + 1) % list.length;
+      return;
     }
 
+    const nextIndex = (safeIndex + 1) % list.length;
     const nextSong = list[nextIndex];
     if (!nextSong) return;
 
