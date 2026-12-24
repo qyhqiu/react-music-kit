@@ -7,10 +7,11 @@
   bottom: 0;
   left: 0;
   right: 0;
-  width: 375px;
+  width: 100%;
   padding: 0 24px;
   box-sizing: border-box;
-
+}
+.music-kit-mobile-audio-player-preset-container.m-default-preset-container {
   .flex-c {
     display: flex;
     align-items: center;
@@ -21,7 +22,7 @@
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    width: 320px;
+    width: 100%;
   }
   .control {
     display: flex;
@@ -62,5 +63,35 @@
     .svg-icon.icon_loop {
       height: 24px;
     }
+  }
+}
+
+.music-kit-mobile-audio-player-preset-container {
+  margin-bottom: 12px;
+  .mini-preset-container {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    flex-direction: row;
+    border-radius: 4px;
+    box-sizing: border-box;
+
+    .flex-c {
+      display: flex;
+      align-items: center;
+    }
+
+    .flex-c.right {
+      display: flex;
+      gap: 12px;
+      .music-kit_svg-icon {
+        height: 20px;
+        width: 20px;
+      }
+    }
+  }
+  .mini-process-bar {
+    width: 100%;
   }
 }

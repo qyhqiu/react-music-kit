@@ -135,7 +135,12 @@ const defaultPlayList: SongItem[] = [
     id: 449818741,
     name: '光年之外',
     duration: 235505,
-    album: { id: 35093341, name: '光年之外' },
+    album: {
+      id: 35093341,
+      name: '光年之外',
+      picUrl:
+        'https://img2.kuwo.cn/star/albumcover/120/s4s25/23/3583322828.jpg',
+    },
     artist: { id: 7763, name: 'G.E.M.邓紫棋' },
   },
 ];

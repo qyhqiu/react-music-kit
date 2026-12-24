@@ -1,0 +1,33 @@
+.music-kit-mobile-song-info-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 212px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+  font-size: 13px;
+
+  .song-name {
+    max-width: 180px;
+    font-size: 13px;
+    color: var(--music-kit-color-gray-10, #333);
+  }
+
+  .artist {
+    max-width: 180px;
+    color: var(--music-kit-color-gray-7, #666);
+    cursor: pointer;
+    font-size: 11px;
+    margin-top: 3px;
+  }
+
+  .artist,
+  .song-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+}

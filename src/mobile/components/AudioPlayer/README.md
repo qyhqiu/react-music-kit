@@ -17,7 +17,7 @@ group:
 
 > PC 端请使用 [`react-music-kit/pc/AudioPlayer`](../../pc/components/AudioPlayer/README.md)（或根入口 `react-music-kit`）。
 
-- **开箱即用**：不传 `children` 时渲染移动端完整控制条（进度条 + 分栏时间 + 上一首/播放/下一首 + 模式 + 播放列表），底部内置 `SafeArea` 安全区适配
+- **内置预设**：`type="default"`（默认）渲染移动端完整控制条（进度条 + 分栏时间 + 上一首/播放/下一首 + 模式 + 播放列表，底部 `SafeArea` 安全区适配）；`type="mini"` 渲染迷你条（封面 + 歌名歌手 + 播放 + 列表 + 细进度条）；`type="none"` 仅渲染 `children`
 - **空列表启动**：`defaultPlayList` 可选——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 等列表操作填充后，播放列表自然有值
 - **自由组装**：传入 `children` 即完全自定义；所有子组件挂在 `AudioPlayer.*` 命名空间上，可单独取用
 - **多实例隔离**：通过 `audioId` 隔离播放器 store / 物理 store / 时间 store / 控制器，多个播放器可共存
@@ -30,6 +30,12 @@ group:
 ### 基础用法（默认预设）
 
 <code src="./demo/basic.tsx"></code>
+
+### 迷你条预设（`type="mini"`）
+
+`type="mini"` 渲染迷你播放条（封面 + 歌名歌手 + 播放按钮 + 列表入口 + 细进度条 + 底部安全区），适合页面底部常驻的迷你播放器场景：
+
+<code src="./demo/mini.tsx"></code>
 
 ### 模式切换 Toast 提示（`showTips`）
 
@@ -55,30 +61,32 @@ group:
 
 `AudioPlayerProps` 继承 [`IPlayerProps`](../../types/player/player-config.ts)，并追加 UI 配置：
 
-| 参数                | 说明                                                                                                                                                                      | 类型                                                       | 默认值          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------- |
-| `service`           | 播放地址服务；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                    | `(song: SongItem) => Promise<string \| null \| undefined>` | **必填**        |
-| `audioId`           | 播放器实例 ID：隔离 player store / physical store / time store / 控制器，也是持久化 key(`player-store_${audioId}`) 的一部分                                               | `string`                                                   | `"__default__"` |
-| `defaultPlayList`   | 初始播放列表（合并进已有列表；无有效当前歌曲时自动选中第一首用于预加载，不改变播放意图）。**可不传**——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 填充 | `SongItem[]`                                               | `[]`            |
-| `className`         | 追加到根容器 `.music-kit-mobile-audio-player-root` 的类名                                                                                                                 | `string`                                                   | -               |
-| `style`             | 根容器内联样式                                                                                                                                                            | `React.CSSProperties`                                      | -               |
-| `children`          | 传入即完全自定义布局（可组合内置子组件或自定义组件）；不传则渲染默认控制条                                                                                                | `React.ReactNode`                                          | -               |
-| `enableWakeLock`    | 播放时申请屏幕唤醒锁（需 HTTPS/localhost 且页面可见）                                                                                                                     | `boolean`                                                  | `false`         |
-| `timeScale`         | 快进/快退间隔（秒）                                                                                                                                                       | `number`                                                   | `15`            |
-| `h5`                | 透传底层：`<audio>` 标签模式                                                                                                                                              | `boolean`                                                  | `false`         |
-| `crossOrigin`       | 透传底层：跨域模式（需要频谱分析时传 `anonymous`，且资源服务器需返回 CORS 头）                                                                                            | `"" \| "anonymous" \| "use-credentials"`                   | -               |
-| `autoPlay`          | 透传底层：首次挂载自动播放（受浏览器策略限制）                                                                                                                            | `boolean`                                                  | `false`         |
-| `loop`              | **被内部接管**：恒等于 `playMode === "single"`，传入不生效                                                                                                                | `boolean`                                                  | `false`         |
-| `preload`           | 透传底层：预加载策略                                                                                                                                                      | `"none" \| "metadata" \| "auto"`                           | `"auto"`        |
-| `volume`            | **被内部接管**：音量以 store 中持久化的用户音量为准（初始默认 `0.3`），传入不生效                                                                                         | `number`                                                   | -               |
-| `muted`             | 透传底层：初始静音                                                                                                                                                        | `boolean`                                                  | `false`         |
-| `playbackRate`      | 透传底层：初始倍速（0.25 ~ 4）                                                                                                                                            | `number`                                                   | `1`             |
-| `preservesPitch`    | 透传底层：变速是否保持音调                                                                                                                                                | `boolean`                                                  | `true`          |
-| `sourceType`        | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                                                                                             | `"auto" \| "native" \| "hls"`                              | `"auto"`        |
-| `sourceAdapter`     | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                           | `SourceAdapter`                                            | -               |
-| `liveEdgeThreshold` | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                                                                                           | `number`                                                   | `5`             |
-| `onError`           | 错误回调；内部会先打印 + 暂停 + 重置播放意图，再调用业务回调                                                                                                              | `(code: MediaErrorReason, reason: string) => void`         | -               |
-| `onTimeUpdate`      | 透传底层：播放进度回调（秒）                                                                                                                                              | `(time: number) => void`                                   | -               |
+| 参数                 | 说明                                                                                                                                                                      | 类型                                                       | 默认值          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------- |
+| `service`            | 播放地址服务；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                    | `(song: SongItem) => Promise<string \| null \| undefined>` | **必填**        |
+| `audioId`            | 播放器实例 ID：隔离 player store / physical store / time store / 控制器，也是持久化 key(`player-store_${audioId}`) 的一部分                                               | `string`                                                   | `"__default__"` |
+| `defaultPlayList`    | 初始播放列表（合并进已有列表；无有效当前歌曲时自动选中第一首用于预加载，不改变播放意图）。**可不传**——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 填充 | `SongItem[]`                                               | `[]`            |
+| `className`          | 追加到根容器 `.music-kit-mobile-audio-player-root` 的类名                                                                                                                 | `string`                                                   | -               |
+| `style`              | 根容器内联样式                                                                                                                                                            | `React.CSSProperties`                                      | -               |
+| `children`           | 传入即完全自定义布局（可组合内置子组件或自定义组件）；不传则渲染默认控制条                                                                                                | `React.ReactNode`                                          | -               |
+| `type`               | 预设布局：`"default"` 完整控制条 / `"mini"` 迷你条 / `"none"` 仅渲染 `children`                                                                                           | `"mini" \| "default" \| "none"`                            | `"default"`     |
+| `enableWakeLock`     | 播放时申请屏幕唤醒锁（需 HTTPS/localhost 且页面可见）                                                                                                                     | `boolean`                                                  | `false`         |
+| `enableMediaSession` | 启用系统媒体会话（MediaSession）：锁屏 / 耳机线控 / 媒体键控制、系统通知展示歌曲元数据与进度（需浏览器支持）                                                              | `boolean`                                                  | `false`         |
+| `timeScale`          | 快进/快退间隔（秒）                                                                                                                                                       | `number`                                                   | `15`            |
+| `h5`                 | 透传底层：`<audio>` 标签模式                                                                                                                                              | `boolean`                                                  | `false`         |
+| `crossOrigin`        | 透传底层：跨域模式（需要频谱分析时传 `anonymous`，且资源服务器需返回 CORS 头）                                                                                            | `"" \| "anonymous" \| "use-credentials"`                   | -               |
+| `autoPlay`           | 透传底层：首次挂载自动播放（受浏览器策略限制）                                                                                                                            | `boolean`                                                  | `false`         |
+| `loop`               | **被内部接管**：恒等于 `playMode === "single"`，传入不生效                                                                                                                | `boolean`                                                  | `false`         |
+| `preload`            | 透传底层：预加载策略                                                                                                                                                      | `"none" \| "metadata" \| "auto"`                           | `"auto"`        |
+| `volume`             | **被内部接管**：音量以 store 中持久化的用户音量为准（初始默认 `0.3`），传入不生效                                                                                         | `number`                                                   | -               |
+| `muted`              | 透传底层：初始静音                                                                                                                                                        | `boolean`                                                  | `false`         |
+| `playbackRate`       | 透传底层：初始倍速（0.25 ~ 4）                                                                                                                                            | `number`                                                   | `1`             |
+| `preservesPitch`     | 透传底层：变速是否保持音调                                                                                                                                                | `boolean`                                                  | `true`          |
+| `sourceType`         | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                                                                                             | `"auto" \| "native" \| "hls"`                              | `"auto"`        |
+| `sourceAdapter`      | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                           | `SourceAdapter`                                            | -               |
+| `liveEdgeThreshold`  | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                                                                                           | `number`                                                   | `5`             |
+| `onError`            | 错误回调；内部会先打印 + 暂停 + 重置播放意图，再调用业务回调                                                                                                              | `(code: MediaErrorReason, reason: string) => void`         | -               |
+| `onTimeUpdate`       | 透传底层：播放进度回调（秒）                                                                                                                                              | `(time: number) => void`                                   | -               |
 
 > `volume` / `loop` 会被内部逻辑接管：音量以 store 为准，`loop` 恒等于 `playMode === "single"`，传入不生效（详见 [useAudioPlayer 文档](../../hooks/useAudioPlayer/README.md#注意事项)）。
 
@@ -93,6 +101,8 @@ export interface AudioPlayerProps extends IPlayerProps {
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
+  /** 展示形式，默认 "default" */
+  type?: AudioPlayerType;
 }
 
 export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
@@ -100,6 +110,8 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
   PrevButton: typeof PrevButton;
   NextButton: typeof NextButton;
   ProgressBar: typeof ProgressBar;
+  AlbumCover: typeof AlbumCover;
+  SongInfo: typeof SongInfo;
   ModeButton: typeof ModeButton;
   PlayListControl: typeof PlayListControl;
   PlayList: typeof PlayList;
@@ -163,13 +175,15 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `ProgressBar`               | 进度条（基于共享 `ProgressSlider`，`antd-mobile` Slider）：进度订阅时间 store、缓冲订阅物理 store，拖动预览、抬起 `onSeek` 定位（由物理 `seeking` 状态解锁）                                              | `{ className?: string; style?: React.CSSProperties }`                                                      |
 | `TimeDisplay`               | 时间展示复合组件：`split` 分栏 + `CurrentTime` / `Duration` 子组件；时长优先取真实 `duration`，未知时回退歌曲元数据时长                                                                                   | `React.FC<TimeDisplayProps> & { CurrentTime: React.FC<TimePartProps>; Duration: React.FC<TimePartProps> }` |
+| `AlbumCover`                | 当前歌曲封面（`album.picUrl`）；`children` 作为封面覆盖层                                                                                                                                                 | `{ className?: string; children?: React.ReactNode }`                                                       |
+| `SongInfo`                  | 歌名 + 歌手；无歌曲时展示默认文案                                                                                                                                                                         | `{ className?: string }`                                                                                   |
 | `PlayButton`                | 播放/暂停按钮：图标由**意图态 + 就绪态**综合判定（`isPlaying && (isReady \|\| physicalPlaying)`）；列表为空时带 `no_list` 样式                                                                            | `{ className?: string }`                                                                                   |
 | `PrevButton` / `NextButton` | 上一首 / 下一首（300ms 节流在 `useAudioPlayer` 内部）                                                                                                                                                     | `{ className?: string }`                                                                                   |
 | `ModeButton`                | 播放模式循环切换（`single → loop → order → random`），图标与 title 来自 `PLAYMODES`；`showTips` 开启后切换模式弹出 `antd-mobile` `Toast` 提示（如「已切换为『单曲循环』」）                               | `{ className?: string; showTips?: boolean }`                                                               |
 | `PlayListControl`           | 播放列表入口（`antd-mobile` `Popup` 底部弹层）：数量角标（> 99 显示 `99+`），点击弹出内置 `PlayList`；可通过 `children` 注入自定义列表内容（自动注入 `isOpen` / `closePopover`）                          | `{ className?: string; children?: React.ReactNode }`                                                       |
 | `PlayList`                  | **可独立使用**的播放列表主体（支持 `audioId` prop）：常驻（`isOpen` 默认 true）或弹窗形态、自定义高度、`renderItem` 整体替换 + `renderCover` / `renderInfo` / `renderActions` 细粒度插槽、自定义头部/空态 | `PlayListProps`                                                                                            |
 
-> 移动端未提供 `AlbumCover` / `SongInfo` / `VolumeControl` / `MuteButton` / `PlaybackRateControl`（PC 专属）；音量与倍速通过 `usePlayerActions` 的 `onVolumeChange` / `onRateChange` 接入。
+> 移动端未提供 `VolumeControl` / `MuteButton` / `PlaybackRateControl`（PC 专属）；音量与倍速通过 `usePlayerActions` 的 `onVolumeChange` / `onRateChange` 接入。
 
 ### 播放列表（`PlayListControl` + `PlayList`）
 
@@ -308,6 +322,9 @@ const actions = usePlayerActions();
 | [index.less](index.less) / [preset.less](preset.less)                                                    | 组件与默认预设样式（引入自动生效）                                                                 |
 | [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                               | 进度条 + 缓冲条（订阅时间 store / 物理 store；共享 `_internal/mobile/ProgressSlider`）             |
 | [parts/TimeDisplay/index.tsx](parts/TimeDisplay/index.tsx)                                               | 时间展示复合组件（`split` 分栏 + `CurrentTime` / `Duration` 子组件）                               |
+| [parts/AlbumCover/index.tsx](parts/AlbumCover/index.tsx)                                                 | 当前歌曲封面（缺省占位图；`children` 作为覆盖层）                                                  |
+| [parts/SongInfo/index.tsx](parts/SongInfo/index.tsx)                                                     | 歌名 / 歌手                                                                                        |
+| [presets/Mini.tsx](presets/Mini.tsx)                                                                     | `mini` 预设：封面 + 歌名歌手 + 播放 + 列表 + 细进度条 + SafeArea                                   |
 | [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                             | 播放 / 暂停（意图态 + 就绪态综合判定图标；空列表 `no_list`）                                       |
 | [parts/PrevButton.tsx](parts/PrevButton.tsx) / [parts/NextButton.tsx](parts/NextButton.tsx)              | 上一首 / 下一首                                                                                    |
 | [parts/ModeButton.tsx](parts/ModeButton.tsx)                                                             | 播放模式切换                                                                                       |
@@ -334,7 +351,9 @@ const actions = usePlayerActions();
 
 #### 2. 默认预设布局（[index.tsx](index.tsx)）
 
-不传 `children` 时渲染移动端控制条（`children || defaultPreset`）：
+`type` 决定预设（`children || renderPreset(type)`）：
+
+- **`default`**（默认）完整控制条：
 
 ```
 ┌────────────────────────────────────┐
@@ -345,6 +364,18 @@ const actions = usePlayerActions();
 └────────────────────────────────────┘
   SafeArea（底部安全区适配）
 ```
+
+- **`mini`** 迷你条（封面 + 歌名歌手 + 播放按钮 + 列表入口 + `antd-mobile` ProgressBar 细进度条 + SafeArea）：
+
+```
+┌───────────────────────────────────┐
+│ [封面] 歌名 - 歌手        ▶  [列表] │
+│ ──────────── 细进度条 ──────────── │
+└───────────────────────────────────┘
+  SafeArea（底部安全区适配）
+```
+
+- **`none`**：仅渲染 `children`。
 
 #### 3. 状态来源
 
@@ -370,6 +401,6 @@ const actions = usePlayerActions();
 - **操作兜底**：`usePlayerActions` 在控制器未注册时返回兜底 Proxy，所有方法调用不报错但也不生效（适合 SSR / 播放器未挂载阶段）。
 - **空列表时播放控制空转**：不传 `defaultPlayList` 且未添加歌曲时，播放/切歌等操作不会生效（意图层有防御）；先通过 `addSongsAndPlay` / `addToPlaylist` 填充列表。
 - **频谱需自行开启 CORS**：`AudioPlayer` 不强制 `crossOrigin`；需要频谱分析时传入 `crossOrigin="anonymous"` 并确保资源服务器返回 CORS 头。
-- **移动端无封面 / 音量 / 倍速子组件**：`AlbumCover` / `SongInfo` / `VolumeControl` / `MuteButton` / `PlaybackRateControl` 为 PC 专属；移动端用配套 Hooks（`usePlayerStore(selectCurrentSong)`、`usePlayerActions().onVolumeChange / onRateChange`）自行接入。
+- **移动端无音量 / 倍速子组件**：`VolumeControl` / `MuteButton` / `PlaybackRateControl` 为 PC 专属；移动端用配套 Hooks（`usePlayerActions().onVolumeChange / onRateChange / onToggleMute`）自行接入（封面 `AlbumCover`、歌曲信息 `SongInfo` 移动端已提供）。
 - **切歌期间进度短暂归零**：换源瞬间 `duration` / 进度 / 缓冲百分比会重置，UI 需容忍过渡（可结合 `isReady` / `buffering` 展示加载态）。
 - **SSR 安全**：音频元素在 `useEffect` 中创建，store 持久化对 `window` 做了守卫，服务端渲染输出静态 UI。

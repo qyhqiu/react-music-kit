@@ -7,6 +7,8 @@ export interface IPlayerConfig extends Omit<IAudioConfig, 'src'> {
   service: PlayUrlService;
   /** 是否启用屏幕唤醒锁（播放时申请，暂停/后台释放） */
   enableWakeLock?: boolean;
+  /** 是否启用 Media Session（锁屏 / 通知栏 / 耳机线控控制），默认 false */
+  enableMediaSession?: boolean;
   defaultPlayList?: SongItem[];
   /** 快进/快退时间间隔（秒），默认 15 */
   timeScale?: number;

@@ -24,6 +24,7 @@ import { useEndedHandler } from './effects/useEndedHandler';
 import { useFullPhysicalSync } from './effects/useFullPhysicalSync';
 import { useIntentAlign } from './effects/useIntentAlign';
 import { useLoadSong } from './effects/useLoadSong';
+import { useMediaSession } from './effects/useMediaSession';
 import { useRafTimeSync } from './effects/useRafTimeSync';
 import { useResetOnEmpty } from './effects/useResetOnEmpty';
 import { useVolumeSync } from './effects/useVolumeSync';
@@ -38,6 +39,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     autoPlay = false,
     preload = 'auto',
     enableWakeLock = false,
+    enableMediaSession = false,
     timeScale = 15,
     onError,
     audioId = '__default__',
@@ -124,6 +126,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     play,
     pause,
     seek,
+    fastSeek,
     setAudioSrc,
     setVolume,
     setPlaybackRate,
@@ -203,6 +206,26 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   );
 
   useWakeLock(playing, enableWakeLock);
+
+  useMediaSession({
+    enabled: enableMediaSession,
+    currentSong,
+    playing,
+    currentTime,
+    duration,
+    playbackRate,
+    isLive,
+    onPlay: actions.onPlay,
+    onPause: actions.onPause,
+    onPrev: actions.playPrev,
+    onNext: actions.playNext,
+    // 底层 seek，不改变意图；直播 / 无源 / DVR 由 useControls 内部处理
+    onSeek: seek,
+    // 可选：由 useAudio 的 fastSeek 接管
+    onFastSeek: fastSeek,
+    onSeekForward: actions.onSeekForward,
+    onSeekBackward: actions.onSeekBackward,
+  });
 
   useBatchStateSync({ duration, playing, isReady, batchUpdate });
   useFullPhysicalSync({ audio, batchUpdate });

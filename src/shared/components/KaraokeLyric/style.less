@@ -1,4 +1,32 @@
 .music-kit-karaoke-lyric-container {
+  /* ================= 尺寸变量：桌面默认值 ================= */
+  --karaoke-padding-y: 40px;
+  --karaoke-padding-x: 24px;
+  --karaoke-gap: 24px;
+  --karaoke-slot-min-height: 50px;
+
+  --karaoke-bars-gap: 16px;
+  --karaoke-bar-height: 8px;
+  --karaoke-bar-radius: 4px;
+  --karaoke-bar-margin-bottom: 16px;
+
+  --karaoke-current-font-size: 28px;
+  --karaoke-next-font-size: 26px;
+  --karaoke-letter-spacing: 2px;
+
+  --karaoke-spark-scale: 1;
+
+  --karaoke-track-bg: rgba(255, 255, 255, 0.05);
+  --karaoke-track-border: rgba(255, 255, 255, 0.1);
+  --karaoke-track-backdrop: blur(4px);
+  --karaoke-track-shadow:
+    0 4px 6px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.1);
+
+  --karaoke-fill-glow:
+    inset 0 0 4px rgba(255, 255, 255, 0.5), 0 0 8px rgba(0, 229, 255, 0.5);
+
+  --karaoke-text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+
   margin: 0 auto;
   overflow: hidden;
   position: relative;
@@ -13,15 +41,15 @@
       rgba(168, 85, 247, 0.15),
       transparent 50%
     ),
-    #0b0c15; /* 底色 */
-  padding: 40px 24px;
+    #0b0c15;
+  padding: var(--karaoke-padding-y) var(--karaoke-padding-x);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--karaoke-gap);
 
   .slot-item {
     width: 100%;
-    min-height: 50px;
+    min-height: var(--karaoke-slot-min-height);
     display: flex;
     align-items: center;
   }
@@ -30,6 +58,7 @@
     display: flex;
     justify-content: flex-start;
     width: 100%;
+
     &.next-line {
       .lyric-bars-wrapper {
         justify-content: flex-end;
@@ -42,7 +71,8 @@
     display: flex;
     align-items: flex-end;
     width: 100%;
-    gap: 16px;
+    gap: var(--karaoke-bars-gap);
+    min-width: 0;
   }
 
   .word-item {
@@ -51,7 +81,6 @@
     align-items: flex-start;
     justify-content: flex-end;
     position: relative;
-    /* 基于传入的比例分配剩余宽度 */
     flex: var(--grow-ratio, 1) 0 auto;
     min-width: 0;
   }
@@ -69,28 +98,18 @@
   /* 进度条轨道 */
   .progress-track {
     width: 100%;
-    height: 8px; /* 稍微加粗一点，毛玻璃质感会更好 */
-    border-radius: 4px;
-    margin-bottom: 16px;
+    height: var(--karaoke-bar-height);
+    border-radius: var(--karaoke-bar-radius);
+    margin-bottom: var(--karaoke-bar-margin-bottom);
     position: relative;
 
-    /* 1. 极浅的半透明背景（不要太深，否则透不出背后的画面） */
-    background: rgba(255, 255, 255, 0.05);
-
-    /* 2. 背景模糊 */
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px); /* 兼容 Safari */
-
-    /* 3. 玻璃边缘的高光边框 */
-    border: 1px solid rgba(255, 255, 255, 0.1);
-
-    /* 4. 阴影：外部阴影增加悬浮感，内部阴影模拟玻璃厚度 */
-    box-shadow:
-      0 4px 6px rgba(0, 0, 0, 0.2),
-      inset 0 1px 2px rgba(255, 255, 255, 0.1);
+    background: var(--karaoke-track-bg);
+    backdrop-filter: var(--karaoke-track-backdrop);
+    -webkit-backdrop-filter: var(--karaoke-track-backdrop);
+    border: 1px solid var(--karaoke-track-border);
+    box-shadow: var(--karaoke-track-shadow);
   }
 
-  /* 隐藏状态 */
   .progress-track.invisible {
     background: transparent;
     border: none;
@@ -102,43 +121,34 @@
   .progress-fill {
     height: 100%;
     width: 100%;
-    border-radius: 4px;
+    border-radius: var(--karaoke-bar-radius);
     transform-origin: left center;
     transform: scaleX(var(--progress, 0));
     will-change: transform;
 
-    /* 使用半透明渐变，透一点底色出来 */
     background: linear-gradient(
       90deg,
       rgba(0, 229, 255, 0.8),
       rgba(0, 136, 255, 0.9)
     );
-
-    /* 增加内部发光感 */
-    box-shadow:
-      inset 0 0 4px rgba(255, 255, 255, 0.5),
-      /* 顶部高光 */ 0 0 8px rgba(0, 229, 255, 0.5); /* 外部泛光 */
-
+    box-shadow: var(--karaoke-fill-glow);
     transition: transform 0.05s linear;
   }
 
   .active-text {
     position: relative;
-    font-size: 28px;
+    font-size: var(--karaoke-current-font-size);
     font-weight: 900;
     color: #ffffff;
-    letter-spacing: 2px;
-    text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+    letter-spacing: var(--karaoke-letter-spacing);
+    text-shadow: var(--karaoke-text-shadow);
 
-    /* 采用 ::after 进行高亮覆盖，性能极好 */
     &::after {
       content: attr(data-text);
       position: absolute;
       top: 0;
       left: 0;
-      color: #00e5ff; /* 高亮主色 */
-
-      /* 利用 CSS 变量 --progress 控制裁剪 */
+      color: #00e5ff;
       clip-path: inset(0 calc(100% - var(--progress, 0) * 100%) 0 0);
       will-change: clip-path;
       pointer-events: none;
@@ -146,24 +156,19 @@
     }
   }
 
-  /* --- 第二行文字（暗色/灰色，降低层级） --- */
   .next-text {
-    font-size: 26px;
+    font-size: var(--karaoke-next-font-size);
     font-weight: 600;
     color: rgba(255, 255, 255, 0.5);
-    letter-spacing: 2px;
+    letter-spacing: var(--karaoke-letter-spacing);
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
   }
 
-  /* ================= 进度条火苗 ================= */
+  /* 进度条火苗 */
   .spark-positioner {
     position: absolute;
     top: 50%;
     left: calc(var(--progress, 0) * 100%);
-    /* 
-    * 定位：SVG 宽度 100，光球中心在 X=85。
-    * 所以偏移 -85%
-    */
     transform: translate(-85%, -50%);
     pointer-events: none;
     z-index: 10;
@@ -173,6 +178,9 @@
     width: 100px;
     height: 40px;
     position: relative;
+    /* 以光球中心(85%,50%)为缩放原点，保证火苗始终贴在进度末端 */
+    transform: scale(var(--karaoke-spark-scale, 1));
+    transform-origin: 85% 50%;
   }
 
   .spark-svg {
@@ -187,5 +195,46 @@
     100% {
       filter: brightness(1.1);
     }
+  }
+}
+
+/* ================= 移动端适配 ================= */
+@media (max-width: 768px) {
+  .music-kit-karaoke-lyric-container {
+    --karaoke-padding-y: 16px;
+    --karaoke-padding-x: 12px;
+    --karaoke-gap: 12px;
+    --karaoke-slot-min-height: 36px;
+
+    --karaoke-bars-gap: 8px;
+    --karaoke-bar-height: 5px;
+    --karaoke-bar-radius: 3px;
+    --karaoke-bar-margin-bottom: 8px;
+
+    --karaoke-current-font-size: 13px;
+    --karaoke-next-font-size: 12px;
+    --karaoke-letter-spacing: 0.5px;
+
+    --karaoke-spark-scale: 0.55;
+
+    /* 移动端 WebView 上 backdrop-filter / 重阴影非常耗性能，降级为纯色半透明 */
+    --karaoke-track-bg: rgba(255, 255, 255, 0.08);
+    --karaoke-track-border: rgba(255, 255, 255, 0.12);
+    --karaoke-track-backdrop: none;
+    --karaoke-track-shadow: none;
+    --karaoke-fill-glow: 0 0 4px rgba(0, 229, 255, 0.35);
+    --karaoke-text-shadow: 0 0 4px rgba(255, 255, 255, 0.2);
+  }
+
+  /* 移动端窄屏下，下一行右对齐容易显得偏，改为左对齐更自然 */
+  .music-kit-karaoke-lyric-container
+    .lyric-line-row.next-line
+    .lyric-bars-wrapper {
+    justify-content: flex-start;
+  }
+
+  /* 移动端可关闭呼吸滤镜动画，降低耗电 */
+  .music-kit-karaoke-lyric-container .spark-svg {
+    animation: none;
   }
 }

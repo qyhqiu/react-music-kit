@@ -50,7 +50,8 @@ mobile: false
 | --------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
 | `lyric`         | YRC 歌词原文；变化时重置槽位与进度（切歌场景直接换值即可）                                                     | `string \| undefined` | `""`   |
 | `currentTimeMs` | 高精度播放时间（毫秒），用于定位当前行与逐字进度；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入 | `number`              | `0`    |
-| `className`     | 追加到容器 `.karaoke-lyric-container` 上的类名                                                                 | `string`              | `""`   |
+| `className`     | 追加到容器 `.music-kit-karaoke-lyric-container` 上的类名                                                       | `string`              | `""`   |
+| `style`         | 行内样式，可传 CSS 变量做尺寸微调（如 `--karaoke-current-font-size`，见「样式定制」）                          | `React.CSSProperties` | -      |
 
 ### 类型定义
 
@@ -62,6 +63,8 @@ export interface KaraokeLyricProps {
   currentTimeMs: number;
   /** 额外类名 */
   className?: string;
+  /** 行内样式，可传 CSS 变量做尺寸微调 */
+  style?: React.CSSProperties;
 }
 ```
 
@@ -90,6 +93,57 @@ export interface KaraokeLyricProps {
 - 每个字的扫过进度由 `getWordSweepProgress(w, w.startTime, currentTime)` 计算，写入字的 `--progress`
 - **火花只在 `0 < progress < 1` 时渲染**，位置同样由 `--progress` 驱动——进度条尾部与火花零延迟同步，无 React 中间状态
 
+### 样式定制（CSS 变量）
+
+组件尺寸与视觉参数全部通过 CSS 变量暴露（作用域为容器 `.music-kit-karaoke-lyric-container`），支持两种覆盖方式：
+
+**方式一：`className` 覆盖 CSS 变量**
+
+```css
+.my-mobile-karaoke {
+  --karaoke-current-font-size: 18px;
+  --karaoke-next-font-size: 14px;
+  --karaoke-bars-gap: 6px;
+  --karaoke-padding-x: 10px;
+}
+```
+
+**方式二：`style` 直接传 CSS 变量**
+
+```tsx
+<KaraokeLyric
+  lyric={yrc}
+  currentTimeMs={currentTimeMs}
+  style={
+    {
+      '--karaoke-current-font-size': '18px',
+      '--karaoke-next-font-size': '14px',
+    } as React.CSSProperties
+  }
+/>
+```
+
+CSS 变量一览：
+
+| 变量                                                       | 默认值                                           | 说明                  |
+| ---------------------------------------------------------- | ------------------------------------------------ | --------------------- |
+| `--karaoke-padding-y` / `--karaoke-padding-x`              | `40px` / `24px`                                  | 容器内边距            |
+| `--karaoke-gap`                                            | `24px`                                           | 双槽位间距            |
+| `--karaoke-slot-min-height`                                | `50px`                                           | 槽位最小高度          |
+| `--karaoke-bars-gap`                                       | `16px`                                           | 字级进度条间距        |
+| `--karaoke-bar-height` / `--karaoke-bar-radius`            | `8px` / `4px`                                    | 进度条高度 / 圆角     |
+| `--karaoke-bar-margin-bottom`                              | `16px`                                           | 进度条与文字间距      |
+| `--karaoke-current-font-size` / `--karaoke-next-font-size` | `28px` / `26px`                                  | 当前行 / 下一行字号   |
+| `--karaoke-letter-spacing`                                 | `2px`                                            | 字间距                |
+| `--karaoke-spark-scale`                                    | `1`                                              | 火花缩放              |
+| `--karaoke-track-bg` / `--karaoke-track-border`            | `rgba(255,255,255,.05)` / `rgba(255,255,255,.1)` | 进度条轨道背景 / 边框 |
+| `--karaoke-track-backdrop`                                 | `blur(4px)`                                      | 轨道背景模糊          |
+| `--karaoke-track-shadow`                                   | 内嵌 + 外投影组合                                | 轨道阴影              |
+| `--karaoke-fill-glow`                                      | 内嵌 + 青色辉光组合                              | 进度填充辉光          |
+| `--karaoke-text-shadow`                                    | `0 0 8px rgba(255,255,255,.3)`                   | 文字阴影              |
+
+**移动端自动适配**：视口 ≤ 768px 时组件自动应用移动端变量值（内边距 / 字号 / 火花缩放缩减；`backdrop-filter` 与阴影降级为纯色半透明，降低移动端 WebView 性能开销；关闭火花呼吸动画省电；下一行改为左对齐）——无需手动处理，需要进一步微调时再按上述两种方式覆盖。
+
 ### 渲染性能
 
 `CurrentLine` / `NextLine` / `ProgressSpark` 均为 `memo` 组件；高频 `currentTime` 更新只影响当前行组件，下一行内容不变时命中 memo。
@@ -106,6 +160,6 @@ export interface KaraokeLyricProps {
 - **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 在 `currentSong?.id` 变化时强制 `reset()` 时间 store——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
 - **逐字效果依赖逐字时间轴**：YRC 原文必须带每字时间信息，否则权重退化为均分、逐字进度失效（仍可展示）
 - **固定双行、无手动滚动**：本组件没有滚动容器与用户滚动打断逻辑，展示范围就是两行；需要完整歌词滚动请用 [Yrc](../Yrc/README.md)
-- **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 变量由组件样式消费，引入组件即自动带样式
+- **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 逐字进度变量由组件样式消费，引入组件即自动带样式；尺寸类 CSS 变量（`--karaoke-*`）见「样式定制」，覆盖优先级为 `style` 内联 > `className` > 内置默认
 - **解析容错**：`parseYRC` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃
 - **SSR 安全**：解析与定位均为纯计算（`useMemo`），无浏览器 API 依赖，服务端渲染安全

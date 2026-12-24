@@ -46,7 +46,7 @@ export default function Demo() {
         service={service}
         defaultPlayList={defaultPlayList}
       >
-        <div className="music-kit-mobile-audio-player-preset-container">
+        <div className="music-kit-mobile-audio-player-preset-container m-default-preset-container">
           <div className="flex-c top">
             <AudioPlayer.ProgressBar />
             <AudioPlayer.TimeDisplay split>

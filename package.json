@@ -1,6 +1,6 @@
 {
   "name": "react-music-kit",
-  "version": "1.0.3",
+  "version": "1.0.2",
   "description": "基于 React 19 + Zustand 5 的网页音视频播放器组件库。内置「通用媒体层 `useMedia` → 特化 Hook（`useAudio`）→ 通用 UI（`Audio`）→ 业务 Hook（`useAudioPlayer`）→ 业务 UI（`AudioPlayer`）」多层播放器体系，支持直播流（HLS/DVR）、封面频谱可视化、LRC / YRC / KTV 逐字歌词。",
   "keywords": [
     "audio",
@@ -119,9 +119,12 @@
     "lint:css": "stylelint \"{src,test}/**/*.{css,less}\"",
     "lint:es": "eslint \"{src,test}/**/*.{js,jsx,ts,tsx}\"",
     "prepare": "husky install && dumi setup",
-    "prepublishOnly": "npm run release && father doctor && npm run build",
-    "release": "standard-version",
+    "prepublishOnly": "father doctor && npm run build",
     "start": "npm run dev"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": "eslint --fix",
+    "*.{css,less}": "stylelint --fix"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.20",
@@ -148,7 +151,6 @@
     "prettier": "^3.10.3",
     "prettier-plugin-organize-imports": "^4.3.0",
     "prettier-plugin-packagejson": "^3.1.0",
-    "standard-version": "^9.5.0",
     "stylelint": "^14.16.1"
   },
   "peerDependencies": {
