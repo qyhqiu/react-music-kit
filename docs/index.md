@@ -31,7 +31,7 @@ features:
     description: useAudioGraph + AudioVisualizer，Web Audio AnalyserNode 频域采样，7 种 Canvas 波形模式零重渲染直绘
   - title: Icon 图标
     emoji: 🔣
-    description: 60 个 SVG 图标，支持 <Icon type> 统一入口与按需导入，颜色继承 currentColor，内置状态切换动画与文本图标
+    description: 63 个 SVG 图标，支持 <Icon type> 统一入口与按需导入，颜色继承 currentColor，内置状态切换动画与文本图标
   - title: 状态管理层
     emoji: 🗂
     description: 意图态 / 物理态 / 高精度时间 / 控制器四层 Zustand store，按 audioId 多实例隔离并支持本地持久化

@@ -99,7 +99,7 @@ export interface KaraokeLyricProps {
 
 **方式一：`className` 覆盖 CSS 变量**
 
-```css
+```css | pure
 .my-mobile-karaoke {
   --karaoke-current-font-size: 18px;
   --karaoke-next-font-size: 14px;
@@ -110,7 +110,7 @@ export interface KaraokeLyricProps {
 
 **方式二：`style` 直接传 CSS 变量**
 
-```tsx
+```tsx | pure
 <KaraokeLyric
   lyric={yrc}
   currentTimeMs={currentTimeMs}

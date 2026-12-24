@@ -16,7 +16,7 @@
 - 🎤 **三种歌词展示**：`Lrc` 逐行、`Yrc` 逐字扫光、`KaraokeLyric` 双行 KTV 跟唱
 - 📊 **频谱可视化**：`useAudioGraph` + `AudioVisualizer`，7 种波形模式 Canvas 直绘
 - 🎨 **样式开箱即用**：构建产物内置编译后的 CSS，组件 JS 自动引入，无需手动引入样式
-- 🔣 **Icon 图标**：60 个 SVG 图标，支持 `<Icon type>` 统一入口与按需导入，内置状态切换动画与文本图标
+- 🔣 **Icon 图标**：63 个 SVG 图标，支持 `<Icon type>` 统一入口与按需导入，内置状态切换动画与文本图标
 - 🧩 **Subpath Exports**：组件、Hooks、Selectors 子路径隔离导入，按需引入 Tree Shaking 友好
 
 ## 📦 安装

@@ -9,7 +9,6 @@ order: 1
 
 - **PC 端**：根入口 `react-music-kit`（UI 基于 `antd`），子路径 `react-music-kit/pc`；
 - **移动端**：子路径 `react-music-kit/mobile`（UI 基于 `antd-mobile`），与 PC 端 API 一致、共享同一套 Hooks / Store / 类型；
-- **公共组件**：歌词、频谱、图标等平台无关组件位于 `react-music-kit/shared`，同时从根入口导出。
 
 并提供从底层媒体 Hook、业务播放器 Hook 到开箱即用播放器 UI 的完整能力，内置直播流（HLS/DVR）、频谱可视化与 LRC / YRC / KTV 逐字歌词。
 

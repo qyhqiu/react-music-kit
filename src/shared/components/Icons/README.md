@@ -14,12 +14,12 @@ mobile: false
 
 ## 何时使用
 
-`Icon` 内置 **60 个 SVG 图标**（播放控制、音量、播放模式、箭头、列表操作、音质角标、锁定、通用操作、可切换状态图标等），提供两种使用方式：
+`Icon` 内置 **63 个 SVG 图标**（播放控制、音量、播放模式、箭头、列表操作、音质角标、锁定、通用操作、可切换状态图标等），提供两种使用方式：
 
 - **统一入口 `<Icon type="..." />`**：`type` 来自数据 / 状态时使用，如 `<Icon type={playing ? 'pause-circle' : 'play-circle'} />`；
 - **按需导入**：`import { PlayCircle } from 'react-music-kit/icons'`，静态场景 tree-shaking 更友好；
 - **颜色继承**：所有图标默认使用 `currentColor` 随父级 `color` 继承，也可通过 `color` 属性覆盖描边 / 填充色；
-- **状态切换**：6 个「可操作」图标（如 `wave-playing` / `lock-to-unlocked` / `like-to-disLike`）支持 `active` 状态切换与内置动画；
+- **状态切换**：7 个「可操作」图标（如 `wave-playing` / `lock-to-unlocked` / `like-to-disLike`）支持 `active` 状态切换与内置动画；
 - **文本图标**：`comment-count` 等图标支持 `text` 属性渲染自定义文本（默认「3k」）；
 - **尺寸控制**：SVG 自带默认尺寸（常规 24×24，角标类 40~48×24），通过外层容器、`style` 或 `className` 控制实际大小。
 
@@ -29,7 +29,7 @@ mobile: false
 
 ### 全部图标
 
-展示 `IconMap` 中全部 60 个图标：静态图标点击可**复制对应 `<Icon type="..." />` 代码**；`wave-playing` / `play-to-pause-outlined` / `play-to-pause-circle` / `lock-to-unlocked` / `like-to-disLike` / `favorite-star` 等可操作图标点击**切换 `active` 状态并展示动画**：
+展示 `IconMap` 中全部 63 个图标：静态图标点击可**复制对应 `<Icon type="..." />` 代码**；`wave-playing` / `play-to-pause-outlined` / `play-to-pause-circle` / `lock-to-unlocked` / `like-to-disLike` / `favorite-star` 等可操作图标点击**切换 `active` 状态并展示动画**：
 
 <code src="./demo/basic.tsx"></code>
 
@@ -127,6 +127,8 @@ import {
 | ------------------------ | ------------------------- | -------------------- | -------- |
 | `play-circle`            | 播放                      | `PlayCircle`         | 24×24    |
 | `pause-circle`           | 暂停                      | `PauseCircle`        | 24×24    |
+| `play-solid`             | 播放(实心)                | `PlaySolid`          | 24×24    |
+| `pause-solid`            | 暂停(实心)                | `PauseSolid`         | 24×24    |
 | `prev`                   | 上一首                    | `SkipPrev`           | 24×24    |
 | `next`                   | 下一首                    | `SkipNext`           | 24×24    |
 | `play-outlined`          | 播放（描边版）            | `PlayOutlined`       | 24×24    |
@@ -182,6 +184,7 @@ import {
 | `wave-playing`           | 播放波浪（可切换动画）    | `WavePlaying`        | 24×24    |
 | `play-to-pause-outlined` | 播放 ⇄ 暂停（描边动画）   | `Play2PauseOutlined` | 24×24    |
 | `play-to-pause-circle`   | 播放 ⇄ 暂停（圆环动画）   | `Play2PauseCircle`   | 24×24    |
+| `play-to-pause-solid`    | 播放 ⇄ 暂停（实心动画）   | ` Play2PauseSolid`   | 24×24    |
 | `lock-to-unlocked`       | 锁定 ⇄ 解锁（切换动画）   | `Lock2Unlocked`      | 24×24    |
 | `like-to-disLike`        | 喜欢 ⇄ 不喜欢（切换动画） | `Like2DisLike`       | 24×24    |
 | `favorite-star`          | 收藏星标（切换动画）      | `FavoriteStar`       | 24×24    |
