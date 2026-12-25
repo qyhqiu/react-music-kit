@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction } from 'react';
 
 import type {
   BufferedRange,
+  FadeController,
   MediaErrorReason,
   SourceAdapter,
   SourceAdapterContext,
@@ -57,21 +58,14 @@ export type SwitchSrcDeps = {
   liveEdgeTimeRef: React.RefObject<number>;
   setSeekable: Dispatch<SetStateAction<BufferedRange[]>>;
   setIsAtLiveEdge: Dispatch<SetStateAction<boolean>>;
+
+  fadeController?: FadeController;
 };
 
 export type SwitchSrcOptions = {
   onSrcChange?: (src: string) => void;
 };
 
-/**
- * 切源统一流程：
- *
- *  清理上一轮 → 复位源引用 → 判定续播意图 → 停止旧源并复位 UI 状态
- *    → 选择适配器 → 设置 preload
- *    → 适配器路径（HLS 等，不直接赋 el.src，交给 adapter 接管）
- *    → 原生路径（直接 el.src = src）
- *    → afterAttach：应用属性 + 倍速纠偏 + 等 canplay/超时兜底后尝试自动播放
- */
 export function createSwitcher(deps: SwitchSrcDeps) {
   const {
     getEl,
@@ -94,6 +88,7 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     sourceAdapterRef,
     sourceTypeRef,
     onErrorRef,
+    fadeController,
     markExpectAbort,
     setSeeking,
     setCurrentTime,
@@ -165,6 +160,7 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     const shouldAutoPlay = autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
 
     // —— 4. 停止旧源 + 复位 UI 状态 ——
+    fadeController?.cancel();
     playPendingRef.current = null;
     el.pause();
     markExpectAbort(EXPECT_ABORT_MS);
@@ -256,8 +252,18 @@ export function createSwitcher(deps: SwitchSrcDeps) {
       }
 
       applyLatestProps(el, latestPropsRef.current);
+
+      // 切歌后的自动播放同样需要淡入，避免新歌突兀开始
+      fadeController?.cancel();
+      fadeController?.prepareFadeIn();
+
       el.play()
+        .then(() => {
+          fadeController?.fadeIn();
+        })
         .catch((e: DOMException) => {
+          fadeController?.cancel();
+
           if (!mountedRef.current) return;
           if (e.name === 'NotAllowedError') {
             if (isDebug) console.warn('[Media] 切歌自动播放被拦截');
@@ -362,7 +368,6 @@ export function createSwitcher(deps: SwitchSrcDeps) {
       return;
     }
 
-    // ============ 原生路径 ============
     el.src = nextSrc;
     el.load();
     hasSourceRef.current = true;

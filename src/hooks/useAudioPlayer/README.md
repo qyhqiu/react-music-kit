@@ -36,6 +36,10 @@ mobile: false
 
 <code src="./demo/basic.tsx"></code>
 
+### 音效淡入淡出
+
+<code src="./demo/fadeIn-fadeOut.tsx"></code>
+
 ### 多实例隔离（audioId）
 
 不同 `audioId` 对应独立的 store、控制器与持久化数据，可同时挂载多个播放器互不干扰。
@@ -181,9 +185,16 @@ export interface IPlayerBehaviors {
   enableAudioInterruption?: boolean;
   /** 打断结束后自动恢复播放，默认 false */
   resumeOnInterruptionEnd?: boolean;
+  /** 打断开始时回调（暂停并暂停意图之后） */
   onInterruptionStart?: () => void;
+  /** 打断结束时回调（`resumed` 表示是否已自动恢复播放） */
   onInterruptionEnd?: (resumed: boolean) => void;
-  loadRetry?: { maxRetries?: number; delayMs?: number };
+  loadRetry?: {
+    /** 失败后最大重试次数，默认 3 */
+    maxRetries?: number;
+    /** 首次重试延迟（毫秒），之后指数退避，默认 1000 */
+    delayMs?: number;
+  };
 }
 
 export interface IPlayerConfig extends Omit<IAudioConfig, 'src'> {

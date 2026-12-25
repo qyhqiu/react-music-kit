@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useCallback } from 'react';
-import type { SourceAdapterHandle } from '../../../types';
+import { useCallback, useRef } from 'react';
+import type { FadeController, SourceAdapterHandle } from '../../../types';
 import { LIVE_SEEKABLE_MIN_SPAN_S } from '../constants';
 import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
 import { clamp01, normalizeRate } from '../utils/media';
@@ -24,6 +24,7 @@ export type ControlsDeps = {
   isLiveRef: React.RefObject<boolean>;
   hasSourceRef: React.RefObject<boolean>;
   currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
+  fadeController?: FadeController;
   setPlaying: Dispatch<SetStateAction<boolean>>;
   setCurrentTime: Dispatch<SetStateAction<number>>;
   setPlaybackRateState: Dispatch<SetStateAction<number>>;
@@ -40,11 +41,23 @@ export function useControls(deps: ControlsDeps) {
     isLiveRef,
     hasSourceRef,
     currentSourceHandleRef,
+    fadeController,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
     setPreservesPitchState,
   } = deps;
+
+  // 防止 isPlayingIntent / useIntentAlign 等触发重复暂停淡出
+  const pausePendingRef = useRef(false);
+
+  const pauseImmediate = useCallback(() => {
+    pausePendingRef.current = false;
+    fadeController?.cancel();
+    playTokenRef.current += 1;
+    playPendingRef.current = null;
+    getEl()?.pause();
+  }, [fadeController, getEl, playPendingRef, playTokenRef]);
 
   const play = useCallback(() => {
     const el = getEl();
@@ -53,10 +66,22 @@ export function useControls(deps: ControlsDeps) {
     if (el.ended) el.currentTime = 0;
     applyLatestProps(el, latestPropsRef.current);
 
+    pausePendingRef.current = false;
+
+    // 取消正在进行的淡出，准备从 0 淡入
+    fadeController?.cancel();
+    fadeController?.prepareFadeIn();
+
     const token = ++playTokenRef.current;
     const p = el
       .play()
+      .then(() => {
+        // 播放成功后再淡入，避免 play 被拦截时还做渐变
+        fadeController?.fadeIn();
+      })
       .catch((e: DOMException) => {
+        // 播放失败恢复 gain，避免静音
+        fadeController?.cancel();
         if (!mountedRef.current) return;
         if (e.name === 'NotAllowedError') {
           console.warn('[Media] 浏览器策略拦截了播放');
@@ -73,20 +98,42 @@ export function useControls(deps: ControlsDeps) {
     playPendingRef.current = p;
     return p;
   }, [
+    fadeController,
     getEl,
     hasSourceRef,
     mountedRef,
     latestPropsRef,
+    pausePendingRef,
     playPendingRef,
     playTokenRef,
     setPlaying,
   ]);
 
   const pause = useCallback(() => {
-    playTokenRef.current++;
-    playPendingRef.current = null;
-    getEl()?.pause();
-  }, [getEl, playPendingRef, playTokenRef]);
+    const el = getEl();
+    if (!el || el.paused) return;
+    if (pausePendingRef.current) return;
+
+    if (fadeController?.isEnabled()) {
+      pausePendingRef.current = true;
+      fadeController.pauseWithFadeOut(() => {
+        pausePendingRef.current = false;
+        playTokenRef.current += 1;
+        playPendingRef.current = null;
+        getEl()?.pause();
+      });
+      return;
+    }
+
+    pauseImmediate();
+  }, [
+    fadeController,
+    getEl,
+    pauseImmediate,
+    pausePendingRef,
+    playPendingRef,
+    playTokenRef,
+  ]);
 
   const togglePlay = useCallback(() => {
     const el = getEl();
@@ -162,7 +209,6 @@ export function useControls(deps: ControlsDeps) {
 
       if (target == null || !Number.isFinite(target)) return false;
 
-      // 再按 seekable 范围 clamp，防止 adapter 返回越界值
       if (el.seekable.length > 0) {
         const start = el.seekable.start(0);
         const end = el.seekable.end(el.seekable.length - 1);
@@ -204,7 +250,6 @@ export function useControls(deps: ControlsDeps) {
     (rate: number) => {
       const el = getEl();
       if (!el || !hasSourceRef.current) return;
-
       // 纯直播（无 DVR）不允许改倍速
       if (isLiveRef.current && !hasDvr(el)) return;
 
@@ -267,6 +312,7 @@ export function useControls(deps: ControlsDeps) {
   return {
     play,
     pause,
+    pauseImmediate,
     togglePlay,
     seek,
     fastSeek,

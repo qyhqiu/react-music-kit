@@ -15,7 +15,14 @@ type Deps = {
   playList: SongItem[];
   /** 当前播放意图；失败后用户再次点击播放时可触发重新加载 */
   isPlayingIntent: boolean;
+  /** 立即暂停（不带淡出） */
   pause: () => void;
+  /** 立即暂停（显式字段，优先于 pause） */
+  pauseImmediate?: () => void;
+  /** 切歌/刷新链接前淡出 */
+  fadeOut?: (duration?: number) => Promise<void>;
+  /** 切歌淡出时长（ms） */
+  switchFadeOutDuration?: number;
   setAudioSrc: (src: string, autoPlay?: boolean) => void;
   setIsPlaying: (v: boolean) => void;
   loadTokenRef: RefObject<number>;
@@ -40,6 +47,9 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     playList,
     isPlayingIntent,
     pause,
+    pauseImmediate,
+    fadeOut,
+    switchFadeOutDuration = 80,
     setAudioSrc,
     setIsPlaying,
     loadTokenRef,
@@ -68,13 +78,15 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     abortRef.current = null;
   }, []);
 
+  const stopNow = pauseImmediate ?? pause;
+
   const loadSong = useCallback(
     async (song: SongItem | null) => {
       if (!song?.id) return false;
       if (loadingSongIdRef.current === song.id) return false;
 
       if (!service) {
-        pause();
+        stopNow();
         setIsPlaying(false);
         return false;
       }
@@ -88,21 +100,25 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       loadingSongIdRef.current = song.id;
       loadedSongIdRef.current = null;
 
-      // 切歌/刷新链接前静默旧音频
-      if (audioEl?.src) {
-        pause();
-        setAudioSrc('');
-      } else {
-        pause();
-      }
-
-      const maxRetries = retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
-      const baseDelay = retry?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
-
       const isStale = () =>
         token !== loadTokenRef.current ||
         controller.signal.aborted ||
         !isMountedRef.current;
+
+      // 切歌/刷新链接前：正在播放则先淡出，再立即暂停并清源
+      if (audioEl?.src && !audioEl.paused && fadeOut) {
+        await fadeOut(switchFadeOutDuration);
+        if (isStale()) return false;
+      }
+
+      stopNow();
+
+      if (audioEl?.src) {
+        setAudioSrc('');
+      }
+
+      const maxRetries = retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
+      const baseDelay = retry?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
 
       try {
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -116,7 +132,7 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
             if (isStale()) return false;
 
             if (!url) {
-              pause();
+              stopNow();
               setIsPlaying(false);
               onLoadError?.(song, new Error('无播放地址'), attempt + 1);
               return false;
@@ -150,7 +166,7 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
               error instanceof Error ? error.message : '获取播放地址失败',
             );
             onLoadError?.(song, error, attempt + 1);
-            pause();
+            stopNow();
             setIsPlaying(false);
             return false;
           }
@@ -166,7 +182,9 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     [
       service,
       audioEl,
-      pause,
+      stopNow,
+      fadeOut,
+      switchFadeOutDuration,
       setAudioSrc,
       setIsPlaying,
       loadTokenRef,
@@ -189,6 +207,7 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       loadingSongIdRef.current = null;
       loadTokenRef.current += 1;
       lastSongIdRef.current = null;
+      stopNow();
       setAudioSrc('');
       return;
     }
@@ -211,6 +230,7 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     currentSong,
     isPlayingIntent,
     loadSong,
+    stopNow,
     setAudioSrc,
     loadTokenRef,
     loadedSongIdRef,

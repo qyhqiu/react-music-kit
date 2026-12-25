@@ -1,7 +1,8 @@
 import type { MediaEvent } from './media-events';
+import type { MediaFadeConfig } from './media-fade';
 
 /** 通用媒体层（audio/video 共用）的可配置项 —— 纯配置，无状态 */
-export interface IMediaConfig {
+export interface IMediaConfig extends MediaFadeConfig {
   src?: string;
   /**
    * 使用 Web Audio API AnalyserNode 的图谱（分析）功能，通常必须设置 crossOrigin 属性（通常为 anonymous）且资源服务器支持 CORS，否则分析器可能读不到数据，甚至会导致声音被静音

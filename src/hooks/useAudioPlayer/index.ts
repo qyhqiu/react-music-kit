@@ -75,6 +75,10 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onInterruptionStart,
     onInterruptionEnd,
     loadRetry,
+    enableFade = false,
+    fadeInDuration = 200,
+    fadeOutDuration = 150,
+    switchFadeOutDuration = 80,
   } = behaviors;
 
   const playerStore = getOrCreatePlayerStore(audioId);
@@ -90,11 +94,9 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     refs.lastEndedSwitchAtRef.current = 0;
   }, [audioId, refs]);
 
-  // action 引用稳定：直接从 getState 取，不需要订阅
   const {
     setIsPlaying,
     setCurrentPlayingSongId,
-    // 音量写回 player store（持久化的用户设置）
     setVolume: setStoreVolume,
     addToPlaylist,
     addSongsAndPlay,
@@ -103,10 +105,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     removeFromPlaylist,
   } = playerStore.getState();
 
-  // 物理态同步通道来自独立的非持久化 physical store
   const { batchUpdate } = getOrCreatePlayerPhysicalStore(audioId).getState();
 
-  // 响应式状态：必须 useStore 订阅
   const playMode = useStore(playerStore, (s) => s.playMode);
   const currentSong = useStore(playerStore, selectCurrentSong);
   const playList = useStore(playerStore, selectPlayList);
@@ -121,7 +121,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     [playerStore, audioId],
   );
 
-  // 桥接：useAudio 在 usePlayerEvents 之前调用，通过 ref 转发底层媒体事件
   const mediaEventRef = useRef<(event: MediaEvent) => void>(() => {});
 
   useDefaultPlayList(defaultPlayList, audioId);
@@ -133,8 +132,11 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     preload,
     volume: initialVolume,
     loop: playMode === 'single',
+    enableFade,
+    fadeInDuration,
+    fadeOutDuration,
+    switchFadeOutDuration,
     onMediaEvent: (event) => {
-      // 内部错误处理：先打印 + 暂停 + 意图 / 网络恢复判断，再进事件系统
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
 
@@ -142,7 +144,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
           event.code === 'MEDIA_ERR_NETWORK' ||
           event.code === 'MEDIA_ERR_SRC_NOT_SUPPORTED';
 
-        audio.audioEl?.pause();
+        // 错误时立即暂停，不走淡出
+        audio.pauseImmediate?.();
 
         // 可恢复错误且开启网络恢复：保持播放意图，由 useNetworkRecovery 刷新链接并续播
         if (!(recoverable && enableNetworkRecovery)) {
@@ -174,6 +177,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     unmute,
     play,
     pause,
+    pauseImmediate,
     seek,
     fastSeek,
     setAudioSrc,
@@ -245,7 +249,10 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       currentSong,
       playList,
       isPlayingIntent,
-      pause,
+      pause: pauseImmediate,
+      pauseImmediate,
+      fadeOut: internalRefs.fadeController?.fadeOut,
+      switchFadeOutDuration,
       setAudioSrc,
       setIsPlaying,
       loadTokenRef: refs.loadTokenRef,
@@ -289,7 +296,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     enabled: enableNetworkRecovery,
     store: playerStore,
     audioEl,
-    pause,
+    pause: pauseImmediate,
     setIsPlaying,
     pauseOnOffline: false,
     reloadOnOnline: true,
@@ -325,7 +332,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     enabled: enableAudioInterruption,
     audioEl,
     store: playerStore,
-    pause,
+    pause: pauseImmediate,
     play,
     setIsPlaying,
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
@@ -369,7 +376,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   useEndedHandler(
     {
       ended,
-      pause,
+      pause: pauseImmediate,
       seek,
       play,
       setIsPlaying,

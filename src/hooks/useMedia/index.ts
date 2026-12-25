@@ -9,6 +9,7 @@ import {
 
 import type {
   BufferedRange,
+  FadeController,
   IMediaPlayerReturnProps,
   IUseMediaOptions,
   MediaElementOf,
@@ -28,6 +29,7 @@ import {
 } from './constants';
 import { bindEvents } from './core/bindEvents';
 import { createMediaElement } from './core/createMediaElement';
+import { createFadeController } from './core/fadeController';
 import { createSwitcher } from './core/switchSrc';
 import { useMountedRef } from './refs/useMounted';
 import { applyLatestProps, type LatestMediaProps } from './utils/applyProps';
@@ -39,8 +41,7 @@ import { resolvePreload } from './utils/preload';
  * 通用媒体层 hook —— audio / video 共用。
  *
  * 职责：元素创建与生命周期、事件绑定、props 同步、切源流程、直播/DVR、
- * 源适配器（HLS 等）与命令式控制。上层 Media / useVideo 在此之上做
- * 特化命名与元素类型收窄，不再重复任何媒体逻辑。
+ * 源适配器（HLS 等）、淡入淡出与命令式控制。
  */
 export function useMedia<T extends MediaType>({
   mediaType,
@@ -58,6 +59,10 @@ export function useMedia<T extends MediaType>({
   muted = false,
   playbackRate = 1,
   preservesPitch = true,
+  enableFade = false,
+  fadeInDuration = 200,
+  fadeOutDuration = 150,
+  switchFadeOutDuration = 80,
   onTimeUpdate,
   onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
@@ -105,6 +110,26 @@ export function useMedia<T extends MediaType>({
   >(undefined);
   const onTimeUpdateRef = useRef(onTimeUpdate);
 
+  // —— 淡入淡出控制器 ——
+  const fadeControllerRef = useRef<FadeController | null>(null);
+  if (!fadeControllerRef.current) {
+    fadeControllerRef.current = createFadeController({
+      enabled: enableFade,
+      fadeInDuration,
+      fadeOutDuration,
+      switchFadeOutDuration,
+    });
+  }
+
+  useEffect(() => {
+    fadeControllerRef.current?.updateConfig({
+      enabled: enableFade,
+      fadeInDuration,
+      fadeOutDuration,
+      switchFadeOutDuration,
+    });
+  }, [enableFade, fadeInDuration, fadeOutDuration, switchFadeOutDuration]);
+
   useEffect(() => {
     onMediaEventRef.current = onMediaEvent;
   }, [onMediaEvent]);
@@ -113,8 +138,7 @@ export function useMedia<T extends MediaType>({
     onTimeUpdateRef.current = onTimeUpdate;
   }, [onTimeUpdate]);
 
-  // 统一错误出口：原生元素错误与 adapter 错误都走这里，
-  // 以 onMediaEvent 的 error 事件对外
+  // 统一错误出口：原生元素错误与 adapter 错误都走这里
   useEffect(() => {
     onErrorRef.current = (reason, message) => {
       onMediaEventRef.current?.({
@@ -251,7 +275,9 @@ export function useMedia<T extends MediaType>({
     setMediaEl(el as MediaElementOf<T>);
     setPreservesPitchState(latestPropsRef.current.preservesPitch);
 
-    // 统一 src 状态为传入值；自定义源需要保留 lastAssignedSrcRef='' 让下方 effect 触发切源
+    // 绑定淡入淡出元素（懒创建 AudioContext / GainNode / MediaElementSource）
+    fadeControllerRef.current?.bindElement(el);
+
     setSrcState(initialSrc ?? '');
     lastAssignedSrcRef.current = useCustomSource ? '' : (initialSrc ?? '');
 
@@ -268,15 +294,25 @@ export function useMedia<T extends MediaType>({
           autoplayTimer = null;
         }
         applyLatestProps(el, latestPropsRef.current);
-        el.play().catch((e: DOMException) => {
-          if (!mountedRef.current) return;
-          if (e.name === 'NotAllowedError') {
-            console.warn('[useMedia] 首次自动播放被拦截');
-            setPlaying(false);
-          } else if (e.name !== 'AbortError') {
-            console.warn('首次自动播放失败', e);
-          }
-        });
+
+        // 首次自动播放也走淡入
+        fadeControllerRef.current?.cancel();
+        fadeControllerRef.current?.prepareFadeIn();
+
+        el.play()
+          .then(() => {
+            fadeControllerRef.current?.fadeIn();
+          })
+          .catch((e: DOMException) => {
+            fadeControllerRef.current?.cancel();
+            if (!mountedRef.current) return;
+            if (e.name === 'NotAllowedError') {
+              console.warn('[useMedia] 首次自动播放被拦截');
+              setPlaying(false);
+            } else if (e.name !== 'AbortError') {
+              console.warn('首次自动播放失败', e);
+            }
+          });
       };
       if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
         playInitialForAutoplay();
@@ -290,6 +326,9 @@ export function useMedia<T extends MediaType>({
     }
 
     return () => {
+      fadeControllerRef.current?.cancel();
+      fadeControllerRef.current?.bindElement(null);
+
       elRef.current = null;
       unbind();
       // 销毁当前源适配器，作废异步 attach
@@ -338,10 +377,7 @@ export function useMedia<T extends MediaType>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mediaType, useH5Tag, crossOrigin]);
 
-  // —— 容器挂载：video 默认离屏（不 append body），由业务容器决定位置与宽高 ——
-  // 无依赖数组：每次渲染在运行期解析 container（ref attach 不触发 re-render，
-  // 渲染期读 ref.current 会拿到旧值）；parentNode 判断保证已挂载时是纯空操作，
-  // 容器变化时自动迁移（appendChild 即移动节点，不重建元素、不中断播放）。
+  // —— 容器挂载 ——
   useLayoutEffect(() => {
     const el = elRef.current;
     if (!el) return;
@@ -389,6 +425,7 @@ export function useMedia<T extends MediaType>({
         sourceAdapterRef,
         sourceTypeRef,
         onErrorRef,
+        fadeController: fadeControllerRef.current ?? undefined,
         markExpectAbort,
         setSeeking,
         setCurrentTime,
@@ -412,6 +449,7 @@ export function useMedia<T extends MediaType>({
     if ((initialSrc ?? '') === lastAssignedSrcRef.current) return;
 
     if (!initialSrc) {
+      fadeControllerRef.current?.cancel();
       resetSourceRefs();
       playPendingRef.current = null;
       el.pause();
@@ -487,6 +525,7 @@ export function useMedia<T extends MediaType>({
     isLiveRef,
     hasSourceRef,
     currentSourceHandleRef,
+    fadeController: fadeControllerRef.current ?? undefined,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
@@ -530,6 +569,7 @@ export function useMedia<T extends MediaType>({
     // 操作指令 API
     play: controls.play,
     pause: controls.pause,
+    pauseImmediate: controls.pauseImmediate,
     togglePlay: controls.togglePlay,
     seek: controls.seek,
     fastSeek: controls.fastSeek,
@@ -543,9 +583,10 @@ export function useMedia<T extends MediaType>({
     seekToLiveEdge: controls.seekToLiveEdge,
     reload,
 
-    // 内部协调位（供上层 Hook 只读使用，业务层请勿直接操作）
+    // 内部协调位（供上层 Hook 只读使用）
     internalRefs: {
       isSwitchingSrcRef,
+      fadeController: fadeControllerRef.current ?? undefined,
     },
   };
 }

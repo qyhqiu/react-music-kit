@@ -5,6 +5,7 @@ import { SWITCH_THROTTLE_MS } from '../constants';
 
 type Deps = {
   ended: boolean;
+  /** 立即暂停（不带淡出） */
   pause: () => void;
   seek: (t: number) => void;
   play: () => void;
@@ -40,7 +41,6 @@ export function useEndedHandler(deps: Deps, store: PlayerStoreApi) {
     if (now - lastEndedSwitchAtRef.current < SWITCH_THROTTLE_MS) return;
     lastEndedSwitchAtRef.current = now;
 
-    // 延迟事件过滤：意图已切走
     if (currentPlayingSongId !== loadedSongIdRef.current) return;
 
     const index = list.findIndex((s) => s.id === loadedSongIdRef.current);

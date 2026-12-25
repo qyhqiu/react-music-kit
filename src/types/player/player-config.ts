@@ -22,11 +22,20 @@ export interface IPlayerBehaviors {
 
   /** 取链重试策略 */
   loadRetry?: {
-    /** 失败后最大重试次数，默认 3（最多重试 3 次） */
+    /** 失败后最大重试次数，默认 3 */
     maxRetries?: number;
     /** 首次重试延迟（毫秒），之后指数退避，默认 1000 */
     delayMs?: number;
   };
+
+  /** 是否启用播放/暂停/切歌淡入淡出，默认 true */
+  enableFade?: boolean;
+  /** 播放淡入时长（ms），默认 200 */
+  fadeInDuration?: number;
+  /** 暂停淡出时长（ms），默认 150 */
+  fadeOutDuration?: number;
+  /** 切歌淡出时长（ms），默认 80 */
+  switchFadeOutDuration?: number;
 }
 
 /** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */

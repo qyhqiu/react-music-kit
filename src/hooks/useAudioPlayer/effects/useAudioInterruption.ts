@@ -7,6 +7,7 @@ export interface UseAudioInterruptionDeps {
   audioEl: HTMLAudioElement | null;
   store: PlayerStoreApi;
 
+  /** 系统打断时立即暂停（不淡出） */
   pause: () => void;
   play: () => Promise<void> | void;
   setIsPlaying: (v: boolean) => void;
@@ -105,12 +106,9 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
     const handlePause = () => {
       const el = depsRef.current.audioEl;
       if (!el) return;
-      // 媒体错误导致的 pause 不算系统打断（由网络恢复/重试处理）
       if (el.error) return;
-      // 切源 / 换歌期间的 pause 不算系统打断
       if (depsRef.current.isSwitchingSrcRef?.current) return;
       if (depsRef.current.loadingSongIdRef?.current != null) return;
-      // 网络恢复重载期间的 pause 不算系统打断
       if (depsRef.current.ignorePauseRef?.current != null) return;
       if (el.ended) return;
       if (!store.getState().isPlaying) return;
@@ -133,7 +131,6 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
         tryResume();
       }
     };
-    // 页面全程可见的打断场景（如来电横幅）结束时窗口重新聚焦，兜底尝试恢复
     const handleFocus = () => {
       tryResume();
     };

@@ -30,6 +30,10 @@ mobile: false
 
 <code src="./demo/basic.tsx"></code>
 
+### 音量淡入淡出
+
+<code src="./demo/fadeIn-fadeOut.tsx"></code>
+
 ### 空列表启动：不传 `defaultPlayList`
 
 **不传 `defaultPlayList` 时，初始播放列表为空**。此时可以直接用 `usePlayerActions()` 拿到的 `addSongsAndPlay` / `addToPlaylist` 添加歌曲——操作完成后播放列表自然有值：

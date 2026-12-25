@@ -68,6 +68,7 @@ const AudioRoot: React.FC<AudioProps> = ({
     toggleMute,
     seekToLiveEdge,
     reloadSource,
+    pauseImmediate,
     // 丢弃其他不需要放入 Context 的属性
     ...restIgnore
   } = audioApi;
@@ -115,6 +116,7 @@ const AudioRoot: React.FC<AudioProps> = ({
       toggleMute,
       seekToLiveEdge,
       reloadSource,
+      pauseImmediate,
 
       // 配置与高频 Store
       store,
@@ -148,6 +150,7 @@ const AudioRoot: React.FC<AudioProps> = ({
       toggleMute,
       seekToLiveEdge,
       reloadSource,
+      pauseImmediate,
       store,
       type,
       currentSrc,

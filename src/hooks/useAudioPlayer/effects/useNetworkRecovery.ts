@@ -24,6 +24,7 @@ export interface UseNetworkRecoveryDeps {
   /** 恢复动作：重新取地址 / reloadSource 均可，返回 false 表示失败 */
   reload?: () => void | boolean | Promise<boolean>;
   setIsPlaying?: (v: boolean) => void;
+  /** 立即暂停（不带淡出），避免重连期间继续出声 */
   pause?: () => void;
 
   onOffline?: () => void;
@@ -100,7 +101,6 @@ export function useNetworkRecovery(deps: UseNetworkRecoveryDeps) {
       if (!wasOfflineRef.current) return;
       wasOfflineRef.current = false;
 
-      // 如果是断网时我们主动暂停的，恢复意图
       if (pausedByOfflineRef.current) {
         pausedByOfflineRef.current = false;
         depsRef.current.setIsPlaying?.(true);

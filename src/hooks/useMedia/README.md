@@ -62,6 +62,10 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 
 <code src="./demo/video.tsx"></code>
 
+### Web Audio GainNode 音量淡入淡出
+
+<code src="./demo/fadeIn-fadeOut.tsx"></code>
+
 ### 媒体事件监听（`onMediaEvent`）
 
 `onMediaEvent` 统一回调底层媒体事件（播放 / 暂停 / 结束 / 缓冲 / 拖拽 / 切源 / 错误等），适合事件埋点与联动：
