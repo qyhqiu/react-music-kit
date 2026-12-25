@@ -60,6 +60,7 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       interruptedRef.current = true;
       wasPlayingBeforeRef.current = true;
       depsRef.current.setIsPlaying(false);
+      depsRef.current.pause(); // 立即暂停，避免系统打断后继续出声
       depsRef.current.onInterruptionStart?.();
     };
 

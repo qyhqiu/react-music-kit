@@ -125,6 +125,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   useDefaultPlayList(defaultPlayList, audioId);
 
+  const recoveringRef = useRef(false);
   const audio = useAudio({
     ...props,
     h5,
@@ -147,8 +148,10 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
         // 错误时立即暂停，不走淡出
         audio.pauseImmediate?.();
 
-        // 可恢复错误且开启网络恢复：保持播放意图，由 useNetworkRecovery 刷新链接并续播
-        if (!(recoverable && enableNetworkRecovery)) {
+        if (recoverable && enableNetworkRecovery) {
+          recoveringRef.current = true;
+        } else {
+          recoveringRef.current = false;
           setIsPlaying(false);
         }
       }
@@ -186,6 +189,18 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     toggleMute,
     reloadSource,
   } = audio;
+
+  useEffect(() => {
+    if (isReady) {
+      recoveringRef.current = false;
+    }
+  }, [isReady, currentSong?.id]);
+
+  useEffect(() => {
+    if (!isPlayingIntent) {
+      recoveringRef.current = false;
+    }
+  }, [isPlayingIntent]);
 
   // 统一生命周期事件：状态驱动 + 底层媒体事件合并
   const { emit, handleMediaEvent } = usePlayerEvents({
@@ -230,10 +245,17 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     (song: SongItem, error: unknown, attempts: number) => {
       pendingResumeRef.current = null;
 
+      const message =
+        error instanceof Error ? error.message : '获取播放地址失败';
+      const code =
+        message === '无播放地址'
+          ? 'MEDIA_ERR_SRC_NOT_SUPPORTED'
+          : 'MEDIA_ERR_NETWORK';
+
       emit({
         type: 'error',
-        code: 'MEDIA_ERR_NETWORK',
-        message: error instanceof Error ? error.message : '获取播放地址失败',
+        code,
+        message,
         song,
       });
 
@@ -355,6 +377,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     loadingSongIdRef: refs.loadingSongIdRef,
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
     isInterruptedRef: interruptedRef,
+    isRecoveringRef: recoveringRef,
   });
 
   const actions = usePlayerActions(

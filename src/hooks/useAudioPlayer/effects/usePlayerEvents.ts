@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { PlayModeConfig, playModeMap } from '../../../constants/playMode';
+import { playModeMap } from '../../../constants/playMode';
 import type {
   MediaEvent,
   PlayMode,
+  PlayModeConfig,
   PlayerEvent,
   SongItem,
 } from '../../../types';
@@ -26,16 +27,9 @@ export interface UsePlayerEventsDeps {
   onModeChange?: (mode: PlayModeConfig, prevMode: PlayModeConfig) => void;
 }
 
-/**
- * 统一播放生命周期事件分发：
- * - 状态驱动：play / pause / ended / songChange / modeChange；
- * - 命令式：seek / error 由外部调用 emit 触发；
- * - 底层离散媒体事件包装为 media 合并进 onEvent（不单独透传，避免 API 冗余）。
- */
 export function usePlayerEvents(deps: UsePlayerEventsDeps) {
   const handlersRef = useRef(deps);
 
-  // 每次 render 后同步最新回调，确保事件触发时拿到最新闭包
   useEffect(() => {
     handlersRef.current = deps;
   });
@@ -43,7 +37,11 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
   const emit = useCallback((event: PlayerEvent) => {
     const h = handlersRef.current;
 
-    h.onEvent?.(event);
+    try {
+      h.onEvent?.(event);
+    } catch (e) {
+      console.error('[usePlayerEvents] onEvent error', e);
+    }
 
     switch (event.type) {
       case 'play':
@@ -61,22 +59,16 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
       case 'songChange':
         h.onSongChange?.(event.song, event.prevSong);
         break;
-      case 'modeChange':
-        const currentMode = event.mode;
-        h.onModeChange?.(currentMode, event.prevMode);
+      case 'modeChange': {
+        h.onModeChange?.(event.mode, event.prevMode);
         break;
+      }
       case 'error':
       case 'media':
         break;
     }
   }, []);
 
-  /**
-   * 底层媒体事件合并（统一进 onEvent，不单独透传）：
-   * - error 映射为上层 error 事件（业务统一从 onEvent 获取）；
-   * - play/pause/ended 已由状态生成，不再转发，避免重复；
-   * - 其他离散媒体事件包装为 { type: 'media' } 发到 onEvent。
-   */
   const handleMediaEvent = useCallback(
     (event: MediaEvent) => {
       const h = handlersRef.current;
@@ -115,7 +107,6 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
 
   const { playing, ended, currentSong, playMode } = deps;
 
-  // play / pause
   useEffect(() => {
     const prev = prevPlayingRef.current;
     prevPlayingRef.current = playing;
@@ -128,7 +119,6 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
     }
   }, [playing, ended, currentSong, emit]);
 
-  // ended
   useEffect(() => {
     const prev = prevEndedRef.current;
     prevEndedRef.current = ended;
@@ -137,7 +127,6 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
     }
   }, [ended, currentSong, emit]);
 
-  // songChange（按 id 比较，避免 playList 引用变化误触发）
   useEffect(() => {
     const prev = prevSongRef.current;
     prevSongRef.current = currentSong;
@@ -145,15 +134,14 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
     emit({ type: 'songChange', song: currentSong, prevSong: prev });
   }, [currentSong, emit]);
 
-  // modeChange
   useEffect(() => {
     const prev = prevModeRef.current;
     prevModeRef.current = playMode;
     if (prev === playMode) return;
-    const currentMode = playModeMap[playMode];
+
     emit({
       type: 'modeChange',
-      mode: currentMode,
+      mode: playModeMap[playMode],
       prevMode: playModeMap[prev],
     });
   }, [playMode, emit]);
