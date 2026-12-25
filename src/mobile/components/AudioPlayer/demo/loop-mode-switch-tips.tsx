@@ -1,3 +1,4 @@
+import { Toast } from 'antd-mobile';
 import { AudioPlayer } from 'react-music-kit/mobile';
 
 const AUDIO_SRC = 'https://storage.360buyimg.com/jdcdkh/SMB/VCG231024564.wav';
@@ -45,6 +46,9 @@ export default function Demo() {
         audioId="basic-loop-mode-player"
         service={service}
         defaultPlayList={defaultPlayList}
+        onModeChange={(mode) => {
+          Toast.show({ content: `已切换为「${mode.title}」` });
+        }}
       >
         <div className="music-kit-mobile-audio-player-preset-container m-default-preset-container">
           <div className="flex-c top">
@@ -56,7 +60,7 @@ export default function Demo() {
           </div>
 
           <div className="control">
-            <AudioPlayer.ModeButton showTips />
+            <AudioPlayer.ModeButton />
             <div className="flex-c middle">
               <AudioPlayer.PrevButton />
               <AudioPlayer.PlayButton />

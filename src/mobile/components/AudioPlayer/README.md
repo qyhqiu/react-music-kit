@@ -39,7 +39,7 @@ group:
 
 ### 模式切换 Toast 提示（`showTips`）
 
-`AudioPlayer.ModeButton` 支持 `showTips`：切换播放模式后通过 `antd-mobile` `Toast` 提示当前模式名称（如「已切换为『单曲循环』」）：
+切换播放模式后通过 `antd-mobile` `Toast` 提示当前模式名称（如「已切换为『单曲循环』」）：
 
 <code src="./demo/loop-mode-switch-tips.tsx"></code>
 
@@ -135,17 +135,17 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 
 通过 `usePlayerActions()`（`AudioPlayer` 内部组件自动解析 `audioId`）、`usePlayerActions(audioId)`（任意位置）或 `useAudioPlayer` 返回值获取：
 
-| 方法                               | 说明                                                               | 类型                        |
-| ---------------------------------- | ------------------------------------------------------------------ | --------------------------- |
-| `onTogglePlay`                     | 播放 / 暂停切换（按意图态取反；空列表不响应）                      | `() => void`                |
-| `onPlay` / `onPause`               | 带意图态同步的播放 / 暂停封装（`onPlay` 空列表不播）               | `() => void`                |
-| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流，列表越界回绕）                        | `() => void`                |
-| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换，**返回切换后的模式** | `() => PlayMode`            |
-| `onSeek`                           | 跳到指定秒，并确保播放（经 `canPlay` 校验）                        | `(seconds: number) => void` |
-| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒                                      | `() => void`                |
-| `onVolumeChange`                   | 设置音量（0 ~ 1，同步写回 store 并持久化）                         | `(volume: number) => void`  |
-| `onRateChange`                     | 设置倍速                                                           | `(rate: number) => void`    |
-| `onToggleMute` / `mute` / `unmute` | 静音 / 取消静音 / 切换静音                                         | `() => void`                |
+| 方法                               | 说明                                                 | 类型                        |
+| ---------------------------------- | ---------------------------------------------------- | --------------------------- |
+| `onTogglePlay`                     | 播放 / 暂停切换（按意图态取反；空列表不响应）        | `() => void`                |
+| `onPlay` / `onPause`               | 带意图态同步的播放 / 暂停封装（`onPlay` 空列表不播） | `() => void`                |
+| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流，列表越界回绕）          | `() => void`                |
+| `onSwitchPlayMode`                 | 播放模式切换                                         | `() => void`                |
+| `onSeek`                           | 跳到指定秒，并确保播放（经 `canPlay` 校验）          | `(seconds: number) => void` |
+| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒                        | `() => void`                |
+| `onVolumeChange`                   | 设置音量（0 ~ 1，同步写回 store 并持久化）           | `(volume: number) => void`  |
+| `onRateChange`                     | 设置倍速                                             | `(rate: number) => void`    |
+| `onToggleMute` / `mute` / `unmute` | 静音 / 取消静音 / 切换静音                           | `() => void`                |
 
 ### 事件
 

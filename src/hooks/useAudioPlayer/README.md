@@ -189,7 +189,7 @@ export interface IPlayerActions
   extends IPlaylistActions, Pick<IAudioActions, 'mute' | 'unmute'> {
   playNext: () => void;
   playPrev: () => void;
-  onSwitchPlayMode: () => PlayMode;
+  onSwitchPlayMode: () => void;
   onSeek: (seconds: number) => void;
   onSeekForward: () => void;
   onSeekBackward: () => void;

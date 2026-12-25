@@ -19,4 +19,5 @@ export interface SongItem {
 /** 播放地址服务 */
 export type PlayUrlService = (
   song: SongItem,
+  options?: { signal?: AbortSignal },
 ) => Promise<string | null | undefined>;

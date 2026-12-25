@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type {
   BufferedRange,
   MediaErrorReason,
+  MediaEvent,
   SourceAdapterHandle,
 } from '../../../types';
 import { isDebug } from '../../../utils/const';
@@ -24,6 +25,7 @@ export type EventHandlersDeps = {
     ((reason: MediaErrorReason, message: string) => void) | undefined
   >;
   onTimeUpdateRef: React.RefObject<((t: number) => void) | undefined>;
+  onMediaEventRef: React.RefObject<((event: MediaEvent) => void) | undefined>;
   liveEdgeThresholdRef: React.RefObject<number>;
   adapterIsLiveRef: React.RefObject<boolean>;
   currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
@@ -55,6 +57,7 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     ignoreErrorUntilRef,
     onErrorRef,
     onTimeUpdateRef,
+    onMediaEventRef,
     currentSourceHandleRef,
     liveEdgeThresholdRef,
     adapterIsLiveRef,
@@ -75,6 +78,10 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     setSeekable,
     setIsAtLiveEdge,
   } = deps;
+
+  const emitMediaEvent = (event: MediaEvent) => {
+    onMediaEventRef.current?.(event);
+  };
 
   // 直播判定只认两个源头：适配器声明 + duration 为 Infinity。
   // 不再依赖 isLiveRef（它是 isLive 状态的 effect 镜像，滞后一拍且与上面两个源头完全重复）。
@@ -126,12 +133,18 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     if (!mountedRef.current) return;
     setPlaying(true);
     setEnded(false);
+    emitMediaEvent({ type: 'play' });
   };
 
   const handlePause = () => {
     if (!mountedRef.current) return;
     setPlaying(false);
     setBuffering(false);
+
+    // 切源导致的 pause 不当作业务暂停事件；ended 由 ended 事件表达
+    if (!isSwitchingSrcRef.current && !el.ended) {
+      emitMediaEvent({ type: 'pause' });
+    }
   };
 
   const handleEnded = () => {
@@ -139,6 +152,7 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     setPlaying(false);
     setEnded(true);
     setBuffering(false);
+    emitMediaEvent({ type: 'ended' });
   };
 
   const handleTimeUpdate = () => {
@@ -156,19 +170,30 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     if (!mountedRef.current) return;
 
     const d = el.duration;
+    let live = false;
+
     if (adapterIsLiveRef.current) {
       // 适配器声明直播优先，避免 HLS DVR duration 有限时误判成 VOD
+      live = true;
       setIsLive(true);
       setDuration(0);
     } else if (Number.isFinite(d) && d > 0) {
+      live = false;
       setIsLive(false);
       setDuration(d);
     } else {
-      setIsLive(d === Infinity);
+      live = d === Infinity;
+      setIsLive(live);
       setDuration(0);
     }
 
     updateLiveState();
+
+    emitMediaEvent({
+      type: 'durationchange',
+      duration: live ? 0 : Number.isFinite(d) && d > 0 ? d : 0,
+      isLive: live,
+    });
   };
 
   const handleProgress = () => {
@@ -182,6 +207,11 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     if (!mountedRef.current) return;
     setVolumeState(el.volume);
     setMutedState(el.muted);
+    emitMediaEvent({
+      type: 'volumechange',
+      volume: el.volume,
+      muted: el.muted,
+    });
   };
 
   const handleRateChange = () => {
@@ -192,11 +222,16 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
       el.playbackRate = expected;
     }
     setPlaybackRateState(expected);
+    emitMediaEvent({
+      type: 'ratechange',
+      playbackRate: expected,
+    });
   };
 
   const handleSeeking = () => {
     if (!mountedRef.current) return;
     setSeeking(true);
+    emitMediaEvent({ type: 'seeking' });
   };
 
   const handleSeeked = () => {
@@ -204,6 +239,10 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     setSeeking(false);
     setBuffering(false);
     updateLiveState();
+    emitMediaEvent({
+      type: 'seeked',
+      currentTime: el.currentTime,
+    });
   };
 
   const handleCanPlay = () => {
@@ -211,16 +250,19 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     setIsReady(true);
     setBuffering(false);
     updateLiveState();
+    emitMediaEvent({ type: 'canplay' });
   };
 
   const handleWaiting = () => {
     if (!mountedRef.current) return;
     setBuffering(true);
+    emitMediaEvent({ type: 'waiting' });
   };
 
   const handlePlaying = () => {
     if (!mountedRef.current) return;
     setBuffering(false);
+    emitMediaEvent({ type: 'playing' });
   };
 
   const handleError = () => {
@@ -240,7 +282,7 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
 
     const code = mapMediaError(el);
     if (isDebug) {
-      console.warn('[Media] 音频错误', {
+      console.warn('[Media] 媒体错误', {
         reason: code,
         mediaErrorCode: errCode,
         networkState: el.networkState,
@@ -249,6 +291,10 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
         online: typeof navigator !== 'undefined' ? navigator.onLine : undefined,
       });
     }
+
+    // onErrorRef 在 useMedia 中已包装：
+    // 1) 先 emitMediaEvent({ type: 'error' })
+    // 2) 再调用业务 onError
     onErrorRef.current?.(code, ERROR_MESSAGES[code]);
   };
 
@@ -266,6 +312,7 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
     setIsAtLiveEdge(false);
     isAtLiveEdgeRef.current = false;
     liveEdgeTimeRef.current = 0;
+    emitMediaEvent({ type: 'emptied' });
   };
 
   const bindings: Array<[string, EventListener]> = [

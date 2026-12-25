@@ -142,7 +142,6 @@ export function usePlayerActions(deps: Deps, store: PlayerStoreApi) {
     const { playMode, setPlayMode } = store.getState();
     const next = getNextPlayMode(playMode);
     setPlayMode(next);
-    return next;
   }, [store]);
 
   const onSeek = useCallback(

@@ -1,4 +1,10 @@
-import { useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
 import { useStore } from 'zustand';
 import {
@@ -13,10 +19,16 @@ import {
 import { getOrCreatePlayerPhysicalStore } from '../../store/physical/core';
 import { getOrCreatePlayerStore } from '../../store/player/core';
 import { getOrCreatePlaybackTimeStore } from '../../store/time/core';
-import type { IPlayerProps, IPlayerReturnProps } from '../../types';
+import type {
+  IPlayerProps,
+  IPlayerReturnProps,
+  MediaEvent,
+  SongItem,
+} from '../../types';
 import { useAudio } from '../useAudio';
 
 import { usePlayerActions } from './actions/usePlayerActions';
+import { useAudioInterruption } from './effects/useAudioInterruption';
 import { useBatchStateSync } from './effects/useBatchStateSync';
 import { useControllerRegister } from './effects/useControllerRegister';
 import { useDefaultPlayList } from './effects/useDefaultPlayList';
@@ -25,6 +37,8 @@ import { useFullPhysicalSync } from './effects/useFullPhysicalSync';
 import { useIntentAlign } from './effects/useIntentAlign';
 import { useLoadSong } from './effects/useLoadSong';
 import { useMediaSession } from './effects/useMediaSession';
+import { useNetworkRecovery } from './effects/useNetworkRecovery';
+import { usePlayerEvents } from './effects/usePlayerEvents';
 import { useRafTimeSync } from './effects/useRafTimeSync';
 import { useResetOnEmpty } from './effects/useResetOnEmpty';
 import { useVolumeSync } from './effects/useVolumeSync';
@@ -40,9 +54,22 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     preload = 'auto',
     enableWakeLock = false,
     enableMediaSession = false,
+    enableNetworkRecovery = true,
+    enableAudioInterruption = true,
+    resumeOnInterruptionEnd = false,
     timeScale = 15,
     onError,
+    onLoadError,
+    onMediaEvent,
+    onEvent,
+    onPlay: onPlayProp,
+    onPause: onPauseProp,
+    onEnded: onEndedProp,
+    onSeek: onSeekProp,
+    onSongChange,
+    onModeChange,
     audioId = '__default__',
+    loadRetry,
   } = props;
 
   const playerStore = getOrCreatePlayerStore(audioId);
@@ -50,7 +77,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   const refs = useLoadRefs();
 
-  // audioId 变化时清空加载/节流标记，避免旧实例状态带入新实例
   useEffect(() => {
     refs.loadTokenRef.current += 1;
     refs.loadedSongIdRef.current = null;
@@ -82,9 +108,16 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   const storeVolume = useStore(playerStore, selectVolume);
   const isPlayingIntent = useStore(playerStore, (s) => s.isPlaying);
 
-  const [initialVolume] = useState<number>(
+  const currentSongRef = useRef(currentSong);
+  currentSongRef.current = currentSong;
+
+  const initialVolume = useMemo(
     () => playerStore.getState().volume ?? 0.3,
+    [playerStore, audioId],
   );
+
+  // 桥接：useAudio 在 usePlayerEvents 之前调用，通过 ref 转发底层媒体事件
+  const mediaEventRef = useRef<(event: MediaEvent) => void>(() => {});
 
   useDefaultPlayList(defaultPlayList, audioId);
 
@@ -95,12 +128,22 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     preload,
     volume: initialVolume,
     loop: playMode === 'single',
+    onMediaEvent: (event) => mediaEventRef.current(event),
     onError: (code, reason) => {
       // 内部处理：打印 + 暂停 + 重置播放意图
       console.error(reason ?? '播放失败，请稍后重试');
+
+      const recoverable =
+        code === 'MEDIA_ERR_NETWORK' || code === 'MEDIA_ERR_SRC_NOT_SUPPORTED';
+
       audio.audioEl?.pause();
-      setIsPlaying(false);
-      // 透传给业务层（后置调用，业务回调不影响内部处理）
+
+      // 可恢复错误且开启网络恢复：保持播放意图，由 useNetworkRecovery 刷新链接并续播
+      if (!(recoverable && enableNetworkRecovery)) {
+        setIsPlaying(false);
+      }
+
+      // 顶层 error 事件统一由 usePlayerEvents.handleMediaEvent 触发，避免重复
       onError?.(code, reason);
     },
   });
@@ -131,7 +174,29 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     setVolume,
     setPlaybackRate,
     toggleMute,
+    reloadSource,
   } = audio;
+
+  // 统一生命周期事件：状态驱动 + 底层媒体事件合并
+  const { emit, handleMediaEvent } = usePlayerEvents({
+    playing,
+    ended,
+    currentSong,
+    playMode,
+    onEvent,
+    onMediaEvent,
+    onPlay: onPlayProp,
+    onPause: onPauseProp,
+    onEnded: onEndedProp,
+    onSeek: onSeekProp,
+    onSongChange,
+    onModeChange,
+  });
+
+  // layout effect 保证在 useAudio 的 passive effect 触发媒体事件前完成桥接
+  useLayoutEffect(() => {
+    mediaEventRef.current = handleMediaEvent;
+  }, [handleMediaEvent]);
 
   useVolumeSync({ storeVolume, volume, setVolume, setStoreVolume });
 
@@ -147,21 +212,121 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   useRafTimeSync({ audioEl, playing, setCurrentTimeBySeconds });
 
-  useLoadSong(
+  // 断网/错误恢复时记录：songId + 进度
+  const pendingResumeRef = useRef<{ songId: number; time: number } | null>(
+    null,
+  );
+
+  const handleLoadError = useCallback(
+    (song: SongItem, error: unknown, attempts: number) => {
+      pendingResumeRef.current = null;
+
+      emit({
+        type: 'error',
+        code: 'MEDIA_ERR_NETWORK',
+        message: error instanceof Error ? error.message : '获取播放地址失败',
+        song,
+      });
+
+      onLoadError?.(song, error, attempts);
+    },
+    [emit, onLoadError],
+  );
+
+  const loadSong = useLoadSong(
     {
       service,
       audioEl,
       currentSong,
       playList,
+      isPlayingIntent,
       pause,
       setAudioSrc,
       setIsPlaying,
       loadTokenRef: refs.loadTokenRef,
       loadedSongIdRef: refs.loadedSongIdRef,
       loadingSongIdRef: refs.loadingSongIdRef,
+      retry: loadRetry,
+      onLoadError: handleLoadError,
     },
     playerStore,
   );
+
+  // 切歌后清理不属于当前歌曲的待恢复进度
+  useEffect(() => {
+    const pending = pendingResumeRef.current;
+    if (pending && pending.songId !== currentSong?.id) {
+      pendingResumeRef.current = null;
+    }
+  }, [currentSong?.id]);
+
+  // 新源就绪后：回到记录的位置，之后由 useIntentAlign 按当前意图恢复播放
+  useEffect(() => {
+    const pending = pendingResumeRef.current;
+    if (!pending) return;
+    if (currentSong?.id !== pending.songId) {
+      pendingResumeRef.current = null;
+      return;
+    }
+    if (!isReady) return;
+    if (isLive) {
+      pendingResumeRef.current = null;
+      return;
+    }
+
+    if (pending.time > 0) {
+      seek(pending.time);
+    }
+    pendingResumeRef.current = null;
+  }, [isReady, currentSong?.id, isLive, seek]);
+
+  useNetworkRecovery({
+    enabled: enableNetworkRecovery,
+    store: playerStore,
+    audioEl,
+    pause,
+    setIsPlaying,
+    pauseOnOffline: false,
+    reloadOnOnline: true,
+    recoverOnAudioError: true,
+    maxRecoverAttempts: 3,
+    recoverCooldownMs: 3000,
+    reload: () => {
+      if (!currentSong) {
+        return reloadSource(true);
+      }
+
+      const timeFromEl =
+        audioEl && Number.isFinite(audioEl.currentTime)
+          ? audioEl.currentTime
+          : 0;
+      const timeFromStore = timeStore.getState().currentTimeMs / 1000;
+      const time = timeFromEl > 0 ? timeFromEl : timeFromStore;
+
+      if (!isLive && time > 0) {
+        pendingResumeRef.current = {
+          songId: currentSong.id,
+          time,
+        };
+      } else {
+        pendingResumeRef.current = null;
+      }
+
+      return loadSong(currentSong);
+    },
+  });
+
+  const interruptedRef = useAudioInterruption({
+    enabled: enableAudioInterruption,
+    audioEl,
+    store: playerStore,
+    pause,
+    play,
+    setIsPlaying,
+    isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
+    loadingSongIdRef: refs.loadingSongIdRef,
+    resumeOnInterruptionEnd,
+  });
 
   useIntentAlign({
     audioEl,
@@ -173,6 +338,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     loadedSongIdRef: refs.loadedSongIdRef,
     loadingSongIdRef: refs.loadingSongIdRef,
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
+    isInterruptedRef: interruptedRef,
   });
 
   const actions = usePlayerActions(
@@ -207,6 +373,64 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   useWakeLock(playing, enableWakeLock);
 
+  // 业务 seek：触发顶层 seek 事件
+  const onSeek = useCallback(
+    (seconds: number) => {
+      actions.onSeek(seconds);
+      emit({
+        type: 'seek',
+        time: seconds,
+        song: currentSongRef.current,
+      });
+    },
+    [actions.onSeek, emit],
+  );
+
+  const onSeekForward = useCallback(() => {
+    if (!audioEl) return;
+    actions.onSeekForward();
+    emit({
+      type: 'seek',
+      time: audioEl.currentTime,
+      song: currentSongRef.current,
+    });
+  }, [actions.onSeekForward, audioEl, emit]);
+
+  const onSeekBackward = useCallback(() => {
+    if (!audioEl) return;
+    actions.onSeekBackward();
+    emit({
+      type: 'seek',
+      time: audioEl.currentTime,
+      song: currentSongRef.current,
+    });
+  }, [actions.onSeekBackward, audioEl, emit]);
+
+  // MediaSession seek：走底层 seek，不改变意图，但同样算用户 seek
+  const onMediaSessionSeek = useCallback(
+    (time: number) => {
+      seek(time);
+      emit({
+        type: 'seek',
+        time,
+        song: currentSongRef.current,
+      });
+    },
+    [seek, emit],
+  );
+
+  const onMediaSessionFastSeek = useCallback(
+    (time: number) => {
+      fastSeek(time);
+      emit({
+        type: 'seek',
+        time,
+        song: currentSongRef.current,
+      });
+    },
+    [fastSeek, emit],
+  );
+
   useMediaSession({
     enabled: enableMediaSession,
     currentSong,
@@ -219,28 +443,34 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onPause: actions.onPause,
     onPrev: actions.playPrev,
     onNext: actions.playNext,
-    // 底层 seek，不改变意图；直播 / 无源 / DVR 由 useControls 内部处理
-    onSeek: seek,
-    // 可选：由 useAudio 的 fastSeek 接管
-    onFastSeek: fastSeek,
-    onSeekForward: actions.onSeekForward,
-    onSeekBackward: actions.onSeekBackward,
+    onSeek: onMediaSessionSeek,
+    onFastSeek: onMediaSessionFastSeek,
+    onSeekForward,
+    onSeekBackward,
   });
 
   useBatchStateSync({ duration, playing, isReady, batchUpdate });
   useFullPhysicalSync({ audio, batchUpdate });
 
+  const handleVolumeChange = useCallback(
+    (v: number) => {
+      setStoreVolume(v);
+      setVolume(v);
+    },
+    [setStoreVolume, setVolume],
+  );
+
   const controllerMethods = {
     playNext: actions.playNext,
     playPrev: actions.playPrev,
     onSwitchPlayMode: actions.onSwitchPlayMode,
-    onSeek: actions.onSeek,
-    onSeekForward: actions.onSeekForward,
-    onSeekBackward: actions.onSeekBackward,
+    onSeek,
+    onSeekForward,
+    onSeekBackward,
     onTogglePlay: actions.onTogglePlay,
     onPlay: actions.onPlay,
     onPause: actions.onPause,
-    onVolumeChange: setVolume,
+    onVolumeChange: handleVolumeChange,
     onRateChange: setPlaybackRate,
     onToggleMute: toggleMute,
     mute,
@@ -259,15 +489,11 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     unregisterController,
   );
 
-  // 卸载清理：复位物理 store 与时间 store，
-  // 避免残留死 audioEl 引用与「假播放中」快照影响后续订阅者。
-  // （音量在 player store，属持久化的用户设置，卸载不清零）
-  // 注意：只复位状态、不删除缓存实例——外部组件可能仍在订阅该实例，
-  // 删除缓存会让新旧引用分裂成两套状态（彻底清理请显式调用 removePlayer*Store）
   useEffect(() => {
     return () => {
       getOrCreatePlayerPhysicalStore(audioId).getState().reset();
       getOrCreatePlaybackTimeStore(audioId).getState().reset();
+      pendingResumeRef.current = null;
     };
   }, [audioId]);
 
@@ -292,7 +518,10 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     mute,
     unmute,
     ...actions,
-    onVolumeChange: setVolume,
+    onSeek,
+    onSeekForward,
+    onSeekBackward,
+    onVolumeChange: handleVolumeChange,
     onRateChange: setPlaybackRate,
     onToggleMute: toggleMute,
     addToPlaylist,

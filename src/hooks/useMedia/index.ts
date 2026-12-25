@@ -12,6 +12,7 @@ import type {
   IMediaPlayerReturnProps,
   IUseMediaOptions,
   MediaElementOf,
+  MediaErrorReason,
   MediaType,
   SourceAdapterHandle,
   SourceType,
@@ -59,6 +60,7 @@ export function useMedia<T extends MediaType>({
   preservesPitch = true,
   onError,
   onTimeUpdate,
+  onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
   const [mediaEl, setMediaEl] = useState<MediaElementOf<T> | null>(null);
   const elRef = useRef<MediaElementOf<T> | null>(null);
@@ -98,13 +100,32 @@ export function useMedia<T extends MediaType>({
   const [isAtLiveEdge, setIsAtLiveEdge] = useState(false);
 
   const mountedRef = useMountedRef();
-
-  const onErrorRef = useRef(onError);
+  const onMediaEventRef = useRef(onMediaEvent);
+  const onErrorRef = useRef<
+    ((reason: MediaErrorReason, message: string) => void) | undefined
+  >(undefined);
   const onTimeUpdateRef = useRef(onTimeUpdate);
+
   useEffect(() => {
-    onErrorRef.current = onError;
+    onMediaEventRef.current = onMediaEvent;
+  }, [onMediaEvent]);
+
+  useEffect(() => {
     onTimeUpdateRef.current = onTimeUpdate;
-  }, [onError, onTimeUpdate]);
+  }, [onTimeUpdate]);
+
+  // onError 合并：底层先发媒体 error 事件，再调业务 onError
+  // switchSrc 的 adapter error 也走这里，统一不漏
+  useEffect(() => {
+    onErrorRef.current = (reason, message) => {
+      onError?.(reason, message);
+      onMediaEventRef.current?.({
+        type: 'error',
+        code: reason,
+        message,
+      });
+    };
+  }, [onError]);
 
   useEffect(() => {
     sourceAdapterRef.current = sourceAdapter;
@@ -158,6 +179,19 @@ export function useMedia<T extends MediaType>({
     adapterIsLiveRef.current = false;
   }, []);
 
+  const emitSrcChange = useCallback((nextSrc: string) => {
+    const prevSrc = lastAssignedSrcRef.current;
+    if (prevSrc !== nextSrc) {
+      onMediaEventRef.current?.({
+        type: 'srcchange',
+        src: nextSrc,
+        prevSrc,
+      });
+    }
+    setSrcState(nextSrc);
+    lastAssignedSrcRef.current = nextSrc;
+  }, []);
+
   // —— 初始化与事件绑定 ——
   useEffect(() => {
     const isHlsUrl = /\.m3u8(\?|#|$)/i.test(initialSrc ?? '');
@@ -197,6 +231,7 @@ export function useMedia<T extends MediaType>({
       adapterIsLiveRef,
       isAtLiveEdgeRef,
       liveEdgeTimeRef,
+      onMediaEventRef,
       setPlaying,
       setBuffering,
       setCurrentTime,
@@ -216,8 +251,10 @@ export function useMedia<T extends MediaType>({
     elRef.current = el as MediaElementOf<T>;
     setMediaEl(el as MediaElementOf<T>);
     setPreservesPitchState(latestPropsRef.current.preservesPitch);
-    setSrcState(useCustomSource ? (initialSrc ?? '') : el.src || '');
-    lastAssignedSrcRef.current = useCustomSource ? '' : initialSrc || '';
+
+    // 统一 src 状态为传入值；自定义源需要保留 lastAssignedSrcRef='' 让下方 effect 触发切源
+    setSrcState(initialSrc ?? '');
+    lastAssignedSrcRef.current = useCustomSource ? '' : (initialSrc ?? '');
 
     // 首次自动播放兜底
     let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -385,7 +422,6 @@ export function useMedia<T extends MediaType>({
       el.removeAttribute('src');
       el.load();
       applyLatestProps(el, latestPropsRef.current);
-      setSrcState('');
       setCurrentTime(0);
       setDuration(0);
       setBuffered([]);
@@ -398,14 +434,13 @@ export function useMedia<T extends MediaType>({
       setIsAtLiveEdge(false);
       isAtLiveEdgeRef.current = false;
       liveEdgeTimeRef.current = 0;
-      lastAssignedSrcRef.current = '';
+      emitSrcChange('');
       return;
     }
 
     switchSrcInternal(initialSrc, autoPlay, {
       onSrcChange: (s) => {
-        setSrcState(s);
-        lastAssignedSrcRef.current = s;
+        emitSrcChange(s);
       },
     });
   }, [
@@ -414,6 +449,7 @@ export function useMedia<T extends MediaType>({
     switchSrcInternal,
     markExpectAbort,
     resetSourceRefs,
+    emitSrcChange,
   ]);
 
   const reload = useCallback(
@@ -423,13 +459,12 @@ export function useMedia<T extends MediaType>({
 
       switchSrcInternal(current, autoPlayOpt, {
         onSrcChange: (s) => {
-          setSrcState(s);
-          lastAssignedSrcRef.current = s;
+          emitSrcChange(s);
         },
       });
       return true;
     },
-    [src, switchSrcInternal],
+    [src, switchSrcInternal, emitSrcChange],
   );
 
   const canSeek = useMemo(() => {
@@ -463,12 +498,11 @@ export function useMedia<T extends MediaType>({
     (next: string, autoPlayOpt?: boolean) => {
       switchSrcInternal(next, autoPlayOpt, {
         onSrcChange: (s) => {
-          setSrcState(s);
-          lastAssignedSrcRef.current = s;
+          emitSrcChange(s);
         },
       });
     },
-    [switchSrcInternal],
+    [switchSrcInternal, emitSrcChange],
   );
 
   return {
