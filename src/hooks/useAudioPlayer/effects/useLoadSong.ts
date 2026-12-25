@@ -4,17 +4,33 @@ import type { PlayerStoreApi } from '../../../store/player/core';
 import type { SongItem } from '../../../types';
 
 type Deps = {
-  service: ((song: SongItem) => Promise<string | null | undefined>) | undefined;
+  service:
+    | ((
+        song: SongItem,
+        options?: { signal?: AbortSignal },
+      ) => Promise<string | null | undefined>)
+    | undefined;
   audioEl: HTMLAudioElement | null;
   currentSong: SongItem | null;
   playList: SongItem[];
+  /** 当前播放意图；失败后用户再次点击播放时可触发重新加载 */
+  isPlayingIntent: boolean;
   pause: () => void;
   setAudioSrc: (src: string, autoPlay?: boolean) => void;
   setIsPlaying: (v: boolean) => void;
   loadTokenRef: RefObject<number>;
   loadedSongIdRef: RefObject<number | null>;
   loadingSongIdRef: RefObject<number | null>;
+  retry?: {
+    maxRetries?: number;
+    delayMs?: number;
+  };
+  onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
 };
+
+/** 最多重试 3 次，间隔 1s */
+const DEFAULT_MAX_RETRIES = 3;
+const DEFAULT_RETRY_DELAY_MS = 1000;
 
 export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
   const {
@@ -22,21 +38,34 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     audioEl,
     currentSong,
     playList,
+    isPlayingIntent,
     pause,
     setAudioSrc,
     setIsPlaying,
     loadTokenRef,
     loadedSongIdRef,
     loadingSongIdRef,
+    retry,
+    onLoadError,
   } = deps;
 
   // 记录组件挂载状态
   const isMountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const lastSongIdRef = useRef<number | null>(null);
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
     };
+  }, []);
+
+  const abortCurrent = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
   }, []);
 
   const loadSong = useCallback(
@@ -49,48 +78,84 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
         setIsPlaying(false);
         return false;
       }
+
+      abortCurrent();
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       const token = ++loadTokenRef.current;
       loadingSongIdRef.current = song.id;
-
       loadedSongIdRef.current = null;
-      // 只有在底层真正挂载了 src 的情况下，才需要暂停并清空。
-      // 如果用户在极短时间内连续切了 3 首歌，第一首切歌时已经清空了 src，
-      // 那么第二、第三首切歌时，这里判断为 false，直接跳过，避免重复触发 emptied 事件。
+
+      // 切歌/刷新链接前静默旧音频
       if (audioEl?.src) {
         pause();
         setAudioSrc('');
       } else {
-        // 如果因为某种极端情况没有 src 但还在播（极少见），兜底暂停一下
         pause();
       }
 
+      const maxRetries = retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
+      const baseDelay = retry?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
+
+      const isStale = () =>
+        token !== loadTokenRef.current ||
+        controller.signal.aborted ||
+        !isMountedRef.current;
+
       try {
-        const url = await service(song);
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          if (isStale()) return false;
 
-        // 竞态拦截 + 卸载拦截
-        if (token !== loadTokenRef.current || !isMountedRef.current)
-          return false;
+          try {
+            const url = await service(song, {
+              signal: controller.signal,
+            });
 
-        if (!url) {
-          pause();
-          setIsPlaying(false);
-          return false;
+            if (isStale()) return false;
+
+            if (!url) {
+              pause();
+              setIsPlaying(false);
+              onLoadError?.(song, new Error('无播放地址'), attempt + 1);
+              return false;
+            }
+
+            loadedSongIdRef.current = song.id;
+
+            // 获取最新意图状态
+            const latestIntent = store.getState().isPlaying;
+            setAudioSrc(url, latestIntent);
+            return true;
+          } catch (error) {
+            // 主动取消不重试
+            if (
+              isStale() ||
+              (error instanceof DOMException && error.name === 'AbortError')
+            ) {
+              return false;
+            }
+
+            if (attempt < maxRetries) {
+              const delay = baseDelay * Math.pow(2, attempt);
+              await new Promise<void>((resolve) => {
+                setTimeout(resolve, delay);
+              });
+              if (isStale()) return false;
+              continue;
+            }
+
+            console.error(
+              error instanceof Error ? error.message : '获取播放地址失败',
+            );
+            onLoadError?.(song, error, attempt + 1);
+            pause();
+            setIsPlaying(false);
+            return false;
+          }
         }
-        loadedSongIdRef.current = song.id;
 
-        // 获取最新意图状态
-        const latestIntent = store.getState().isPlaying;
-        setAudioSrc(url, latestIntent);
-        return true;
-      } catch (error) {
-        if (token !== loadTokenRef.current || !isMountedRef.current)
-          return false;
-
-        console.error(
-          error instanceof Error ? error.message : '获取播放地址失败',
-        );
-        pause();
-        setIsPlaying(false);
         return false;
       } finally {
         if (token === loadTokenRef.current) {
@@ -108,34 +173,49 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       loadedSongIdRef,
       loadingSongIdRef,
       store,
+      retry,
+      onLoadError,
+      abortCurrent,
     ],
   );
 
-  // 对账 Effect：监听列表和当前歌曲
+  // 对账 Effect：监听列表、当前歌曲；失败后用户再次点击播放也可重试
   useEffect(() => {
     if (!audioEl) return;
 
     if (!playList.length) {
+      abortCurrent();
       loadedSongIdRef.current = null;
       loadingSongIdRef.current = null;
       loadTokenRef.current += 1;
+      lastSongIdRef.current = null;
       setAudioSrc('');
       return;
     }
 
+    const songId = currentSong?.id ?? null;
+    const songChanged = songId !== lastSongIdRef.current;
+    lastSongIdRef.current = songId;
+
     if (currentSong?.id === loadedSongIdRef.current) return;
     if (currentSong?.id === loadingSongIdRef.current) return;
+
+    // 同一首歌、非播放意图变化（例如失败后 setIsPlaying(false)）不重复自动重试；
+    // 用户再次点击播放（isPlayingIntent 变 true）时才允许重新加载
+    if (!songChanged && !isPlayingIntent) return;
 
     loadSong(currentSong);
   }, [
     audioEl,
     playList,
     currentSong,
+    isPlayingIntent,
     loadSong,
     setAudioSrc,
     loadTokenRef,
     loadedSongIdRef,
     loadingSongIdRef,
+    abortCurrent,
   ]);
 
   return loadSong;
