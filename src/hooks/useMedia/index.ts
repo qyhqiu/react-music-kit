@@ -58,7 +58,6 @@ export function useMedia<T extends MediaType>({
   muted = false,
   playbackRate = 1,
   preservesPitch = true,
-  onError,
   onTimeUpdate,
   onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
@@ -114,18 +113,18 @@ export function useMedia<T extends MediaType>({
     onTimeUpdateRef.current = onTimeUpdate;
   }, [onTimeUpdate]);
 
-  // onError 合并：底层先发媒体 error 事件，再调业务 onError
-  // switchSrc 的 adapter error 也走这里，统一不漏
+  // 统一错误出口：原生元素错误与 adapter 错误都走这里，
+  // 以 onMediaEvent 的 error 事件对外
   useEffect(() => {
     onErrorRef.current = (reason, message) => {
-      onError?.(reason, message);
       onMediaEventRef.current?.({
         type: 'error',
         code: reason,
         message,
       });
     };
-  }, [onError]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     sourceAdapterRef.current = sourceAdapter;

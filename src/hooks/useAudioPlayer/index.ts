@@ -52,15 +52,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     h5 = false,
     autoPlay = false,
     preload = 'auto',
-    enableWakeLock = false,
-    enableMediaSession = false,
-    enableNetworkRecovery = true,
-    enableAudioInterruption = true,
-    resumeOnInterruptionEnd = false,
     timeScale = 15,
-    onError,
     onLoadError,
-    onMediaEvent,
     onEvent,
     onPlay: onPlayProp,
     onPause: onPauseProp,
@@ -69,8 +62,20 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onSongChange,
     onModeChange,
     audioId = '__default__',
-    loadRetry,
+    // 业务行为开关：与底层媒体配置解耦（统一挂 behaviors 下）
+    behaviors = {},
   } = props;
+
+  const {
+    enableWakeLock = false,
+    enableMediaSession = false,
+    enableNetworkRecovery = true,
+    enableAudioInterruption = true,
+    resumeOnInterruptionEnd = false,
+    onInterruptionStart,
+    onInterruptionEnd,
+    loadRetry,
+  } = behaviors;
 
   const playerStore = getOrCreatePlayerStore(audioId);
   const timeStore = getOrCreatePlaybackTimeStore(audioId);
@@ -128,23 +133,24 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     preload,
     volume: initialVolume,
     loop: playMode === 'single',
-    onMediaEvent: (event) => mediaEventRef.current(event),
-    onError: (code, reason) => {
-      // 内部处理：打印 + 暂停 + 重置播放意图
-      console.error(reason ?? '播放失败，请稍后重试');
+    onMediaEvent: (event) => {
+      // 内部错误处理：先打印 + 暂停 + 意图 / 网络恢复判断，再进事件系统
+      if (event.type === 'error') {
+        console.error(event.message ?? '播放失败，请稍后重试');
 
-      const recoverable =
-        code === 'MEDIA_ERR_NETWORK' || code === 'MEDIA_ERR_SRC_NOT_SUPPORTED';
+        const recoverable =
+          event.code === 'MEDIA_ERR_NETWORK' ||
+          event.code === 'MEDIA_ERR_SRC_NOT_SUPPORTED';
 
-      audio.audioEl?.pause();
+        audio.audioEl?.pause();
 
-      // 可恢复错误且开启网络恢复：保持播放意图，由 useNetworkRecovery 刷新链接并续播
-      if (!(recoverable && enableNetworkRecovery)) {
-        setIsPlaying(false);
+        // 可恢复错误且开启网络恢复：保持播放意图，由 useNetworkRecovery 刷新链接并续播
+        if (!(recoverable && enableNetworkRecovery)) {
+          setIsPlaying(false);
+        }
       }
 
-      // 顶层 error 事件统一由 usePlayerEvents.handleMediaEvent 触发，避免重复
-      onError?.(code, reason);
+      mediaEventRef.current(event);
     },
   });
 
@@ -184,7 +190,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     currentSong,
     playMode,
     onEvent,
-    onMediaEvent,
     onPlay: onPlayProp,
     onPause: onPauseProp,
     onEnded: onEndedProp,
@@ -325,7 +330,11 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     setIsPlaying,
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
     loadingSongIdRef: refs.loadingSongIdRef,
+    // 网络恢复重载期间的 pause 不算系统打断
+    ignorePauseRef: pendingResumeRef,
     resumeOnInterruptionEnd,
+    onInterruptionStart,
+    onInterruptionEnd,
   });
 
   useIntentAlign({

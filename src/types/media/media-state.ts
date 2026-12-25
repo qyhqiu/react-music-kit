@@ -41,7 +41,7 @@ export type SourceType = 'auto' | 'native' | 'hls';
 export interface SourceAdapterContext {
   /** 适配器声明当前源是否为直播流 */
   setLive: (live: boolean) => void;
-  /** 适配器错误上报，映射到 useMedia 的 onError */
+  /** 适配器错误上报，映射为 onMediaEvent 的 error 事件 */
   emitError: (code: MediaErrorReason, message?: string) => void;
 }
 

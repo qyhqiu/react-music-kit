@@ -14,10 +14,8 @@ export interface UsePlayerEventsDeps {
   currentSong: SongItem | null;
   playMode: PlayMode;
 
-  /** 上层统一业务事件 */
+  /** 上层统一业务事件（包含底层离散媒体事件的 media 包装） */
   onEvent?: (event: PlayerEvent) => void;
-  /** 底层原始媒体事件（业务可选） */
-  onMediaEvent?: (event: MediaEvent) => void;
 
   /** 快捷回调，内部同样会触发 onEvent */
   onPlay?: (song: SongItem | null) => void;
@@ -32,7 +30,7 @@ export interface UsePlayerEventsDeps {
  * 统一播放生命周期事件分发：
  * - 状态驱动：play / pause / ended / songChange / modeChange；
  * - 命令式：seek / error 由外部调用 emit 触发；
- * - 底层 onMediaEvent：透传给业务，并按白名单合并进 onEvent。
+ * - 底层离散媒体事件包装为 media 合并进 onEvent（不单独透传，避免 API 冗余）。
  */
 export function usePlayerEvents(deps: UsePlayerEventsDeps) {
   const handlersRef = useRef(deps);
@@ -69,23 +67,20 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
         break;
       case 'error':
       case 'media':
-        // error 走统一 onEvent；快捷 onError 仍由底层 IAudioConfig.onError 处理
+        // error 走统一 onEvent（底层 onError 不向业务透传）
         break;
     }
   }, []);
 
   /**
-   * 底层媒体事件合并：
-   * - 原始事件始终透传给 onMediaEvent；
-   * - error 映射为上层 error，避免与 onError 重复触发；
+   * 底层媒体事件合并（统一进 onEvent，不单独透传）：
+   * - error 映射为上层 error 事件（业务统一从 onEvent 获取）；
    * - play/pause/ended 已由状态生成，不再转发，避免重复；
    * - 其他离散媒体事件包装为 { type: 'media' } 发到 onEvent。
    */
   const handleMediaEvent = useCallback(
     (event: MediaEvent) => {
       const h = handlersRef.current;
-
-      h.onMediaEvent?.(event);
 
       if (event.type === 'error') {
         emit({

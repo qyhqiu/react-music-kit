@@ -21,7 +21,6 @@ mobile: false
 - **完全自定义**：`type="none"` + `children` 自由组装；也可以在使用预设的基础上追加自定义内容
 - **组合式子组件**：`Audio.PlayButton` / `Audio.ProgressBar` / `Audio.TimeDisplay` / `Audio.VolumeControl` / `Audio.PlaybackRateControl` / `Audio.MuteButton`，可单独取用
 - **高频状态精准订阅**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 抽离到独立的**迷你高频 store**，通过 `useAudioSelector(selector)`（基于 zustand `useStore` / `useSyncExternalStore`）精准订阅——高频更新只重渲染订阅了对应字段的子组件，整棵子树不受影响
-- **播放完成回调**：`onEnded` 在播放结束时触发（业务级回调，无 Event 入参，常用于自动切歌、播放完成埋点）
 - **直播流适配**：`isLive` 时进度条 / 时间展示渲染直播图标，倍速选择器禁用（「直播不支持倍速」）
 - **独立无全局 store**：组件内部自己持有音频元素，不依赖任何全局状态，适合单曲 / BGM / 提示音 / 直播等场景
 - **与 [AudioPlayer](../AudioPlayer/README.md) 的分工**：`Audio` 面向单个音源，不管播放列表与业务；需要列表、播放模式、取播放地址、全局控制等能力时用 `AudioPlayer`
@@ -63,7 +62,9 @@ mobile: false
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
 > - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../hooks/useAudio/README.md)。
 
-### 播放完成回调
+### 媒体事件监听（`onMediaEvent`）
+
+底层媒体事件统一通过 `onMediaEvent` 监听，如播放结束 `ended`、缓冲 `waiting` / `playing`、拖拽 `seeking` / `seeked`、切源 `srcchange`、错误 `error` 等：
 
 <code src="./demo/on-ended.tsx"></code>
 
@@ -79,30 +80,27 @@ mobile: false
 
 `AudioProps` 继承底层 [`IAudioPlayerProps`](../../types/audio/audio-player.ts)（除 `src`），并追加 UI 相关配置：
 
-| 参数                | 说明                                                                                                | 类型                                               | 默认值       |
-| ------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------ |
-| `src`               | 音频地址；变化时自动切换音源（同 `useAudio` 的 `src`）                                              | `string`                                           | **必填**     |
-| `type`              | 预设布局；`"none"` 时只渲染 `children`（未传 `children` 时为空容器，不会回退预设）                  | `"progress" \| "controls" \| "icon" \| "none"`     | `"progress"` |
-| `className`         | 追加到容器 `.audio-preset-container` 的类名                                                         | `string`                                           | -            |
-| `style`             | 容器内联样式                                                                                        | `React.CSSProperties`                              | -            |
-| `children`          | 在预设之后追加的内容；`type="none"` 时为唯一内容                                                    | `React.ReactNode`                                  | -            |
-| `onEnded`           | 播放完成回调（业务级，**无 Event 入参**）；由 React 状态 `ended` 驱动，常用于自动切歌、播放完成埋点 | `() => void`                                       | -            |
-| `h5`                | 透传底层：`<audio>` 标签模式                                                                        | `boolean`                                          | `false`      |
-| `crossOrigin`       | 透传底层：跨域模式（频谱分析需 `anonymous` + 服务器 CORS）                                          | `"" \| "anonymous" \| "use-credentials"`           | -            |
-| `autoPlay`          | 透传底层：自动播放（受浏览器策略限制）                                                              | `boolean`                                          | `false`      |
-| `loop`              | 透传底层：循环播放                                                                                  | `boolean`                                          | `false`      |
-| `preload`           | 透传底层：预加载策略                                                                                | `"none" \| "metadata" \| "auto"`                   | `"auto"`     |
-| `volume`            | 透传底层：初始音量（0 ~ 1）                                                                         | `number`                                           | `1`          |
-| `muted`             | 透传底层：初始静音                                                                                  | `boolean`                                          | `false`      |
-| `playbackRate`      | 透传底层：初始倍速（0.25 ~ 4）                                                                      | `number`                                           | `1`          |
-| `preservesPitch`    | 透传底层：变速是否保持音调                                                                          | `boolean`                                          | `true`       |
-| `sourceType`        | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                       | `"auto" \| "native" \| "hls"`                      | `"auto"`     |
-| `sourceAdapter`     | 透传底层：自定义源适配器（优先于 `sourceType`）                                                     | `SourceAdapter`                                    | -            |
-| `liveEdgeThreshold` | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                     | `number`                                           | `5`          |
-| `onError`           | 透传底层：加载/播放错误回调                                                                         | `(code: MediaErrorReason, reason: string) => void` | -            |
-| `onTimeUpdate`      | 透传底层：播放进度回调（秒）                                                                        | `(time: number) => void`                           | -            |
-
-> 除 `onEnded` 外，组件**不提供** `onPlay` / `onPause` / `onSeeking` 等原生媒体事件 prop。需要底层事件时：用 `useAudioContext()` 拿 `audioEl` 自行 `addEventListener`（记得解绑），或改用 [`useAudio`](../../hooks/useAudio/README.md)。
+| 参数                | 说明                                                                                                                                                                                                                                          | 类型                                           | 默认值       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------ |
+| `src`               | 音频地址；变化时自动切换音源（同 `useAudio` 的 `src`）                                                                                                                                                                                        | `string`                                       | **必填**     |
+| `type`              | 预设布局；`"none"` 时只渲染 `children`（未传 `children` 时为空容器，不会回退预设）                                                                                                                                                            | `"progress" \| "controls" \| "icon" \| "none"` | `"progress"` |
+| `className`         | 追加到容器 `.audio-preset-container` 的类名                                                                                                                                                                                                   | `string`                                       | -            |
+| `style`             | 容器内联样式                                                                                                                                                                                                                                  | `React.CSSProperties`                          | -            |
+| `children`          | 在预设之后追加的内容；`type="none"` 时为唯一内容                                                                                                                                                                                              | `React.ReactNode`                              | -            |
+| `h5`                | 透传底层：`<audio>` 标签模式                                                                                                                                                                                                                  | `boolean`                                      | `false`      |
+| `crossOrigin`       | 透传底层：跨域模式（频谱分析需 `anonymous` + 服务器 CORS）                                                                                                                                                                                    | `"" \| "anonymous" \| "use-credentials"`       | -            |
+| `autoPlay`          | 透传底层：自动播放（受浏览器策略限制）                                                                                                                                                                                                        | `boolean`                                      | `false`      |
+| `loop`              | 透传底层：循环播放                                                                                                                                                                                                                            | `boolean`                                      | `false`      |
+| `preload`           | 透传底层：预加载策略                                                                                                                                                                                                                          | `"none" \| "metadata" \| "auto"`               | `"auto"`     |
+| `volume`            | 透传底层：初始音量（0 ~ 1）                                                                                                                                                                                                                   | `number`                                       | `1`          |
+| `muted`             | 透传底层：初始静音                                                                                                                                                                                                                            | `boolean`                                      | `false`      |
+| `playbackRate`      | 透传底层：初始倍速（0.25 ~ 4）                                                                                                                                                                                                                | `number`                                       | `1`          |
+| `preservesPitch`    | 透传底层：变速是否保持音调                                                                                                                                                                                                                    | `boolean`                                      | `true`       |
+| `sourceType`        | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                                                                                                                                                                 | `"auto" \| "native" \| "hls"`                  | `"auto"`     |
+| `sourceAdapter`     | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                                                                                               | `SourceAdapter`                                | -            |
+| `liveEdgeThreshold` | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                                                                                                                                                               | `number`                                       | `5`          |
+| `onMediaEvent`      | 透传底层：底层媒体事件回调（`play` / `pause` / `ended` / `waiting` / `playing` / `seeking` / `seeked` / `canplay` / `emptied` / `durationchange` / `volumechange` / `ratechange` / `srcchange` / `error`）——**错误统一走其中的 `error` 事件** | `(event: MediaEvent) => void`                  | -            |
+| `onTimeUpdate`      | 透传底层：播放进度回调（秒）                                                                                                                                                                                                                  | `(time: number) => void`                       | -            |
 
 ### 类型定义
 
@@ -119,8 +117,6 @@ export interface AudioProps extends Omit<IAudioPlayerProps, 'src'> {
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
-  /** 播放结束时触发（业务级回调，无 Event 入参） */
-  onEnded?: () => void;
 }
 
 /** 高频字段（抽离进独立迷你 store，通过 useAudioSelector 订阅） */
@@ -305,36 +301,32 @@ AudioContext.Provider value = {
 - `PlaybackRateControl` 在 `isLive` 时整体禁用（`disabled` 样式 + title「直播不支持倍速」），点击倍速项不生效；
 - `PlayButton` 的禁用逻辑为 `!isReady && !isLive`（直播流不受 `isReady` 限制）。
 
-#### 6. 播放完成回调（`onEnded`）
-
-组件从 `useAudio` 返回值中取 `ended`（该字段**仍在 Context 中**），通过 effect 在 `ended` 变为 `true` 时调用 `onEndedRef.current?.()`（经 ref 转发，回调变化不重建 effect）——状态驱动而非事件监听；重新播放（`play` 事件会把 `ended` 置回 `false`）后再次播完会再次触发。
-
 #### 7. 预设与 children
 
 `type` 决定预设；`children` 永远渲染在预设之后。`type="none"` 时直接渲染 `children`（完全不渲染预设）；未传 `children` 时得到空容器。
 
 ### 目录结构
 
-| 文件                                                                                           | 职责                                                                                                                         |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                                                                         | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、`ended` → `onEnded` 桥接、渲染预设 / children、挂载子组件 |
-| [context.ts](context.ts)                                                                       | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）                                     |
-| [types.ts](types.ts)                                                                           | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                                                |
-| [utils/audioStore.ts](utils/audioStore.ts)                                                     | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）                             |
-| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)                                       | `progress` 预设：播放 + 进度 + 时间 + 静音                                                                                   |
-| [presets/ControlsPreset.tsx](presets/ControlsPreset.tsx)                                       | `controls` 预设：播放 + 进度 + 时间 + 音量 + 倍速                                                                            |
-| [presets/IconPreset.tsx](presets/IconPreset.tsx)                                               | `icon` 预设：仅播放按钮                                                                                                      |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                   | 播放/暂停按钮（`togglePlay`）                                                                                                |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                     | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、缓冲百分比 `useMemo`、`seeking` 结束清预览、直播图标                           |
-| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                                                 | 时间展示：`useAudioSelector` 订阅 `currentTime`                                                                              |
-| [parts/VolumeControl.tsx](parts/VolumeControl.tsx)                                             | 音量滑块 + 静音按钮薄封装：从 Context 取状态，复用 `_internal/VolumeControl`（`orientation` 支持水平/垂直 Popover 模式）     |
-| [parts/PlaybackRateControl.tsx](parts/PlaybackRateControl.tsx)                                 | 倍速选择器薄封装：从 Context 取倍速，复用 `_internal/PlaybackRateControl`（支持 `options` 自定义档位；直播禁用）             |
-| [parts/MuteButton.tsx](parts/MuteButton.tsx)                                                   | 静音按钮（`toggleMute` 切换）                                                                                                |
-| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                                                       | 直播标识 SVG                                                                                                                 |
-| [../../shared/_internal/pc/PlaybackRateControl](../../shared/_internal/pc/PlaybackRateControl) | 共享倍速选择器实现（`PlaybackRateOption` / `DEFAULT_PLAYBACK_RATES` / 归一化校验）                                           |
-| [../../shared/_internal/pc/VolumeControl](../../shared/_internal/pc/VolumeControl)             | 共享音量滑块实现（水平 / 垂直 Popover 两种形态）                                                                             |
-| [../../shared/_internal/pc/ProgressSlider](../../shared/_internal/pc/ProgressSlider)           | 共享进度条实现（顶层 Slider + 底层缓冲 Progress）                                                                            |
-| [index.less](index.less) / [preset.less](preset.less)                                          | 组件与预设样式（引入组件自动生效）                                                                                           |
+| 文件                                                                                           | 职责                                                                                                                     |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [index.tsx](index.tsx)                                                                         | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、渲染预设 / children、挂载子组件                       |
+| [context.ts](context.ts)                                                                       | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）                                 |
+| [types.ts](types.ts)                                                                           | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                                            |
+| [utils/audioStore.ts](utils/audioStore.ts)                                                     | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）                         |
+| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)                                       | `progress` 预设：播放 + 进度 + 时间 + 静音                                                                               |
+| [presets/ControlsPreset.tsx](presets/ControlsPreset.tsx)                                       | `controls` 预设：播放 + 进度 + 时间 + 音量 + 倍速                                                                        |
+| [presets/IconPreset.tsx](presets/IconPreset.tsx)                                               | `icon` 预设：仅播放按钮                                                                                                  |
+| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                   | 播放/暂停按钮（`togglePlay`）                                                                                            |
+| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                     | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、缓冲百分比 `useMemo`、`seeking` 结束清预览、直播图标                       |
+| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                                                 | 时间展示：`useAudioSelector` 订阅 `currentTime`                                                                          |
+| [parts/VolumeControl.tsx](parts/VolumeControl.tsx)                                             | 音量滑块 + 静音按钮薄封装：从 Context 取状态，复用 `_internal/VolumeControl`（`orientation` 支持水平/垂直 Popover 模式） |
+| [parts/PlaybackRateControl.tsx](parts/PlaybackRateControl.tsx)                                 | 倍速选择器薄封装：从 Context 取倍速，复用 `_internal/PlaybackRateControl`（支持 `options` 自定义档位；直播禁用）         |
+| [parts/MuteButton.tsx](parts/MuteButton.tsx)                                                   | 静音按钮（`toggleMute` 切换）                                                                                            |
+| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                                                       | 直播标识 SVG                                                                                                             |
+| [../../shared/_internal/pc/PlaybackRateControl](../../shared/_internal/pc/PlaybackRateControl) | 共享倍速选择器实现（`PlaybackRateOption` / `DEFAULT_PLAYBACK_RATES` / 归一化校验）                                       |
+| [../../shared/_internal/pc/VolumeControl](../../shared/_internal/pc/VolumeControl)             | 共享音量滑块实现（水平 / 垂直 Popover 两种形态）                                                                         |
+| [../../shared/_internal/pc/ProgressSlider](../../shared/_internal/pc/ProgressSlider)           | 共享进度条实现（顶层 Slider + 底层缓冲 Progress）                                                                        |
+| [index.less](index.less) / [preset.less](preset.less)                                          | 组件与预设样式（引入组件自动生效）                                                                                       |
 
 ### 使用场景
 
@@ -343,7 +335,7 @@ AudioContext.Provider value = {
 3. **自由编排布局**：`type="none"` + 子组件组合，或完全自定义组件 + `useAudioContext` / `useAudioSelector`。
 4. **直播流**：直接传直播地址，进度条 / 倍速 / 播放按钮自动适配直播语义。
 5. **与底层能力衔接**：`AudioVisualizer` 可消费 `useAudioContext().audioEl` 做频谱；需要播放列表 / 播放模式 / 取播放地址能力的场景请用 [AudioPlayer](../AudioPlayer/README.md)。
-6. **低频 UI 或回调式集成**：通过 `onTimeUpdate` 回调与外部系统联动；通过 `onEnded` 做播放完成埋点 / 单曲自动切歌。
+6. **低频 UI 或回调式集成**：通过 `onTimeUpdate` 回调与外部系统联动；
 
 ### 注意事项
 

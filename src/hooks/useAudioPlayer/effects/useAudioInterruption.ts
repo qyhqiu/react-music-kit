@@ -13,6 +13,8 @@ export interface UseAudioInterruptionDeps {
 
   isSwitchingSrcRef?: RefObject<boolean>;
   loadingSongIdRef?: RefObject<number | null>;
+  /** 重载 / 恢复进行中（如网络恢复）期间的 pause 不算系统打断 */
+  ignorePauseRef?: RefObject<{ songId: number; time: number } | null>;
 
   resumeOnInterruptionEnd?: boolean;
 
@@ -30,6 +32,7 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
     setIsPlaying,
     isSwitchingSrcRef,
     loadingSongIdRef,
+    ignorePauseRef,
     resumeOnInterruptionEnd = false,
     onInterruptionStart,
     onInterruptionEnd,
@@ -104,8 +107,11 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       if (!el) return;
       // 媒体错误导致的 pause 不算系统打断（由网络恢复/重试处理）
       if (el.error) return;
+      // 切源 / 换歌期间的 pause 不算系统打断
       if (depsRef.current.isSwitchingSrcRef?.current) return;
       if (depsRef.current.loadingSongIdRef?.current != null) return;
+      // 网络恢复重载期间的 pause 不算系统打断
+      if (depsRef.current.ignorePauseRef?.current != null) return;
       if (el.ended) return;
       if (!store.getState().isPlaying) return;
 
@@ -127,13 +133,19 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
         tryResume();
       }
     };
+    // 页面全程可见的打断场景（如来电横幅）结束时窗口重新聚焦，兜底尝试恢复
+    const handleFocus = () => {
+      tryResume();
+    };
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       clearResumeTimer();
       audioEl?.removeEventListener('pause', handlePause);
       audioEl?.removeEventListener('play', handlePlay);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
       interruptedRef.current = false;
       wasPlayingBeforeRef.current = false;
     };

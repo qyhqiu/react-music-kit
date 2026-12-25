@@ -26,7 +26,6 @@ const AudioRoot: React.FC<AudioProps> = ({
   className,
   style,
   children,
-  onEnded,
   ...hookProps
 }) => {
   const audioApi = useAudio({ ...hookProps, src });
@@ -84,15 +83,6 @@ const AudioRoot: React.FC<AudioProps> = ({
   useEffect(() => {
     store.setState({ currentTime, buffered, seeking, buffering, seekable });
   }, [store, currentTime, buffered, seeking, buffering, seekable]);
-
-  const onEndedRef = React.useRef(onEnded);
-  onEndedRef.current = onEnded;
-
-  useEffect(() => {
-    if (ended) {
-      onEndedRef.current?.();
-    }
-  }, [ended]);
 
   const ctxValue: AudioContextValue = useMemo(
     () => ({

@@ -65,23 +65,23 @@ useMedia（通用媒体层：元素 / 事件 / props 同步 / 切源 / 直播 DV
 
 `IAudioPlayerProps = Omit<IMediaPlayerProps, "container"> & IAudioConfig`，即通用媒体配置 + 音频特化的 `h5` 开关；**不包含** `mediaType` / `useH5Tag` / `container` / `poster` / `controls`。
 
-| 属性                | 类型                                               | 默认值   | 说明                                                                                                                       |
-| ------------------- | -------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src`               | `string`                                           | -        | 初始音频地址；**后续变化会自动切换音源**（等同 `setAudioSrc`），置空执行清源停止                                           |
-| `h5`                | `boolean`                                          | `false`  | `true` 时用 `<audio>` 标签创建并挂载到 `document.body`（部分移动端 / 微信内联播放需要）；映射到底层 `useH5Tag`             |
-| `crossOrigin`       | `"" \| "anonymous" \| "use-credentials"`           | -        | 跨域模式；**接 Web Audio 频谱分析必须设置**（通常 `anonymous`，且资源服务器支持 CORS）                                     |
-| `autoPlay`          | `boolean`                                          | `false`  | 首次挂载自动播放（受浏览器策略限制），并接管切源后的自动播放                                                               |
-| `loop`              | `boolean`                                          | `false`  | 循环播放（同步到 `el.loop`）                                                                                               |
-| `volume`            | `number`                                           | `1`      | 初始音量，内部钳制到 `0 ~ 1`                                                                                               |
-| `muted`             | `boolean`                                          | `false`  | 初始静音                                                                                                                   |
-| `playbackRate`      | `number`                                           | `1`      | 初始倍速，内部钳制到 `0.25 ~ 4`                                                                                            |
-| `preservesPitch`    | `boolean`                                          | `true`   | 变速时是否保持音调                                                                                                         |
-| `preload`           | `"none" \| "metadata" \| "auto"`                   | `"auto"` | 预加载策略；`autoPlay` 为 `true` 时内部自动把 `"none"` 提升为 `"auto"`                                                     |
-| `sourceType`        | `"auto" \| "native" \| "hls"`                      | `"auto"` | 源类型：`auto` 对 `.m3u8` 自动选择 HLS 适配；`hls` 强制走 HLS 适配器；`native` 直接交给原生元素                            |
-| `sourceAdapter`     | `SourceAdapter`                                    | -        | 自定义源适配器（优先于 `sourceType`）                                                                                      |
-| `liveEdgeThreshold` | `number`                                           | `5`      | 距直播边缘多少秒内判定 `isAtLiveEdge`                                                                                      |
-| `onError`           | `(code: MediaErrorReason, reason: string) => void` | -        | 错误回调；`code` 为 `MEDIA_ERR_ABORTED \| MEDIA_ERR_NETWORK \| MEDIA_ERR_DECODE \| MEDIA_ERR_SRC_NOT_SUPPORTED \| unknown` |
-| `onTimeUpdate`      | `(time: number) => void`                           | -        | 进度回调（秒）；切源 / 拖动期间不会触发                                                                                    |
+| 属性                | 类型                                     | 默认值   | 说明                                                                                                                                                                                                                                 |
+| ------------------- | ---------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src`               | `string`                                 | -        | 初始音频地址；**后续变化会自动切换音源**（等同 `setAudioSrc`），置空执行清源停止                                                                                                                                                     |
+| `h5`                | `boolean`                                | `false`  | `true` 时用 `<audio>` 标签创建并挂载到 `document.body`（部分移动端 / 微信内联播放需要）；映射到底层 `useH5Tag`                                                                                                                       |
+| `crossOrigin`       | `"" \| "anonymous" \| "use-credentials"` | -        | 跨域模式；**接 Web Audio 频谱分析必须设置**（通常 `anonymous`，且资源服务器支持 CORS）                                                                                                                                               |
+| `autoPlay`          | `boolean`                                | `false`  | 首次挂载自动播放（受浏览器策略限制），并接管切源后的自动播放                                                                                                                                                                         |
+| `loop`              | `boolean`                                | `false`  | 循环播放（同步到 `el.loop`）                                                                                                                                                                                                         |
+| `volume`            | `number`                                 | `1`      | 初始音量，内部钳制到 `0 ~ 1`                                                                                                                                                                                                         |
+| `muted`             | `boolean`                                | `false`  | 初始静音                                                                                                                                                                                                                             |
+| `playbackRate`      | `number`                                 | `1`      | 初始倍速，内部钳制到 `0.25 ~ 4`                                                                                                                                                                                                      |
+| `preservesPitch`    | `boolean`                                | `true`   | 变速时是否保持音调                                                                                                                                                                                                                   |
+| `preload`           | `"none" \| "metadata" \| "auto"`         | `"auto"` | 预加载策略；`autoPlay` 为 `true` 时内部自动把 `"none"` 提升为 `"auto"`                                                                                                                                                               |
+| `sourceType`        | `"auto" \| "native" \| "hls"`            | `"auto"` | 源类型：`auto` 对 `.m3u8` 自动选择 HLS 适配；`hls` 强制走 HLS 适配器；`native` 直接交给原生元素                                                                                                                                      |
+| `sourceAdapter`     | `SourceAdapter`                          | -        | 自定义源适配器（优先于 `sourceType`）                                                                                                                                                                                                |
+| `liveEdgeThreshold` | `number`                                 | `5`      | 距直播边缘多少秒内判定 `isAtLiveEdge`                                                                                                                                                                                                |
+| `onMediaEvent`      | `(event: MediaEvent) => void`            | -        | 底层媒体事件回调：`play` / `pause` / `ended` / `waiting` / `playing` / `seeking` / `seeked` / `canplay` / `emptied` / `durationchange` / `volumechange` / `ratechange` / `srcchange` / `error`（不含高频 `timeupdate` / `progress`） |
+| `onTimeUpdate`      | `(time: number) => void`                 | -        | 进度回调（秒）；切源 / 拖动期间不会触发                                                                                                                                                                                              |
 
 ### 返回值（`IAudioPlayerReturnProps`）
 
@@ -209,7 +209,7 @@ export interface IAudioPlayerReturnProps
 - **切源机制**：`src` 变化与 `setAudioSrc` 走同一路径，包含状态重置、续播判定、倍速纠偏、瞬时 abort 容错与 `isSwitchingSrcRef` 并发竞态拦截；
 - **preload 与 autoPlay 协同**：即将自动播放时 `preload="none"` 自动提升为 `"auto"`，避免 `canplay` 不触发导致自动播放静默失败；
 - **直播 / DVR**：`isLive` 自动识别，`isAtLiveEdge` / `seekToLiveEdge` / `canSeek` 适配直播与回看；
-- **错误处理**：`onError(code, reason)` 区分 `MEDIA_ERR_ABORTED` / `MEDIA_ERR_NETWORK` / `MEDIA_ERR_DECODE` / `MEDIA_ERR_SRC_NOT_SUPPORTED` / `unknown`，切源瞬时 abort 在宽限窗口内忽略；
+- **错误处理**：统一通过 `onMediaEvent({ type: 'error', code, message })` 获取，`code` 区分 `MEDIA_ERR_ABORTED` / `MEDIA_ERR_NETWORK` / `MEDIA_ERR_DECODE` / `MEDIA_ERR_SRC_NOT_SUPPORTED` / `unknown`，切源瞬时 abort 在宽限窗口内忽略；
 - **HLS 适配**：`.m3u8` 自动走 HLS 适配器（`hls.js` 为 peerDependency）；也可通过 `sourceAdapter` 自定义；
 - **调试日志**：URL 带 `?debug=true` 时输出切源 / 错误诊断信息。
 

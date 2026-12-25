@@ -146,8 +146,12 @@ export default function Demo() {
         defaultPlayList={defaultPlayList}
         // onTimeUpdate：底层 timeupdate 事件映射（秒）
         onTimeUpdate={(time) => setLastTimeUpdate(Number(time.toFixed(1)))}
-        // onError：加载 / 解码 / 适配器错误
-        onError={(code, reason) => setErrorText(`${code}: ${reason}`)}
+        // 错误统一走 onEvent 的 error 事件（不再单独透传 onError）
+        onEvent={(event) => {
+          if (event.type === 'error') {
+            setErrorText(`${event.code}: ${event.message}`);
+          }
+        }}
       >
         <CustomPlayerUI />
       </AudioPlayer>

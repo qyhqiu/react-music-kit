@@ -1,4 +1,3 @@
-import type { MediaErrorReason } from './media-basic';
 import type { MediaEvent } from './media-events';
 
 /** 通用媒体层（audio/video 共用）的可配置项 —— 纯配置，无状态 */
@@ -21,11 +20,11 @@ export interface IMediaConfig {
    * 避免「禁用预加载 → canplay 不触发 → 首次自动播放静默失败」。
    */
   preload?: 'none' | 'metadata' | 'auto';
-  onError?: (code: MediaErrorReason, reason: string) => void;
   onTimeUpdate?: (time: number) => void;
   /**
-   * 底层媒体离散生命周期事件。
-   * 高频 timeupdate / progress 不在此事件中，继续通过 onTimeUpdate / buffered 状态消费。
+   * 底层媒体离散生命周期事件（唯一事件入口）：
+   * - 含 `error` 事件（`{ type: 'error', code, message }`），错误统一走此处
+   * - 高频 timeupdate / progress 不在此事件中，继续通过 onTimeUpdate / buffered 状态消费。
    */
   onMediaEvent?: (event: MediaEvent) => void;
 }
