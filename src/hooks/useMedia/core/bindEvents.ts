@@ -292,9 +292,6 @@ export function bindEvents(deps: EventHandlersDeps): () => void {
       });
     }
 
-    // onErrorRef 在 useMedia 中已包装：
-    // 1) 先 emitMediaEvent({ type: 'error' })
-    // 2) 再调用业务 onError
     onErrorRef.current?.(code, ERROR_MESSAGES[code]);
   };
 

@@ -29,10 +29,10 @@ export interface IPlayerBehaviors {
   };
 }
 
-/** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent / onError）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */
+/** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */
 export interface IPlayerConfig extends Omit<
   IAudioConfig,
-  'src' | 'onMediaEvent' | 'onError'
+  'src' | 'onMediaEvent'
 > {
   /** 获取播放地址的服务函数 */
   service: PlayUrlService;

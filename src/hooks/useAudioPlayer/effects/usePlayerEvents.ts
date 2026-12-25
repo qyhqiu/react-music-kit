@@ -67,7 +67,6 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
         break;
       case 'error':
       case 'media':
-        // error 走统一 onEvent（底层 onError 不向业务透传）
         break;
     }
   }, []);
