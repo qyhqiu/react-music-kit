@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import BScroll from '@better-scroll/core';
 import { findLyricIndex, type LyricLine } from 'lyric-kit';
 
+import { useIsPC } from './useMediaQuery';
+
 // 用户停止手动滚动多久后恢复自动滚动（毫秒）
 const RESUME_DELAY = 2000;
 
@@ -10,6 +12,8 @@ const RESUME_DELAY = 2000;
 const PROGRAM_SCROLL_DURATION = 300;
 // 兜底清除 programScrolling 的延迟，略大于动画时长
 const PROGRAM_SCROLL_TIMEOUT = PROGRAM_SCROLL_DURATION + 50;
+
+type BScrollOptions = NonNullable<ConstructorParameters<typeof BScroll>[1]>;
 
 export interface LyricLineBase {
   /** 该行开始时间（毫秒） */
@@ -32,8 +36,7 @@ export interface UseLyricScrollOptions {
    * - 数字：相对于目标元素的纵轴像素偏移（负值向上偏移）
    */
   offsetY?: boolean | number;
-  /** BScroll 额外配置，默认 { probeType: 3, click: true, mouseWheel: true } */
-  bscrollOptions?: Record<string, unknown>;
+  bscrollOptions?: BScrollOptions;
 }
 
 export function useLyricScroll({
@@ -43,6 +46,11 @@ export function useLyricScroll({
   offsetY = true,
   bscrollOptions,
 }: UseLyricScrollOptions) {
+  const isPC = useIsPC();
+
+  const isPCRef = useRef(isPC);
+  isPCRef.current = isPC;
+
   // -1 表示当前时间尚未到达第一行
   const [currentLineNum, setCurrentLineNum] = useState(-1);
 
@@ -115,9 +123,7 @@ export function useLyricScroll({
     }, RESUME_DELAY);
   }, []);
 
-  // 切歌后重置歌词行与滚动状态
-  // BScroll 实例不再销毁，这里需要显式把滚动位置归零，
-  // 否则旧歌的偏移会带到新歌（refresh 不会自动重置位置）
+  // 切歌重置
   useEffect(() => {
     const st = scrollStateRef.current;
     setCurrentLineNum(-1);
@@ -138,8 +144,7 @@ export function useLyricScroll({
     bsRef.current?.scrollTo(0, 0, 0);
   }, [lines]);
 
-  // 歌词渲染后初始化或刷新 BScroll
-  // 首次有歌词时创建实例；之后切歌只调 refresh()，不再 destroy 重建
+  // 初始化 / 刷新
   useEffect(() => {
     if (!lines.length) return;
 
@@ -164,23 +169,34 @@ export function useLyricScroll({
         return;
       }
 
-      // 首次创建：绑定一次事件监听，后续切歌无需重复绑定
-      const bs = new BScroll(el, {
+      const pc = isPCRef.current;
+
+      // 只合并 core 层默认值；mouseWheel 等插件字段由业务传入
+      const deviceDefaults: BScrollOptions = {
+        /**
+         *  1. probeType 为 0，在任何时候都不派发 scroll 事件，
+         *  2. probeType 为 1，仅仅当手指按在滚动区域上，每隔 momentumLimitTime 毫秒派发一次 scroll 事件，
+         *  3. probeType 为 2，仅仅当手指按在滚动区域上，一直派发 scroll 事件，
+         *  4. probeType 为 3，任何时候都派发 scroll 事件，包括调用 scrollTo 或者触发 momentum 滚动动画
+         */
         probeType: 3,
+        /** BetterScroll 默认会阻止浏览器的原生 click 事件。当设置为 true，BetterScroll 会派发一个 click 事件 */
         click: true,
-        mouseWheel: true,
+        /** 当滚动超过边缘的时候会有一小段回弹动画。设置为 true 则开启动画 */
+        bounce: !pc,
+      };
+
+      const mergedOptions: BScrollOptions = {
+        ...deviceDefaults,
         ...bscrollOptionsRef.current,
-      });
+      };
+
+      // 插件由业务组件顶层注册：BScroll.use(MouseWheel)
+      const bs = new BScroll(el, mergedOptions);
       bsRef.current = bs;
       st.disposed = false;
       st.programScrolling = false;
 
-      // 用户主动交互（触摸 / 鼠标拖动 / 滚轮）时立即清除程序滚动标记，
-      // 让紧随其后的 scroll 事件能被正确识别为用户滚动。
-      // 注意：这里故意不清除 resumeTimer —— beforeScrollStart 在单纯 tap
-      // 时也会触发，若在此清 timer 会导致 tap 后 userScrolling 永久为 true、
-      // 自动滚动彻底失效。resumeTimer 的清除统一放在 scroll 事件中，
-      // 只有用户真正产生滚动位移时才清除。
       const onUserInteract = () => {
         st.programScrolling = false;
         if (st.programScrollTimer) {
@@ -189,13 +205,14 @@ export function useLyricScroll({
         }
       };
       bs.on('beforeScrollStart', onUserInteract);
-      bs.on('mousewheelStart', onUserInteract);
 
-      // 自动滚动触发的 scroll 忽略；
-      // 用户手动滚动（拖动 / 鼠标滚轮）时：
-      //   1) 设置 userScrolling = true，暂停自动滚动
-      //   2) 清除 resumeTimer，防止 timer 在用户滚动过程中到期、
-      //      自动滚动打断用户操作（频繁滚动场景的核心）
+      const hasMouseWheel = Boolean(
+        (mergedOptions as Record<string, unknown>).mouseWheel,
+      );
+      if (hasMouseWheel) {
+        bs.on('mousewheelStart', onUserInteract);
+      }
+
       bs.on('scroll', () => {
         if (st.programScrolling) return;
         st.userScrolling = true;
@@ -234,10 +251,6 @@ export function useLyricScroll({
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-    // 只依赖 lines：lines 变化时走 refresh 分支；实例销毁由组件卸载时的
-    // 单独 effect 负责，不在这个 effect 里处理。
-    // scheduleResume 依赖为空、scrollToCurrentLine 通过 ref 访问，
-    // 均无需列入依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines]);
 
