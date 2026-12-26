@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import BScroll from '@better-scroll/core';
+// 仅类型增强：让 BScrollOptions 识别 mouseWheel 字段；
+// 编译后移除，不产生运行时依赖；插件注册仍在 Lrc / Yrc 顶层 BScroll.use(MouseWheel)
+import type {} from '@better-scroll/mouse-wheel';
 import { findLyricIndex, type LyricLine } from 'lyric-kit';
 
-import { useIsPC } from './useMediaQuery';
+import { useEnableMouseWheel, useIsPC } from './useMediaQuery';
 
 // 用户停止手动滚动多久后恢复自动滚动（毫秒）
 const RESUME_DELAY = 2000;
@@ -36,6 +39,12 @@ export interface UseLyricScrollOptions {
    * - 数字：相对于目标元素的纵轴像素偏移（负值向上偏移）
    */
   offsetY?: boolean | number;
+  /**
+   * 可选 BScroll 配置覆盖。
+   * Hook 会先生成设备默认值（probeType / click / bounce / mouseWheel），
+   * 再合并此对象，调用方字段优先。
+   * 插件注册由 Lrc / Yrc 顶层 BScroll.use(...) 完成。
+   */
   bscrollOptions?: BScrollOptions;
 }
 
@@ -47,9 +56,12 @@ export function useLyricScroll({
   bscrollOptions,
 }: UseLyricScrollOptions) {
   const isPC = useIsPC();
+  const enableMouseWheel = useEnableMouseWheel();
 
   const isPCRef = useRef(isPC);
   isPCRef.current = isPC;
+  const enableMouseWheelRef = useRef(enableMouseWheel);
+  enableMouseWheelRef.current = enableMouseWheel;
 
   // -1 表示当前时间尚未到达第一行
   const [currentLineNum, setCurrentLineNum] = useState(-1);
@@ -68,7 +80,7 @@ export function useLyricScroll({
     programScrollTimer: null as number | null, // 兜底清除 programScrolling 的计时器
   });
 
-  // BScroll 配置用 ref 持有，避免 options 对象变化导致实例重建
+  // 覆盖配置用 ref 持有：只在创建实例时读取，不因对象引用变化重建实例
   const bscrollOptionsRef = useRef(bscrollOptions);
   bscrollOptionsRef.current = bscrollOptions;
 
@@ -76,17 +88,15 @@ export function useLyricScroll({
   const safeScrollStartLine = Math.max(0, scrollStartLine);
 
   // 自动滚动到当前歌词行
-  // scrollStartLine 只决定“从第几行开始触发”，偏移完全交给 offsetY
   const scrollToCurrentLine = useCallback(() => {
     const bs = bsRef.current;
     if (!bs) return;
 
     const st = scrollStateRef.current;
-    // 未到第一行，或尚未达到自定义的起始滚动行，不自动滚动
     if (st.lineNum < 0) return;
     if (st.lineNum < safeScrollStartLine) return;
 
-    // 越界防御：lines 与 DOM 不同步时不滚动，避免意外跳回顶部
+    // 越界防御：lines 与 DOM 不同步时不滚动
     const children = lyricLineRef.current?.children;
     if (!children || st.lineNum >= children.length) return;
 
@@ -123,7 +133,7 @@ export function useLyricScroll({
     }, RESUME_DELAY);
   }, []);
 
-  // 切歌重置
+  // 切歌后重置歌词行与滚动状态
   useEffect(() => {
     const st = scrollStateRef.current;
     setCurrentLineNum(-1);
@@ -144,7 +154,7 @@ export function useLyricScroll({
     bsRef.current?.scrollTo(0, 0, 0);
   }, [lines]);
 
-  // 初始化 / 刷新
+  // 歌词渲染后初始化或刷新 BScroll
   useEffect(() => {
     if (!lines.length) return;
 
@@ -159,7 +169,7 @@ export function useLyricScroll({
     const raf = requestAnimationFrame(() => {
       if (cancelled) return;
 
-      // 已有实例：DOM 内容变了，重新计算滚动尺寸即可，不销毁重建
+      // 已有实例：DOM 内容变了，重新计算滚动尺寸即可
       if (bsRef.current) {
         bsRef.current.refresh();
         // refresh 后如果当前行已满足起始条件，同步一次位置
@@ -170,28 +180,26 @@ export function useLyricScroll({
       }
 
       const pc = isPCRef.current;
+      const wheel = enableMouseWheelRef.current;
 
-      // 只合并 core 层默认值；mouseWheel 等插件字段由业务传入
+      // 设备能力默认值：禁用插件时不设置字段（不写 false）
       const deviceDefaults: BScrollOptions = {
-        /**
-         *  1. probeType 为 0，在任何时候都不派发 scroll 事件，
-         *  2. probeType 为 1，仅仅当手指按在滚动区域上，每隔 momentumLimitTime 毫秒派发一次 scroll 事件，
-         *  3. probeType 为 2，仅仅当手指按在滚动区域上，一直派发 scroll 事件，
-         *  4. probeType 为 3，任何时候都派发 scroll 事件，包括调用 scrollTo 或者触发 momentum 滚动动画
-         */
         probeType: 3,
-        /** BetterScroll 默认会阻止浏览器的原生 click 事件。当设置为 true，BetterScroll 会派发一个 click 事件 */
         click: true,
-        /** 当滚动超过边缘的时候会有一小段回弹动画。设置为 true 则开启动画 */
+        // PC 默认关闭回弹；移动端默认开启，更接近原生惯性
         bounce: !pc,
       };
 
+      if (wheel) {
+        deviceDefaults.mouseWheel = {};
+      }
+
+      // 调用方显式配置优先
       const mergedOptions: BScrollOptions = {
         ...deviceDefaults,
         ...bscrollOptionsRef.current,
       };
 
-      // 插件由业务组件顶层注册：BScroll.use(MouseWheel)
       const bs = new BScroll(el, mergedOptions);
       bsRef.current = bs;
       st.disposed = false;
@@ -206,10 +214,8 @@ export function useLyricScroll({
       };
       bs.on('beforeScrollStart', onUserInteract);
 
-      const hasMouseWheel = Boolean(
-        (mergedOptions as Record<string, unknown>).mouseWheel,
-      );
-      if (hasMouseWheel) {
+      // 只有最终配置启用了 mouseWheel 才绑定插件事件，避免未知事件警告
+      if (mergedOptions.mouseWheel) {
         bs.on('mousewheelStart', onUserInteract);
       }
 
@@ -251,10 +257,12 @@ export function useLyricScroll({
       cancelled = true;
       cancelAnimationFrame(raf);
     };
+    // 只依赖 lines：lines 变化时走 refresh 分支；
+    // 设备能力与 bscrollOptions 通过 ref 读取，不触发重建
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines]);
 
-  // 组件卸载时销毁 BScroll（仅一次）
+  // 卸载销毁
   useEffect(() => {
     return () => {
       const st = scrollStateRef.current;
@@ -274,8 +282,7 @@ export function useLyricScroll({
     };
   }, []);
 
-  // 播放进度更新：按当前时间查找歌词行，行变化时更新高亮并自动滚动
-  //（用户手动滚动期间不自动滚动；未到第一行时 findLyricIndex 返回 -1，不高亮任何行）
+  // 播放进度更新：查找歌词行，行变化时高亮并自动滚动
   useEffect(() => {
     const lineNum = findLyricIndex(lines, currentTimeMs);
     if (lineNum === scrollStateRef.current.lineNum) return;

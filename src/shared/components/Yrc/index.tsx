@@ -1,9 +1,12 @@
-import { memo, useMemo, type CSSProperties } from 'react';
-
+import BScroll from '@better-scroll/core';
 import classNames from 'classnames';
 import { getWordSweepProgress, parseYRC } from 'lyric-kit';
+import { memo, useMemo, type CSSProperties } from 'react';
 
+import MouseWheel from '@better-scroll/mouse-wheel';
 import { useLyricScroll } from '../../../shared/_internal/hooks/useLyricScroll';
+
+BScroll.use(MouseWheel);
 
 import '../../../styles/variables.less';
 import './style.less';

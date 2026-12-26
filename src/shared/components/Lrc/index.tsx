@@ -1,9 +1,14 @@
 import { memo, useMemo } from 'react';
 
+import BScroll from '@better-scroll/core';
+
+import MouseWheel from '@better-scroll/mouse-wheel';
 import classNames from 'classnames';
 import { parseLRC } from 'lyric-kit';
 
 import { useLyricScroll } from '../../../shared/_internal/hooks/useLyricScroll';
+
+BScroll.use(MouseWheel);
 
 import '../../../styles/variables.less';
 import './style.less';
