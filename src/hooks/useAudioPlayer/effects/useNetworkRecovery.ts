@@ -37,6 +37,8 @@ export function useNetworkRecovery(deps: UseNetworkRecoveryDeps) {
 
   const wasOfflineRef = useRef(false);
   const pausedByOfflineRef = useRef(false);
+  /** 断网前是否正在播放（联网后据此恢复意图，手动暂停过的则不打扰） */
+  const wasPlayingBeforeOfflineRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recoverInFlightRef = useRef(false);
   const lastRecoverAtRef = useRef(0);
@@ -88,6 +90,7 @@ export function useNetworkRecovery(deps: UseNetworkRecoveryDeps) {
       recoveryAttemptsRef.current = 0;
 
       const intent = store.getState().isPlaying;
+      wasPlayingBeforeOfflineRef.current = intent;
       depsRef.current.onOffline?.();
 
       if (depsRef.current.pauseOnOffline && intent) {
@@ -104,7 +107,15 @@ export function useNetworkRecovery(deps: UseNetworkRecoveryDeps) {
       if (pausedByOfflineRef.current) {
         pausedByOfflineRef.current = false;
         depsRef.current.setIsPlaying?.(true);
+      } else if (
+        wasPlayingBeforeOfflineRef.current &&
+        store.getState().playList.length
+      ) {
+        // 断网前在播放、断网期间意图可能被重试失败置为暂停：
+        // 联网后恢复意图并自动续播（断网前手动暂停的不恢复）
+        depsRef.current.setIsPlaying?.(true);
       }
+      wasPlayingBeforeOfflineRef.current = false;
 
       const shouldReload =
         depsRef.current.reloadOnOnline !== false &&

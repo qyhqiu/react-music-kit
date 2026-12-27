@@ -159,10 +159,16 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
 
-        // 当前歌曲出错：清理预加载缓存，避免后续复用坏 URL
-        const song = currentSongRef.current;
-        if (song) {
-          removePreloadCache(preloadCacheRef.current, song.id);
+        // 仅当确认 URL 本身坏掉（格式 / 内容问题）才清理预加载缓存；
+        // 网络类错误（MEDIA_ERR_NETWORK）保留缓存——离线恢复依赖复用缓存 URL
+        if (
+          event.code === 'MEDIA_ERR_SRC_NOT_SUPPORTED' ||
+          event.code === 'MEDIA_ERR_DECODE'
+        ) {
+          const song = currentSongRef.current;
+          if (song) {
+            removePreloadCache(preloadCacheRef.current, song.id);
+          }
         }
 
         const recoverable =
@@ -413,10 +419,13 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       if (!currentSong) {
         return reloadSource(true);
       }
-
       // 重载前清理当前歌曲缓存，避免复用可能已过期的 URL
-      removePreloadCache(preloadCacheRef.current, currentSong.id);
+      // removePreloadCache(preloadCacheRef.current, currentSong.id);
 
+      // 不再清理缓存：离线时缓存 URL 是唯一可用的取链来源，
+      // 保留缓存才能让「断网 → 恢复联网 → 自动续播」链路走通；
+      // 坏 URL 的清理由媒体错误处理（SRC_NOT_SUPPORTED / DECODE）
+      // 与 useLoadSong 的 service 失败路径负责。
       const timeFromEl =
         audioEl && Number.isFinite(audioEl.currentTime)
           ? audioEl.currentTime

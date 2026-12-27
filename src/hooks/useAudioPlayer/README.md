@@ -534,7 +534,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 - **URL 预取**：`service` 结果按 songId 写入 LRU 缓存（默认 TTL 5 分钟、容量 3 首）；切歌时 [useLoadSong](effects/useLoadSong.ts) 命中缓存直接复用，跳过 `service` 请求；进行中的预取请求切歌时同样复用（去重）；
 - **媒体预取（可选）**：`mediaPreload` 默认 `none`（只缓存 URL）；`metadata` 用隐藏 `<audio>` 预加载元数据（任何服务端适用）；`range` 用 `fetch Range` 预取首段字节进 HTTP 缓存（需服务端支持 206 + `Content-Range` + `Accept-Ranges: bytes`，**不支持时自动降级为 metadata 方式**）；省流模式 / 2G 网络自动跳过；
-- **健壮性**：预取全程静默失败不影响播放；单次取链超时（默认 4s）强制落定，不阻塞 `promiseMap`；单曲循环不预取，随机模式按 shuffle 队列取下一首；`cacheTtlMs <= 0` 时 URL 缓存与预加载整体禁用。
+- **缓存与错误恢复**：预取全程静默失败不影响播放；单次取链超时（默认 4s）强制落定，不阻塞 `promiseMap`；单曲循环不预取，随机模式按 shuffle 队列取下一首；`cacheTtlMs <= 0` 时 URL 缓存与预加载整体禁用；**网络类错误（`MEDIA_ERR_NETWORK`）不会清缓存**——离线时缓存 URL 是唯一可用的取链来源，保留缓存才能让「断网 → 恢复联网 → 自动续播」链路走通（仅 URL 本身坏掉，即 `MEDIA_ERR_SRC_NOT_SUPPORTED` / `MEDIA_ERR_DECODE`，才清理缓存）。
 
 ### 使用场景
 
@@ -567,4 +567,5 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 - **同 id 重复挂载有开发警告**：同一 `audioId` 挂载多个实例时，后挂载的会覆盖控制器注册，开发环境下会 `console.warn` 提示。
 - **`behaviors.enableMediaSession` 依赖浏览器支持**：仅支持 MediaSession API 的浏览器生效（不支持时静默降级）；锁屏进度需要有效 `duration`，直播流不展示进度；锁屏拖进度走底层 `seek`（不改变播放 / 暂停意图）。
 - **系统音频打断默认开启**：`behaviors.enableAudioInterruption` 默认 `true`——来电 / 其他应用占用音频时自动暂停并暂停意图；`resumeOnInterruptionEnd` 默认 `false`（打断结束后保持暂停，由用户手动继续），需要自动恢复时显式开启。
+- **断网自动恢复（`behaviors.enableNetworkRecovery` 默认开启）**：断网前正在播放时，恢复联网后自动续播（断网期间意图因重试失败被暂停也会恢复；断网前手动暂停的不恢复）；网络类错误不清预加载缓存，缓存 URL 会被复用以加速恢复。
 - **与 `useAudio` 的分工**：只做单音频播放（无列表 / 无模式）用底层 Hook（或 [`Audio`](../../pc/components/Audio/README.md) UI）；涉及列表、模式、地址解析、全局控制时用本 Hook（或 [`AudioPlayer`](../../pc/components/AudioPlayer/README.md)）。
