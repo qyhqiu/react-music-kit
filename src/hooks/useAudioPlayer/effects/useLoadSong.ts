@@ -2,6 +2,15 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 import type { PlayerStoreApi } from '../../../store/player/core';
 import type { SongItem } from '../../../types';
+import {
+  DEFAULT_PRELOAD_CACHE_MAX_SIZE,
+  DEFAULT_PRELOAD_CACHE_TTL_MS,
+  readPreloadCache,
+  removePreloadCache,
+  writePreloadCache,
+  type PreloadCache,
+  type PreloadPromiseMap,
+} from './preloadCache';
 
 type Deps = {
   service:
@@ -33,9 +42,17 @@ type Deps = {
     delayMs?: number;
   };
   onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
+
+  /** 预加载 URL 缓存（按 songId），命中且未过期时跳过 service */
+  preloadCacheRef?: RefObject<PreloadCache>;
+  /** 进行中的预加载请求，切歌时可复用，避免重复请求 service */
+  preloadingPromisesRef?: RefObject<PreloadPromiseMap>;
+  /** 正常取链成功后写回缓存时的 TTL */
+  preloadCacheTtlMs?: number;
+  /** 正常取链成功后写回缓存时的容量上限 */
+  preloadCacheMaxSize?: number;
 };
 
-/** 最多重试 3 次，间隔 1s */
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
@@ -57,9 +74,12 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     loadingSongIdRef,
     retry,
     onLoadError,
+    preloadCacheRef,
+    preloadingPromisesRef,
+    preloadCacheTtlMs = DEFAULT_PRELOAD_CACHE_TTL_MS,
+    preloadCacheMaxSize = DEFAULT_PRELOAD_CACHE_MAX_SIZE,
   } = deps;
 
-  // 记录组件挂载状态
   const isMountedRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const lastSongIdRef = useRef<number | null>(null);
@@ -120,27 +140,80 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       const maxRetries = retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
       const baseDelay = retry?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
 
+      const getCachedUrl = (songId: number): string | null => {
+        const cache = preloadCacheRef?.current;
+        if (!cache) return null;
+        return readPreloadCache(cache, songId);
+      };
+
+      const removeCachedUrl = (songId: number) => {
+        const cache = preloadCacheRef?.current;
+        if (cache) removePreloadCache(cache, songId);
+      };
+
+      const saveCachedUrl = (songId: number, url: string) => {
+        const cache = preloadCacheRef?.current;
+        if (!cache) return;
+        writePreloadCache(
+          cache,
+          songId,
+          url,
+          preloadCacheTtlMs,
+          preloadCacheMaxSize,
+        );
+      };
+
       try {
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
           if (isStale()) return false;
 
           try {
-            const url = await service(song, {
-              signal: controller.signal,
-            });
+            let fromCache = false;
+            let url: string | null | undefined = getCachedUrl(song.id);
+            if (url) {
+              fromCache = true;
+            }
+
+            // 命中正在进行中的预加载请求：直接复用，避免切歌时重复请求 service
+            if (!url) {
+              const pending = preloadingPromisesRef?.current?.get(song.id);
+              if (pending) {
+                try {
+                  const pendingUrl = await pending;
+                  if (isStale()) return false;
+                  if (pendingUrl) {
+                    url = pendingUrl;
+                    fromCache = true;
+                  }
+                } catch {
+                  // 预加载失败/超时：忽略，继续走 service
+                }
+              }
+            }
+
+            if (!url) {
+              url = await service(song, {
+                signal: controller.signal,
+              });
+            }
 
             if (isStale()) return false;
 
             if (!url) {
+              removeCachedUrl(song.id);
               stopNow();
               setIsPlaying(false);
               onLoadError?.(song, new Error('无播放地址'), attempt + 1);
               return false;
             }
 
+            // 正常取链成功也写缓存，便于后续切回命中 / 预加载失效时兜底
+            if (!fromCache) {
+              saveCachedUrl(song.id, url);
+            }
+
             loadedSongIdRef.current = song.id;
 
-            // 获取最新意图状态
             const latestIntent = store.getState().isPlaying;
             setAudioSrc(url, latestIntent);
             return true;
@@ -152,6 +225,9 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
             ) {
               return false;
             }
+
+            // service 异常：清理可能存在的旧缓存
+            removeCachedUrl(song.id);
 
             if (attempt < maxRetries) {
               const delay = baseDelay * Math.pow(2, attempt);
@@ -194,6 +270,10 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       retry,
       onLoadError,
       abortCurrent,
+      preloadCacheRef,
+      preloadingPromisesRef,
+      preloadCacheTtlMs,
+      preloadCacheMaxSize,
     ],
   );
 
@@ -219,8 +299,6 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     if (currentSong?.id === loadedSongIdRef.current) return;
     if (currentSong?.id === loadingSongIdRef.current) return;
 
-    // 同一首歌、非播放意图变化（例如失败后 setIsPlaying(false)）不重复自动重试；
-    // 用户再次点击播放（isPlayingIntent 变 true）时才允许重新加载
     if (!songChanged && !isPlayingIntent) return;
 
     loadSong(currentSong);

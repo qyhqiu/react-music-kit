@@ -17,6 +17,11 @@ export interface IntentState {
   shuffleOrder: number[];
   /** 当前歌曲在 shuffleOrder 中的位置 */
   shuffleIndex: number;
+  /**
+   * 预生成的下一轮洗牌顺序（仅供 peek/next 在队尾共享，避免两次随机不一致）。
+   * 不持久化；列表变更后通过校验自动失效。
+   */
+  pendingNextShuffleOrder: number[] | null;
 }
 
 /**
@@ -49,6 +54,9 @@ export interface IntentActions {
 
   /** 重新生成洗牌队列 */
   regenerateShuffleOrder: (currentSongId?: number | null) => void;
+
+  /** 只读预测洗牌下一首，不推进 shuffleIndex（供预加载使用） */
+  peekShuffleSongId: (offset: 1 | -1) => number | null;
 }
 
 /** Store 全量动作 */

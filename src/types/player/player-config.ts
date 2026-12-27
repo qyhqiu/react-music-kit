@@ -3,6 +3,46 @@ import type { PlayModeConfig } from '../playMode';
 import type { PlayUrlService, SongItem } from '../song';
 import { PlayerEvent } from './player-events';
 
+export interface PreloadNextConfig {
+  /** 是否启用下一首预加载，默认 true */
+  enabled?: boolean;
+  /**
+   * 触发进度比例（0~1），默认 0.8。
+   * 当 duration * triggerRatio 到达时触发。
+   */
+  triggerRatio?: number;
+  /**
+   * 剩余秒数触发，默认 5s。
+   * 当 duration - currentTime <= remainingSeconds 时触发。
+   */
+  remainingSeconds?: number;
+  /**
+   * 短音频（duration < shortDurationSeconds）使用更早的触发点，默认 15s 音频走 0.5。
+   */
+  shortDurationSeconds?: number;
+
+  /** URL 缓存 TTL（毫秒），默认 5 分钟；<= 0 表示禁用 URL 缓存 */
+  cacheTtlMs?: number;
+  /** 单次取链超时（毫秒），默认 4000 */
+  timeoutMs?: number;
+  /** URL 缓存最多保留多少首，默认 3 */
+  maxCacheSize?: number;
+
+  /**
+   * 拿到下一首 URL 后是否继续预取媒体数据：
+   * - 'none'（默认）：只缓存 URL，不发媒体请求
+   * - 'metadata'：隐藏 audio 只预加载元数据（Media 面板可见）
+   * - 'range'：fetch Range 预取首段字节进 HTTP 缓存（Fetch/XHR 面板可见）
+   */
+  mediaPreload?: 'none' | 'metadata' | 'range';
+  /** range 模式预取字节数，默认 256KB */
+  mediaPreloadBytes?: number;
+  /** 媒体预取超时（毫秒），默认 6000 */
+  mediaPreloadTimeoutMs?: number;
+  /** 省流模式 / 2G 网络下跳过媒体预取，默认 true */
+  mediaPreloadRespectSaveData?: boolean;
+}
+
 /** 业务行为开关：与底层媒体配置（useMedia / useAudio）解耦，统一挂载在 `behaviors` 下 */
 export interface IPlayerBehaviors {
   /** 是否启用屏幕唤醒锁（播放时申请，暂停/后台释放），默认 false */
@@ -36,6 +76,8 @@ export interface IPlayerBehaviors {
   fadeOutDuration?: number;
   /** 切歌淡出时长（ms），默认 80 */
   switchFadeOutDuration?: number;
+  /** 预加载下一首 配置 */
+  preloadNextConfig?: PreloadNextConfig;
 }
 
 /** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */

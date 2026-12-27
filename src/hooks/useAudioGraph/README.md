@@ -152,11 +152,12 @@ export interface SpectrumFrame {
 
 ### 核心机制
 
-#### 1. 共享 AudioContext 与 source 缓存（[webAudio.ts](webAudio.ts)）
+#### 1. 共享 AudioContext 与 source 缓存（[webAudio.ts](webAudio.ts) / [webAudioGraph](../../utils/webAudioGraph.ts)）
 
 - **`AudioContext` 全局单例**：所有实例共享一个上下文（`closed` 后自动重建），浏览器对单页上下文数量有限制；
-- **source 必须缓存**：`createMediaElementSource()` 对同一元素**只能调用一次**，且必须连接 `destination` 且**终身不能断开**，否则元素会无声。缓存放在 `WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>` 中，元素销毁自动回收；
-- 卸载时只断开 `source → analyser` 与 `analyser` 自身，**绝不动 `source → destination`**，保证声音不断。
+- **source 必须缓存**：`createMediaElementSource()` 对同一元素**只能调用一次**，缓存放在 `WeakMap` 中，元素销毁自动回收；
+- **共享主链路**：每个元素的音频图固定为「`source → gain（默认 1）→ destination`」且终身保持——`useAudioGraph` 的 AnalyserNode 从 `source` 分支连接（不动主链路），[`useMedia`](../useMedia/README.md) 的**淡入淡出（`enableFade`）操作同一个共享 gain**，两者**可同时开启、互不冲突**；
+- 卸载时只断开 `source → analyser` 与 `analyser` 自身，**绝不动 `source → gain → destination` 主链路**，保证声音不断。
 
 #### 2. 主 Effect 只依赖 `mediaEl`（[index.ts](index.ts)）
 
@@ -229,4 +230,5 @@ export interface SpectrumFrame {
 - **`resume` 需要用户手势**：无手势环境（如自动播放被拦截）可能一直 `suspended`，音频仍在播但分析数据全为 0。
 - **`fftSize` 必须为 2 的幂**：传非法值会被归一化为 256（[normalizeFft](webAudio.ts)）；频率 bin 数量 = `fftSize / 2`，越大频率分辨率越高、时域响应越慢。
 - **帧率控制**：默认不限制（`minInterval = 0`，即跟屏幕刷新率）；移动端或性能敏感场景建议设置 `minInterval`。
+- **与淡入淡出的共存**：`useMedia` / `useAudio` 开启 `enableFade` 时共用同一共享图（gain 链路），频谱分析不受影响；若媒体元素跨域未配置 CORS，两者都会静默降级（频谱报错、淡入淡出失效，声音正常）。
 - **与 `AudioVisualizer` 的关系**：`AudioVisualizer` 内部固定 `fftSize: 256`、`smoothing: 0.82`、`minDecibels: -85`、`maxDecibels: -25`、`enableWaveform: false`，并使用 `onFrame` 直绘 Canvas；需要完全自定义参数或绘制时直接使用本 Hook。

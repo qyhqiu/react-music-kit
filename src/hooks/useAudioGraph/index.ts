@@ -131,7 +131,13 @@ export function useAudioGraph(
     let localAnalyser: AnalyserNode;
 
     try {
-      source = getOrCreateSource(ctx, mediaEl);
+      const createdSource = getOrCreateSource(mediaEl);
+      if (!createdSource) {
+        throw new Error(
+          '无法为媒体元素创建 Web Audio source（元素已占用或跨域受限）',
+        );
+      }
+      source = createdSource;
       localAnalyser = ctx.createAnalyser();
 
       // 初始配置，后续通过独立的 effect 动态修改，避免断流卡顿

@@ -28,6 +28,13 @@ import type {
 import { useAudio } from '../useAudio';
 
 import { usePlayerActions } from './actions/usePlayerActions';
+import {
+  DEFAULT_PRELOAD_CACHE_MAX_SIZE,
+  DEFAULT_PRELOAD_CACHE_TTL_MS,
+  removePreloadCache,
+  type PreloadCache,
+  type PreloadPromiseMap,
+} from './effects/preloadCache';
 import { useAudioInterruption } from './effects/useAudioInterruption';
 import { useBatchStateSync } from './effects/useBatchStateSync';
 import { useControllerRegister } from './effects/useControllerRegister';
@@ -39,12 +46,18 @@ import { useLoadSong } from './effects/useLoadSong';
 import { useMediaSession } from './effects/useMediaSession';
 import { useNetworkRecovery } from './effects/useNetworkRecovery';
 import { usePlayerEvents } from './effects/usePlayerEvents';
+import { usePreloadNext } from './effects/usePreloadNext';
 import { useRafTimeSync } from './effects/useRafTimeSync';
 import { useResetOnEmpty } from './effects/useResetOnEmpty';
 import { useVolumeSync } from './effects/useVolumeSync';
 import { useWakeLock } from './effects/useWakeLock';
 import { useLoadRefs } from './refs/useLoadRefs';
 
+/**
+ * 注意：audioId 视为实例生命周期内不变。
+ * 若业务需要动态切换 audioId，请通过 <Comp key={audioId} ... /> 重挂载，
+ * 否则 refs / 预加载缓存 / 控制器注册等仍绑定旧实例，可能产生状态污染。
+ */
 export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   const {
     service,
@@ -62,7 +75,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onSongChange,
     onModeChange,
     audioId = '__default__',
-    // 业务行为开关：与底层媒体配置解耦（统一挂 behaviors 下）
     behaviors = {},
   } = props;
 
@@ -79,6 +91,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     fadeInDuration = 200,
     fadeOutDuration = 150,
     switchFadeOutDuration = 80,
+    preloadNextConfig,
   } = behaviors;
 
   const playerStore = getOrCreatePlayerStore(audioId);
@@ -123,9 +136,14 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   const mediaEventRef = useRef<(event: MediaEvent) => void>(() => {});
 
+  // 预加载缓存与进行中的预加载请求（每个 audioId 独立）
+  const preloadCacheRef = useRef<PreloadCache>(new Map());
+  const preloadingPromisesRef = useRef<PreloadPromiseMap>(new Map());
+
   useDefaultPlayList(defaultPlayList, audioId);
 
   const recoveringRef = useRef(false);
+
   const audio = useAudio({
     ...props,
     h5,
@@ -140,6 +158,12 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onMediaEvent: (event) => {
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
+
+        // 当前歌曲出错：清理预加载缓存，避免后续复用坏 URL
+        const song = currentSongRef.current;
+        if (song) {
+          removePreloadCache(preloadCacheRef.current, song.id);
+        }
 
         const recoverable =
           event.code === 'MEDIA_ERR_NETWORK' ||
@@ -202,6 +226,21 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     }
   }, [isPlayingIntent]);
 
+  // 列表变化时清理不再存在于列表中的缓存条目
+  useEffect(() => {
+    if (!playList.length) {
+      preloadCacheRef.current.clear();
+      preloadingPromisesRef.current.clear();
+      return;
+    }
+    const validIds = new Set(playList.map((s) => s.id));
+    for (const id of Array.from(preloadCacheRef.current.keys())) {
+      if (!validIds.has(id)) {
+        preloadCacheRef.current.delete(id);
+      }
+    }
+  }, [playList]);
+
   // 统一生命周期事件：状态驱动 + 底层媒体事件合并
   const { emit, handleMediaEvent } = usePlayerEvents({
     playing,
@@ -217,7 +256,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onModeChange,
   });
 
-  // layout effect 保证在 useAudio 的 passive effect 触发媒体事件前完成桥接
   useLayoutEffect(() => {
     mediaEventRef.current = handleMediaEvent;
   }, [handleMediaEvent]);
@@ -229,14 +267,12 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   const setCurrentTimeBySeconds = timeStore.getState().setCurrentTimeBySeconds;
   const resetTime = timeStore.getState().reset;
 
-  // 监听切歌（currentSong?.id 变化时），强制重置高精度时间 store
   useEffect(() => {
     resetTime();
   }, [currentSong?.id, resetTime]);
 
   useRafTimeSync({ audioEl, playing, setCurrentTimeBySeconds });
 
-  // 断网/错误恢复时记录：songId + 进度
   const pendingResumeRef = useRef<{ songId: number; time: number } | null>(
     null,
   );
@@ -264,6 +300,17 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     [emit, onLoadError],
   );
 
+  const preloadTtlMs =
+    preloadNextConfig?.cacheTtlMs ?? DEFAULT_PRELOAD_CACHE_TTL_MS;
+  const preloadMaxSize =
+    preloadNextConfig?.maxCacheSize ?? DEFAULT_PRELOAD_CACHE_MAX_SIZE;
+
+  // cacheTtlMs <= 0 表示禁用 URL 缓存读写
+  const urlCacheEnabled = preloadTtlMs > 0;
+  // 预加载依赖缓存：缓存禁用时预加载自动禁用
+  const preloadEnabled =
+    urlCacheEnabled && (preloadNextConfig?.enabled ?? true);
+
   const loadSong = useLoadSong(
     {
       service,
@@ -282,9 +329,46 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       loadingSongIdRef: refs.loadingSongIdRef,
       retry: loadRetry,
       onLoadError: handleLoadError,
+      preloadCacheRef: urlCacheEnabled ? preloadCacheRef : undefined,
+      preloadingPromisesRef: urlCacheEnabled
+        ? preloadingPromisesRef
+        : undefined,
+      preloadCacheTtlMs: preloadTtlMs,
+      preloadCacheMaxSize: preloadMaxSize,
     },
     playerStore,
   );
+
+  // 预加载下一首（当前曲进度到达阈值后提前解析下一首 URL）
+  usePreloadNext({
+    enabled: preloadEnabled,
+    store: playerStore,
+    currentSongId: currentSong?.id ?? null,
+    currentTime,
+    duration,
+    playing,
+    isReady,
+    isLive,
+    playMode,
+    service,
+    cacheRef: preloadCacheRef,
+    preloadingPromisesRef,
+    loadingSongIdRef: refs.loadingSongIdRef,
+    loadedSongIdRef: refs.loadedSongIdRef,
+    isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
+    triggerRatio: preloadNextConfig?.triggerRatio,
+    remainingSeconds: preloadNextConfig?.remainingSeconds,
+    shortDurationSeconds: preloadNextConfig?.shortDurationSeconds,
+    cacheTtlMs: preloadTtlMs,
+    timeoutMs: preloadNextConfig?.timeoutMs,
+    maxCacheSize: preloadMaxSize,
+
+    crossOrigin: props.crossOrigin,
+    mediaPreload: preloadNextConfig?.mediaPreload,
+    mediaPreloadBytes: preloadNextConfig?.mediaPreloadBytes,
+    mediaPreloadTimeoutMs: preloadNextConfig?.mediaPreloadTimeoutMs,
+    mediaPreloadRespectSaveData: preloadNextConfig?.mediaPreloadRespectSaveData,
+  });
 
   // 切歌后清理不属于当前歌曲的待恢复进度
   useEffect(() => {
@@ -330,6 +414,9 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
         return reloadSource(true);
       }
 
+      // 重载前清理当前歌曲缓存，避免复用可能已过期的 URL
+      removePreloadCache(preloadCacheRef.current, currentSong.id);
+
       const timeFromEl =
         audioEl && Number.isFinite(audioEl.currentTime)
           ? audioEl.currentTime
@@ -359,7 +446,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     setIsPlaying,
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
     loadingSongIdRef: refs.loadingSongIdRef,
-    // 网络恢复重载期间的 pause 不算系统打断
     ignorePauseRef: pendingResumeRef,
     resumeOnInterruptionEnd,
     onInterruptionStart,
@@ -412,7 +498,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   useWakeLock(playing, enableWakeLock);
 
-  // 业务 seek：触发顶层 seek 事件
   const onSeek = useCallback(
     (seconds: number) => {
       actions.onSeek(seconds);
@@ -445,7 +530,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     });
   }, [actions.onSeekBackward, audioEl, emit]);
 
-  // MediaSession seek：走底层 seek，不改变意图，但同样算用户 seek
   const onMediaSessionSeek = useCallback(
     (time: number) => {
       seek(time);
@@ -533,6 +617,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       getOrCreatePlayerPhysicalStore(audioId).getState().reset();
       getOrCreatePlaybackTimeStore(audioId).getState().reset();
       pendingResumeRef.current = null;
+      preloadCacheRef.current.clear();
+      preloadingPromisesRef.current.clear();
     };
   }, [audioId]);
 

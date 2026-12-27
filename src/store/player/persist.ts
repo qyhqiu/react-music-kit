@@ -5,6 +5,7 @@ import {
   type StorageValue,
 } from 'zustand/middleware';
 import { playModeKeys } from '../../constants/playMode';
+import { buildShuffleState } from './shuffle';
 import type { PersistedState, PlayerStore } from './types';
 
 /**
@@ -107,10 +108,37 @@ const mergePersisted = (
       ? p.volume
       : current.volume;
 
-  return { ...current, playList, currentPlayingSongId, playMode, volume };
+  // 随机模式持久化恢复：shuffleOrder 不在白名单中，恢复后为空。
+  // 必须在此重建随机队列，否则初始 random 会退化为按列表顺序播放。
+  if (playMode === 'random' && playList.length > 0) {
+    const { shuffleOrder, shuffleIndex } = buildShuffleState(
+      playList,
+      currentPlayingSongId,
+    );
+    return {
+      ...current,
+      playList,
+      currentPlayingSongId,
+      playMode,
+      volume,
+      shuffleOrder,
+      shuffleIndex,
+      pendingNextShuffleOrder: null,
+    };
+  }
+
+  return {
+    ...current,
+    playList,
+    currentPlayingSongId,
+    playMode,
+    volume,
+    shuffleOrder: [],
+    shuffleIndex: -1,
+    pendingNextShuffleOrder: null,
+  };
 };
 
-/** 持久化中间件配置（纯配置，无状态；storage 由 createPlayerStore 按实例覆盖为节流包装） */
 export const playerPersistOptions: PersistOptions<PlayerStore, PersistedState> =
   {
     name: 'player-store',

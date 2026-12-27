@@ -9,6 +9,7 @@ export const initialPlayerState: PlayerState = {
   playList: [],
   shuffleOrder: [],
   shuffleIndex: -1,
+  pendingNextShuffleOrder: null,
 
   // 音量（持久化的用户设置，运行期与 audio 双向同步）
   volume: 0.3,

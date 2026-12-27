@@ -1,6 +1,6 @@
 /** 淡入淡出配置 */
 export interface MediaFadeConfig {
-  /** 是否启用淡入淡出，默认 true */
+  /** 是否启用淡入淡出，默认 false */
   enableFade?: boolean;
   /** 播放淡入时长（ms），默认 200 */
   fadeInDuration?: number;
