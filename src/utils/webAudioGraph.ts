@@ -80,7 +80,9 @@ export function isWebAudioUrlAllowed(
  *
  * 组合了环境能力与 URL 规则；空 src 返回 false，等资源就绪后再建图。
  * 已建图元素请用 hasWebAudioGraph 判断：图不可撤销，同一元素之后切到
- * 不兼容的跨域源仍会静音，需要在切源前处理。
+ * 不兼容的跨域源仍会静音——useMedia / useAudioPlayer 的切源流程会据此
+ * 自动重建媒体元素降级（新元素不建图，走原生输出）；直接自行操作元素
+ * 的场景需在切源前处理。
  */
 export function isWebAudioAllowed(el: HTMLMediaElement | null): boolean {
   if (!el || !isWebAudioSupported()) return false;

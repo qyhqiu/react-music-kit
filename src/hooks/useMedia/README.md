@@ -339,7 +339,7 @@ switchSrc(next, autoPlay?)
 
 - **每个实例一个元素**：每次调用 `useMedia` 都会创建一个独立媒体元素，卸载即销毁；不要在列表项中滥用（必要时提升到父级）。
 - **video 默认离屏**：`mediaType: "video"` 必须传 `container`（或手动挂载 `mediaEl`）才能显示；容器本身不会自动给 video 设定尺寸，需要业务通过样式控制。
-- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**一旦成功创建过 Web Audio 图，后续再切到不支持 CORS 的跨域 URL 仍会静音，需业务保证所有音频源统一满足 CORS 或同源。
+- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
 - **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为；视频有声自动播放通常会被拦截，可先 `muted: true` 或等待用户手势后手动 `play()`。
 - **`preload` 与 `autoPlay` 的协同**：Hook 内部只在「首次挂载自动播放」「切源续播」以及「`autoPlay` prop 为 true 时」通过 `resolvePreload` 把 `none` 提升为 `auto`，其余场景保持用户传入值；手动 `play()` 本身会强制加载。
 - **`crossOrigin` 与 CORS**：不设置时元素默认同源策略，跨域媒体能播但 Web Audio 分析器可能拿到静音数据；设置了则要求资源服务器返回 CORS 头。
