@@ -101,7 +101,7 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 | `sourceType`            | `"auto" \| "native" \| "hls"`                           | `"auto"` | 源类型：`auto` 对 `.m3u8` 自动选择 HLS 适配（支持原生 HLS 的浏览器走原生，其余用 hls.js）；`hls` 强制走 HLS 适配器；`native` 直接交给原生元素                                                                                        |
 | `sourceAdapter`         | `SourceAdapter`                                         | -        | 自定义源适配器（优先于 `sourceType`）：`(el, src, ctx) => handle \| void \| Promise<handle \| void>`，`ctx` 提供 `setLive` / `emitError`，`handle` 可提供 `destroy` / `isLive` / `getLiveSyncPosition` / `seekToLiveEdge`            |
 | `liveEdgeThreshold`     | `number`                                                | `5`      | 距直播边缘多少秒内判定 `isAtLiveEdge`                                                                                                                                                                                                |
-| `enableFade`            | `boolean`                                               | `false`  | 是否启用淡入淡出（Web Audio GainNode）；启用后频谱分析与淡入淡出共存于同一条共享音频链路                                                                                                                                             |
+| `enableFade`            | `boolean`                                               | `false`  | 是否启用淡入淡出（Web Audio GainNode）；跨域音频需 CORS（见「说明」），不满足时自动降级为直接播放                                                                                                                                    |
 | `fadeInDuration`        | `number`                                                | `200`    | 播放淡入时长（ms）                                                                                                                                                                                                                   |
 | `fadeOutDuration`       | `number`                                                | `150`    | 暂停淡出时长（ms）                                                                                                                                                                                                                   |
 | `switchFadeOutDuration` | `number`                                                | `80`     | 切歌 / 换源淡出时长（ms）                                                                                                                                                                                                            |
@@ -329,6 +329,8 @@ switchSrc(next, autoPlay?)
 - **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；`cancel` 恢复 gain=1（强制暂停 / 切源 / 再次播放用）；
 - 启用后元素仍可继续使用 `volume` / `muted`（元素音量在进入 Web Audio 链路前生效）。
 
+**淡入淡出与跨域**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
+
 #### 11. 卸载清理
 
 卸载时：解绑全部事件、清理定时器与 pending Promise、销毁当前源适配器、`pause()`；H5 / DOM 元素已挂载的从 DOM 摘除，虚拟模式 `removeAttribute('src') + load()`（并进入销毁 abort 宽限期），最后显式重置状态并置 `mediaEl = null`。
@@ -337,6 +339,7 @@ switchSrc(next, autoPlay?)
 
 - **每个实例一个元素**：每次调用 `useMedia` 都会创建一个独立媒体元素，卸载即销毁；不要在列表项中滥用（必要时提升到父级）。
 - **video 默认离屏**：`mediaType: "video"` 必须传 `container`（或手动挂载 `mediaEl`）才能显示；容器本身不会自动给 video 设定尺寸，需要业务通过样式控制。
+- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**一旦成功创建过 Web Audio 图，后续再切到不支持 CORS 的跨域 URL 仍会静音，需业务保证所有音频源统一满足 CORS 或同源。
 - **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为；视频有声自动播放通常会被拦截，可先 `muted: true` 或等待用户手势后手动 `play()`。
 - **`preload` 与 `autoPlay` 的协同**：Hook 内部只在「首次挂载自动播放」「切源续播」以及「`autoPlay` prop 为 true 时」通过 `resolvePreload` 把 `none` 提升为 `auto`，其余场景保持用户传入值；手动 `play()` 本身会强制加载。
 - **`crossOrigin` 与 CORS**：不设置时元素默认同源策略，跨域媒体能播但 Web Audio 分析器可能拿到静音数据；设置了则要求资源服务器返回 CORS 头。

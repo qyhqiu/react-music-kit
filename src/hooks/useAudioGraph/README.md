@@ -79,15 +79,15 @@ mobile: false
 
 ### 返回值（`SpectrumResult`）
 
-| 字段            | 类型                   | 说明                                                                                                  |
-| --------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `frame`         | `SpectrumFrame`        | 降级模式下的当前帧数据（无 `onFrame` 时按 `stateUpdateInterval` 更新；暂停 / 空源时为 `EMPTY_FRAME`） |
-| `analyser`      | `AnalyserNode \| null` | 底层分析节点实例，可自行读取或接入其他节点                                                            |
-| `error`         | `string \| null`       | 错误信息（不支持 Web Audio / 跨域受限等），成功初始化后为 `null`                                      |
-| `contextState`  | `AudioContextState`    | 音频上下文状态：`running / suspended / closed`                                                        |
-| `isInitialized` | `boolean`              | 是否已完成初始化（source → analyser 连接成功）                                                        |
-| `isActive`      | `boolean`              | rAF 循环是否运行中（暂停 / 页面隐藏时为 `false`）                                                     |
-| `resume`        | `() => Promise<void>`  | 手动唤醒音频上下文（**必须在用户手势中调用**，用于绕过自动播放策略）                                  |
+| 字段            | 类型                   | 说明                                                                                                                                    |
+| --------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `frame`         | `SpectrumFrame`        | 降级模式下的当前帧数据（无 `onFrame` 时按 `stateUpdateInterval` 更新；暂停 / 空源时为 `EMPTY_FRAME`）                                   |
+| `analyser`      | `AnalyserNode \| null` | 底层分析节点实例，可自行读取或接入其他节点                                                                                              |
+| `error`         | `string \| null`       | 错误信息（不支持 Web Audio / 建图过程异常等）；**跨域未配 CORS 时静默降级（`error` 为 `null`，无频谱但不静音）**，成功初始化后为 `null` |
+| `contextState`  | `AudioContextState`    | 音频上下文状态：`running / suspended / closed`                                                                                          |
+| `isInitialized` | `boolean`              | 是否已完成初始化（source → analyser 连接成功）                                                                                          |
+| `isActive`      | `boolean`              | rAF 循环是否运行中（暂停 / 页面隐藏时为 `false`）                                                                                       |
+| `resume`        | `() => Promise<void>`  | 手动唤醒音频上下文（**必须在用户手势中调用**，用于绕过自动播放策略）                                                                    |
 
 ### `SpectrumFrame`（帧数据）
 
@@ -196,11 +196,11 @@ export interface SpectrumFrame {
 
 #### 6. 错误处理
 
-| 场景                                            | 表现                                                                                              |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 环境不支持 Web Audio API                        | `error = "当前环境不支持 Web Audio API"`                                                          |
-| 跨域受限（`SecurityError` / cross-origin 提示） | `error = "音频跨域受限，请为 media 标签设置 crossOrigin='anonymous'"`（需资源服务器返回 CORS 头） |
-| 其他初始化异常                                  | `error = e.message`（`analyser` 保持 `null`，rAF 不启动）                                         |
+| 场景                     | 表现                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 环境不支持 Web Audio API | `error = "当前环境不支持 Web Audio API"`                                                                                                                      |
+| 跨域未配置 CORS          | **静默降级**：`error` 保持 `null`、不创建图、无频谱数据（元素走原生输出，**不会静音**）；`loadedmetadata` 后自动重试判断（补上 `crossOrigin` 或切同源后恢复） |
+| 其他初始化异常           | `error = e.message`（`analyser` 保持 `null`，rAF 不启动）                                                                                                     |
 
 #### 7. 手动唤醒（`resume`）
 
@@ -223,12 +223,12 @@ export interface SpectrumFrame {
 
 ### 注意事项
 
-- **跨域是硬前提**：分析跨域音频必须给媒体元素设置 `crossOrigin="anonymous"` **且服务器返回 CORS 头**，否则初始化直接报错（拿到的是静音数据甚至无法创建 source）。
+- **跨域与 CORS**：分析跨域音频必须给媒体元素设置 `crossOrigin="anonymous"` **且服务器返回 CORS 头**，否则**静默降级**（`error` 为 `null`、无频谱数据，元素走原生输出不会静音）；一旦成功创建过 Web Audio 图，之后切到不支持 CORS 的跨域源时，`useMedia` / `useAudioPlayer` 会**自动重建媒体元素降级**（新元素不建图、走原生输出不静音，频谱随之失效）；直接自行操作原生媒体元素的场景则需业务保证所有音频源统一同源或满足 CORS。
 - **同一元素只能建一次 source**：同一 `mediaEl` 被多个 `useAudioGraph` 实例共用时，source 复用缓存、各自建 analyser，声音不会受影响；但**不要**在别处再对同一元素调 `createMediaElementSource`。
 - **传入 `onFrame` 后 `frame` 状态不再更新**：两条路径互斥，按渲染方式二选一。
 - **暂停语义**：默认 `pauseWhenPaused: true`，暂停即停帧——无 `onFrame` 时 `frame` 会回到 `EMPTY_FRAME`（UI 记得做空态），有 `onFrame` 时画面定格（需自行清屏 / 淡出时可在 `onFrame` 内处理）。
 - **`resume` 需要用户手势**：无手势环境（如自动播放被拦截）可能一直 `suspended`，音频仍在播但分析数据全为 0。
 - **`fftSize` 必须为 2 的幂**：传非法值会被归一化为 256（[normalizeFft](webAudio.ts)）；频率 bin 数量 = `fftSize / 2`，越大频率分辨率越高、时域响应越慢。
 - **帧率控制**：默认不限制（`minInterval = 0`，即跟屏幕刷新率）；移动端或性能敏感场景建议设置 `minInterval`。
-- **与淡入淡出的共存**：`useMedia` / `useAudio` 开启 `enableFade` 时共用同一共享图（gain 链路），频谱分析不受影响；若媒体元素跨域未配置 CORS，两者都会静默降级（频谱报错、淡入淡出失效，声音正常）。
+- **与淡入淡出的共存**：`useMedia` / `useAudio` 开启 `enableFade` 时共用同一共享图（gain 链路），频谱分析不受影响；若媒体元素跨域未配置 CORS，两者都会静默降级（无频谱、无淡入淡出，元素走原生输出，声音正常）。
 - **与 `AudioVisualizer` 的关系**：`AudioVisualizer` 内部固定 `fftSize: 256`、`smoothing: 0.82`、`minDecibels: -85`、`maxDecibels: -25`、`enableWaveform: false`，并使用 `onFrame` 直绘 Canvas；需要完全自定义参数或绘制时直接使用本 Hook。

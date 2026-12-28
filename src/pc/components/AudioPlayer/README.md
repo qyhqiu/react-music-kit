@@ -465,7 +465,7 @@ AudioPlayerContext value = { audioId: "sidebar" }
 - **持久化**：player store 只持久化 `playList` / `currentPlayingSongId` / `playMode` / `volume`（key 为 `player-store_${audioId}`），物理态与时间 store 不落盘；同一 `audioId` 下次挂载会恢复上次的列表与音量。
 - **操作兜底**：`usePlayerActions` 在控制器未注册时返回兜底 Proxy，所有方法调用不报错但也不生效（适合 SSR / 播放器未挂载阶段）。
 - **空列表时播放控制空转**：不传 `defaultPlayList` 且未添加歌曲时，播放/切歌等操作不会生效（意图层有防御）；先通过 `addSongsAndPlay` / `addToPlaylist` 填充列表。
-- **频谱需自行开启 CORS**：`AudioPlayer` 不强制 `crossOrigin`；需要频谱分析时传入 `crossOrigin="anonymous"` 并确保资源服务器返回 CORS 头。
+- **频谱 / 淡入淡出需自行开启 CORS**：`AudioPlayer` 不强制 `crossOrigin`；需要频谱分析或淡入淡出（`behaviors.fade.enabled`）时传入 `crossOrigin="anonymous"` 并确保资源服务器返回 CORS 头。淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
 - **切歌期间进度短暂归零**：换源瞬间 `duration` / 进度 / 缓冲百分比会重置，UI 需容忍过渡（可结合 `isReady` / `buffering` 展示加载态）。
 - **拖拽解锁依赖物理 `seeking` 状态**：抬起后若底层未产生实际 seek（如点击进度条原位置，`seeking` 不变化），拖拽锁定与预览态不会被清理、进度停留在预览值。这是「防闪动」设计的取舍。
 - **SSR 安全**：音频元素在 `useEffect` 中创建，store 持久化对 `window` 做了守卫，服务端渲染输出静态 UI。

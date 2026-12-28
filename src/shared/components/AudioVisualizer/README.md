@@ -20,7 +20,7 @@ mobile: false
 - **零 React 重渲染**：数据经 `useAudioGraph` 的 `onFrame` 直抛给 Canvas，rAF 级流畅度不触发组件重渲染
 - **自适应画布**：ResizeObserver + window resize 双监听，DPR 感知缩放，rAF 节流合并，防止强制回流
 - **暂停自动定格**：内部 `pauseWhenPaused` 生效，音频暂停时自然停帧，无需外部传 `playing` 状态
-- **错误可外传**：解析/初始化失败时通过 `onError` 通知外部（如 Toast 提示），同时组件不渲染画布
+- **错误可外传**：建图过程真实异常（环境不支持 Web Audio 等）时通过 `onError` 通知外部（如 Toast 提示）；跨域未配 CORS 时静默降级为无频谱（不触发 `onError`）
 - **定位**：纯展示层，数据全部来自底层 Hook；与 [`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) / [`AudioPlayer`](../../pc/components/AudioPlayer/README.md) store 中的 `audioEl`、以及 [`useAudio`](../../hooks/useAudio/README.md) 返回的 `audioEl` 天然衔接
 
 适合播放器封面频谱、播放页背景律动、设置项多形态频谱切换，或任意 `HTMLMediaElement`（audio / video）驱动的可视化场景。
@@ -41,22 +41,22 @@ mobile: false
 
 ### 错误处理
 
-当环境不支持 Web Audio、媒体未设置 `crossOrigin="anonymous"` 或资源未返回 CORS 头导致初始化失败时，`onError` 会收到失败原因；同时组件不渲染画布，业务层可展示 Toast 或降级 UI。
+当环境不支持 Web Audio 等真实初始化异常发生时，`onError` 会收到失败原因、组件不渲染画布；**跨域未配 CORS 时静默降级**（画布正常渲染但无频谱数据，元素走原生输出不静音）。
 
 <code src="./demo/error-handling.tsx"></code>
 
 ## API
 
-| 参数              | 说明                                                                             | 类型                                                                                           | 默认值   |
-| ----------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------- |
-| `mediaEl`         | 任意媒体元素（audio 或 video），作为 Web Audio 源                                | `HTMLMediaElement \| null`                                                                     | **必填** |
-| `mode`            | 频谱可视化模式（见下表）                                                         | `"bars" \| "barWave" \| "vertLines" \| "lightning" \| "doubleLine" \| "doubleBars" \| "waves"` | `"bars"` |
-| `bars`            | 柱形模式（`bars`）的采样点 / 柱子数量                                            | `number`                                                                                       | `48`     |
-| `wavePoints`      | 波形模式（除 `bars` 外 6 种）的采样点数量                                        | `number`                                                                                       | `100`    |
-| `pauseWhenPaused` | 音频暂停时是否停止采样并定格画面（`false` 时暂停仍保持采样，用于持续绘制或淡出） | `boolean`                                                                                      | `true`   |
-| `onError`         | 音频解析或初始化失败时的回调，用于外部 UI 提示（如 Toast）；触发时组件不渲染画布 | `(reason: string) => void`                                                                     | -        |
-| `style`           | 追加到画布的样式（与默认 `width/height: 100%; display: block` 合并）             | `CSSProperties`                                                                                | -        |
-| `className`       | 画布类名                                                                         | `string`                                                                                       | -        |
+| 参数              | 说明                                                                                                                                      | 类型                                                                                           | 默认值   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------- |
+| `mediaEl`         | 任意媒体元素（audio 或 video），作为 Web Audio 源                                                                                         | `HTMLMediaElement \| null`                                                                     | **必填** |
+| `mode`            | 频谱可视化模式（见下表）                                                                                                                  | `"bars" \| "barWave" \| "vertLines" \| "lightning" \| "doubleLine" \| "doubleBars" \| "waves"` | `"bars"` |
+| `bars`            | 柱形模式（`bars`）的采样点 / 柱子数量                                                                                                     | `number`                                                                                       | `48`     |
+| `wavePoints`      | 波形模式（除 `bars` 外 6 种）的采样点数量                                                                                                 | `number`                                                                                       | `100`    |
+| `pauseWhenPaused` | 音频暂停时是否停止采样并定格画面（`false` 时暂停仍保持采样，用于持续绘制或淡出）                                                          | `boolean`                                                                                      | `true`   |
+| `onError`         | 初始化真实异常（环境不支持 Web Audio 等）时的回调，用于外部 UI 提示（如 Toast）；触发时组件不渲染画布（跨域未配 CORS 属静默降级，不触发） | `(reason: string) => void`                                                                     | -        |
+| `style`           | 追加到画布的样式（与默认 `width/height: 100%; display: block` 合并）                                                                      | `CSSProperties`                                                                                | -        |
+| `className`       | 画布类名                                                                                                                                  | `string`                                                                                       | -        |
 
 ### 类型定义
 
@@ -160,9 +160,9 @@ draw(frequency)：
 
 ### 错误处理（`error` → `onError` + 不渲染）
 
-`useAudioGraph` 初始化失败（不支持 Web Audio / 跨域受限）时 `error` 非空，组件做两件事：
+`useAudioGraph` 初始化真实异常（不支持 Web Audio 等）时 `error` 非空，组件做两件事：
 
-1. **通知外部**：`error` 变化时调用 `onError(error)`，业务层可弹 Toast 提示用户（如「音频跨域受限，请为 media 标签设置 crossOrigin='anonymous'」）；
+1. **通知外部**：`error` 变化时调用 `onError(error)`，业务层可弹 Toast 提示用户（跨域未配 CORS 属静默降级，不会走到这里）；
 2. **不渲染画布**：组件 `return null`——频谱缺失不影响播放器其他 UI。
 
 ### 使用场景
@@ -199,7 +199,7 @@ export default function Demo() {
 
 ### 注意事项
 
-- **`crossOrigin` 是硬前提**：媒体元素必须设置 `crossOrigin="anonymous"` 且资源服务器返回 CORS 头，否则组件渲染为 `null`；建议配合 `onError` 给用户明确提示，而不是无声消失。
+- **`crossOrigin` 与 CORS**：分析跨域音频必须设置 `crossOrigin="anonymous"` 且资源服务器返回 CORS 头，否则**静默降级为无频谱**（画布渲染但无数据、元素不静音）；一旦成功创建过 Web Audio 图，之后切到不支持 CORS 的跨域源时，`useMedia` / `useAudioPlayer` 会**自动重建媒体元素降级**（新元素不建图、走原生输出不静音，频谱随之失效）；直接自行操作原生媒体元素的场景则需业务保证所有音频源统一同源或满足 CORS。
 - **父容器必须有尺寸**：画布默认 `width/height: 100%`，父级没有确定宽高时画布尺寸为 0，什么都不显示；组件通过 ResizeObserver 跟随父级变化。
 - **暂停时画面定格**：`pauseWhenPaused` 默认 `true`，暂停即停帧定格；传 `false` 可让暂停期间继续采样绘制（如需暂停淡出等效果，也可自行包一层样式控制透明度）。
 - **`bars` 只对 `bars` 模式生效**，`wavePoints` 对另外 6 种模式生效；调大点数会获得更精细的波形，同时增加每帧计算量。

@@ -215,9 +215,42 @@ export function useMedia<T extends MediaType>({
     lastAssignedSrcRef.current = nextSrc;
   }, []);
 
+  // —— 已建图元素切到不兼容跨域源时的「重建媒体元素」降级 ——
+  // MediaElementSource 不可撤销：继续复用原元素必然静音，重建新元素后
+  // 首次建图预判不通过 → 不建图 → 原生输出（无淡入淡出 / 频谱，但不会静音）
+  const [elementGeneration, setElementGeneration] = useState(0);
+  const recreateStateRef = useRef<{
+    src: string;
+    time: number;
+    autoPlay: boolean;
+  } | null>(null);
+
+  const recreateElement = useCallback(
+    (nextSrc: string, autoPlay?: boolean) => {
+      const el = elRef.current;
+      if (!el) return;
+      const time = Number.isFinite(el.currentTime) ? el.currentTime : 0;
+      const shouldAutoPlay =
+        autoPlay !== undefined ? autoPlay : !el.paused && !el.ended;
+      recreateStateRef.current = {
+        src: nextSrc,
+        time,
+        autoPlay: shouldAutoPlay,
+      };
+      // 同步对外 src 状态与 srcchange 事件（重建后的 init 会再设一次同值）
+      emitSrcChange(nextSrc);
+      setElementGeneration((n) => n + 1);
+    },
+    [emitSrcChange],
+  );
+
   // —— 初始化与事件绑定 ——
   useEffect(() => {
-    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(initialSrc ?? '');
+    const recreate = recreateStateRef.current;
+    recreateStateRef.current = null;
+    const effectiveInitialSrc = recreate?.src ?? initialSrc;
+
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(effectiveInitialSrc ?? '');
     const useCustomSource =
       Boolean(sourceAdapterRef.current) ||
       sourceTypeRef.current === 'hls' ||
@@ -229,7 +262,7 @@ export function useMedia<T extends MediaType>({
       tag: mediaType,
       useH5Tag,
       crossOrigin,
-      src: useCustomSource ? undefined : initialSrc,
+      src: useCustomSource ? undefined : effectiveInitialSrc,
       preload: effectiveInitialPreload,
     });
     if (!created) return;
@@ -278,13 +311,36 @@ export function useMedia<T extends MediaType>({
     // 绑定淡入淡出元素（懒创建 AudioContext / GainNode / MediaElementSource）
     fadeControllerRef.current?.bindElement(el);
 
-    setSrcState(initialSrc ?? '');
-    lastAssignedSrcRef.current = useCustomSource ? '' : (initialSrc ?? '');
+    setSrcState(effectiveInitialSrc ?? '');
+    lastAssignedSrcRef.current = useCustomSource
+      ? ''
+      : (effectiveInitialSrc ?? '');
+
+    // 重建降级：等元数据就绪后恢复旧位置，并按续播意图决定是否继续播放
+    if (recreate && recreate.time > 0) {
+      const restorePosition = () => {
+        if (mountedRef.current && elRef.current === el) {
+          try {
+            el.currentTime = recreate.time;
+          } catch {
+            /* metadata 未就绪时忽略，仅重置为 0 */
+          }
+        }
+      };
+      if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        restorePosition();
+      } else {
+        el.addEventListener('loadedmetadata', restorePosition, { once: true });
+      }
+    }
 
     // 首次自动播放兜底
     let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
     let playInitialForAutoplay: (() => void) | null = null;
-    if (autoPlay && initialSrc && !useCustomSource) {
+    const shouldTryAutoPlay =
+      (autoPlay && effectiveInitialSrc && !useCustomSource) ||
+      Boolean(recreate?.autoPlay);
+    if (shouldTryAutoPlay) {
       let hasPlayed = false;
       playInitialForAutoplay = () => {
         if (hasPlayed || !el || !el.paused) return;
@@ -375,7 +431,7 @@ export function useMedia<T extends MediaType>({
       setBuffering(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaType, useH5Tag, crossOrigin]);
+  }, [mediaType, useH5Tag, crossOrigin, elementGeneration]);
 
   // —— 容器挂载 ——
   useLayoutEffect(() => {
@@ -426,6 +482,7 @@ export function useMedia<T extends MediaType>({
         sourceTypeRef,
         onErrorRef,
         fadeController: fadeControllerRef.current ?? undefined,
+        recreateElement,
         markExpectAbort,
         setSeeking,
         setCurrentTime,

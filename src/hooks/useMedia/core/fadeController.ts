@@ -3,6 +3,8 @@ import {
   getAudioContext,
   getOrCreateGraph,
   getOutputGain,
+  isWebAudioAllowed,
+  isWebAudioSupported,
 } from '../../../utils/webAudioGraph';
 
 export interface FadeConfig {
@@ -21,10 +23,10 @@ export function createFadeController(
   let pauseToken = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  // 配置开启 + 环境支持 + 当前元素资源允许接入 Web Audio
+  // （跨域且未设置 crossOrigin 时为 false，淡入淡出整体降级为无效果）
   const isEnabled = () =>
-    config.enabled &&
-    typeof window !== 'undefined' &&
-    Boolean((window as any).AudioContext || (window as any).webkitAudioContext);
+    config.enabled && (el ? isWebAudioAllowed(el) : isWebAudioSupported());
 
   const clearTimer = () => {
     if (timer) {
@@ -133,16 +135,17 @@ export function createFadeController(
     fadeToken += 1;
     clearTimer();
 
-    const gain = el ? getOutputGain(el) : null;
+    if (!el) return;
+    const gain = getOutputGain(el);
+    if (!gain) return;
     const ctx = getAudioContext();
-    if (gain && ctx) {
-      try {
-        const now = ctx.currentTime;
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(1, now);
-      } catch {
-        /* ignore */
-      }
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(1, now);
+    } catch {
+      /* ignore */
     }
   };
 
@@ -155,14 +158,16 @@ export function createFadeController(
     // 切元素前先把旧元素 gain 恢复为 1（避免旧元素无声）
     if (el && el !== nextEl) {
       const gain = getOutputGain(el);
-      const ctx = getAudioContext();
-      if (gain && ctx) {
-        try {
-          const now = ctx.currentTime;
-          gain.gain.cancelScheduledValues(now);
-          gain.gain.setValueAtTime(1, now);
-        } catch {
-          /* ignore */
+      if (gain) {
+        const ctx = getAudioContext();
+        if (ctx) {
+          try {
+            const now = ctx.currentTime;
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(1, now);
+          } catch {
+            /* ignore */
+          }
         }
       }
     }

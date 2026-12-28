@@ -11,6 +11,10 @@ import type {
 } from '../../../types';
 import { isDebug } from '../../../utils/const';
 import {
+  hasWebAudioGraph,
+  isWebAudioUrlAllowed,
+} from '../../../utils/webAudioGraph';
+import {
   EXPECT_ABORT_MS,
   RATE_ENFORCE_EVENTS,
   RATE_ENFORCE_INTERVAL_MS,
@@ -60,6 +64,11 @@ export type SwitchSrcDeps = {
   setIsAtLiveEdge: Dispatch<SetStateAction<boolean>>;
 
   fadeController?: FadeController;
+  /**
+   * 已建 Web Audio 图的元素切到不兼容的跨域源时，重建媒体元素以降级
+   * （新元素不建图，走原生输出：无淡入淡出 / 频谱，但不会静音）
+   */
+  recreateElement?: (nextSrc: string, autoPlay?: boolean) => void;
 };
 
 export type SwitchSrcOptions = {
@@ -89,6 +98,7 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     sourceTypeRef,
     onErrorRef,
     fadeController,
+    recreateElement,
     markExpectAbort,
     setSeeking,
     setCurrentTime,
@@ -131,6 +141,32 @@ export function createSwitcher(deps: SwitchSrcDeps) {
   ) {
     const el = getEl();
     if (!el) return;
+
+    // 适配器路径（HLS.js/MSE）由适配器接管，元素 src 是 blob，不受媒体 CORS 限制；
+    // 原生路径（含 Safari 原生 HLS）才需要判断。提前算一次，后面复用。
+    const adapter = nextSrc ? pickAdapter(nextSrc, el) : undefined;
+
+    // 已建图 + 原生路径 + 新源跨域且未开启 CORS：
+    // MediaElementSource 不可撤销，继续复用该元素会静音，必须换新元素降级。
+    if (
+      nextSrc &&
+      !adapter &&
+      hasWebAudioGraph(el) &&
+      !isWebAudioUrlAllowed(nextSrc, el.crossOrigin)
+    ) {
+      const wasPlaying = !el.paused && !el.ended;
+      const shouldAutoPlay =
+        autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
+      if (recreateElement) {
+        recreateElement(nextSrc, shouldAutoPlay);
+        return;
+      }
+      if (isDebug) {
+        console.warn(
+          '[Media] 已建图元素切到跨域且未开启 CORS 的源，将静音（未提供 recreateElement）',
+        );
+      }
+    }
 
     // —— 1. 清理上一轮 ——
     if (pendingCanPlayRef.current) {
@@ -315,8 +351,6 @@ export function createSwitcher(deps: SwitchSrcDeps) {
 
     // —— 6. 统一预加载 ——
     el.preload = resolvePreload(preloadRef.current, shouldAutoPlay);
-
-    const adapter = pickAdapter(nextSrc, el);
 
     // ============ 适配器路径（HLS 等：源由适配器接管，不直接给 el.src 赋值）============
     if (adapter) {
