@@ -22,6 +22,12 @@ export interface UseMediaSessionDeps {
   onPlay: () => void;
   /** 系统触发暂停（应同步意图态） */
   onPause: () => void;
+  /**
+   * 系统触发 stop（停止/释放）。
+   * 未传时回退到 onPause，兼容旧调用。
+   * 通常业务实现为：pause + seek(0) / 清空当前曲状态。
+   */
+  onStop?: () => void;
   /** 上一首 */
   onPrev: () => void;
   /** 下一首 */
@@ -50,7 +56,7 @@ function isMediaSessionSupported(): boolean {
 }
 
 function getArtworkUrl(song: SongItem | null | undefined): string | undefined {
-  return song?.album?.picUrl || undefined;
+  return song?.album?.picUrl || song?.artist?.img1v1Url || undefined;
 }
 
 function getArtworkMime(url: string): string | undefined {
@@ -60,6 +66,78 @@ function getArtworkMime(url: string): string | undefined {
   if (clean.endsWith('.gif')) return 'image/gif';
   if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
   return undefined;
+}
+
+const ARTWORK_SIZES = [
+  { w: 96, h: 96 },
+  { w: 128, h: 128 },
+  { w: 192, h: 192 },
+  { w: 256, h: 256 },
+  { w: 384, h: 384 },
+  { w: 512, h: 512 },
+] as const;
+
+/** 尝试把 URL 中的 param=WxH / param=WyH 替换为指定尺寸 */
+function buildSizedUrl(url: string, w: number, h: number): string | null {
+  if (!/[?&]param=/i.test(url)) return null;
+  // 兼容 param=300x300 和网易云 param=300y300
+  const replaced = url.replace(/([?&]param=)\d+[xy]\d+/i, `$1${w}y${h}`);
+  return replaced !== url ? replaced : null;
+}
+
+interface ArtworkItem {
+  src: string;
+  sizes?: string;
+  type?: string;
+}
+
+/**
+ * 构建多尺寸 artwork：
+ * - Android 锁屏 / 蓝牙 / 通知栏通常需要多个 size，单一 300x300 可能不显示或被拒绝；
+ * - 若 URL 支持 param=WxH / param=WyH，生成真实多分辨率变体；
+ * - 否则使用同一原图 URL 声明多尺寸，由系统按需选择/缩放；
+ * - 原图 URL 始终保留在列表兜底。
+ */
+function getArtworkList(song: SongItem | null | undefined): ArtworkItem[] {
+  const baseUrl = getArtworkUrl(song);
+  if (!baseUrl) return [];
+
+  const type = getArtworkMime(baseUrl);
+  const result: ArtworkItem[] = [];
+  const seen = new Set<string>();
+
+  const push = (src: string, sizes: string) => {
+    const key = `${src}|${sizes}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push({
+      src,
+      sizes,
+      ...(type ? { type } : {}),
+    });
+  };
+
+  let hasRealVariants = false;
+
+  for (const { w, h } of ARTWORK_SIZES) {
+    const sizedUrl = buildSizedUrl(baseUrl, w, h);
+    if (sizedUrl) {
+      hasRealVariants = true;
+      push(sizedUrl, `${w}x${h}`);
+    }
+  }
+
+  if (!hasRealVariants) {
+    // URL 不支持尺寸参数：用同一原图声明多尺寸，系统会按需选择
+    for (const { w, h } of ARTWORK_SIZES) {
+      push(baseUrl, `${w}x${h}`);
+    }
+  } else {
+    // 即使生成了变体，也保留原图作为兜底（尺寸按默认 512x512 声明）
+    push(baseUrl, '512x512');
+  }
+
+  return result;
 }
 
 // 同一 action 只警告一次，避免多实例/多次 effect 刷屏
@@ -82,6 +160,7 @@ export function useMediaSession({
   isLive = false,
   onPlay,
   onPause,
+  onStop,
   onPrev,
   onNext,
   onSeek,
@@ -95,6 +174,7 @@ export function useMediaSession({
   const handlersRef = useRef({
     onPlay,
     onPause,
+    onStop,
     onPrev,
     onNext,
     onSeek,
@@ -107,6 +187,7 @@ export function useMediaSession({
     handlersRef.current = {
       onPlay,
       onPause,
+      onStop,
       onPrev,
       onNext,
       onSeek,
@@ -117,6 +198,7 @@ export function useMediaSession({
   }, [
     onPlay,
     onPause,
+    onStop,
     onPrev,
     onNext,
     onSeek,
@@ -145,24 +227,13 @@ export function useMediaSession({
     if (typeof MediaMetadata === 'undefined') return;
 
     try {
-      const artworkUrl = getArtworkUrl(currentSong);
-      const artwork = artworkUrl
-        ? [
-            {
-              src: artworkUrl,
-              sizes: '300x300',
-              ...(getArtworkMime(artworkUrl)
-                ? { type: getArtworkMime(artworkUrl) }
-                : {}),
-            },
-          ]
-        : [];
+      const artwork = getArtworkList(currentSong);
 
       navigator.mediaSession.metadata = new MediaMetadata({
         title: currentSong?.name || '未知歌曲',
         artist: currentSong?.artist?.name || '未知歌手',
         album: currentSong?.album?.name || '未知专辑',
-        artwork,
+        artwork: artwork as MediaImage[],
       });
     } catch (e) {
       if (process.env.NODE_ENV !== 'production') {
@@ -171,7 +242,7 @@ export function useMediaSession({
     }
   }, [enabled, supported, currentSong]);
 
-  // 2. 绑定系统媒体控制按键（锁屏 / 耳机线控 / 媒体键）
+  // 2. 绑定系统媒体控制按键（锁屏 / 耳机线控 / 媒体键 / 通知栏 stop）
   useEffect(() => {
     if (!enabled || !supported) return;
 
@@ -180,6 +251,18 @@ export function useMediaSession({
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
       ['play', () => handlersRef.current.onPlay()],
       ['pause', () => handlersRef.current.onPause()],
+      [
+        'stop',
+        () => {
+          const h = handlersRef.current;
+          if (h.onStop) {
+            h.onStop();
+          } else {
+            // 未传 onStop 时回退暂停，兼容旧调用
+            h.onPause();
+          }
+        },
+      ],
       ['previoustrack', () => handlersRef.current.onPrev()],
       ['nexttrack', () => handlersRef.current.onNext()],
       [

@@ -573,6 +573,13 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     isLive,
     onPlay: actions.onPlay,
     onPause: actions.onPause,
+    onStop: () => {
+      // 停止：暂停 + 回到开头 + 同步意图为暂停
+      actions.onPause();
+      if (!isLive) {
+        seek(0);
+      }
+    },
     onPrev: actions.playPrev,
     onNext: actions.playNext,
     onSeek: onMediaSessionSeek,
