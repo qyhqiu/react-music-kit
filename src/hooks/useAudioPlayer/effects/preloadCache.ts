@@ -57,3 +57,12 @@ export function readPreloadCache(
 export function removePreloadCache(cache: PreloadCache, songId: number) {
   cache.delete(songId);
 }
+
+import type { PreloadNextConfig } from '../../../types';
+
+/** 统一解析 URL 缓存配置（useLoadSong / usePreloadNext 共用，避免两处重复推导） */
+export function resolvePreloadCacheConfig(preloadNext?: PreloadNextConfig) {
+  const ttlMs = preloadNext?.cacheTtlMs ?? DEFAULT_PRELOAD_CACHE_TTL_MS;
+  const maxSize = preloadNext?.maxCacheSize ?? DEFAULT_PRELOAD_CACHE_MAX_SIZE;
+  return { ttlMs, maxSize, enabled: ttlMs > 0 };
+}

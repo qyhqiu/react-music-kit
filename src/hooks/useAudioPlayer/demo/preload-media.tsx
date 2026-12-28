@@ -78,7 +78,7 @@ export default function Demo() {
     service: fetchPlayUrl,
     defaultPlayList,
     behaviors: {
-      preloadNextConfig: {
+      preloadNext: {
         enabled: true,
         // 媒体预取：URL 预取成功后的可选增强
         mediaPreload: mode,
@@ -136,7 +136,7 @@ export default function Demo() {
       </div>
 
       <fieldset>
-        <legend>媒体预取配置（behaviors.preloadNextConfig）</legend>
+        <legend>媒体预取配置（behaviors.preloadNext）</legend>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(['none', 'metadata', 'range'] as const).map((item) => (
             <label key={item}>

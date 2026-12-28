@@ -1,9 +1,12 @@
+// useAudioInterruption.ts
+
 import { useEffect, useRef, type RefObject } from 'react';
 
 import type { PlayerStoreApi } from '../../../store/player/core';
+import type { PlayerInterruptionConfig } from '../../../types';
 
-export interface UseAudioInterruptionDeps {
-  enabled?: boolean;
+/** 代码内部依赖：由 useAudioPlayer 注入 */
+export interface UseAudioInterruptionInternalDeps {
   audioEl: HTMLAudioElement | null;
   store: PlayerStoreApi;
 
@@ -16,16 +19,20 @@ export interface UseAudioInterruptionDeps {
   loadingSongIdRef?: RefObject<number | null>;
   /** 重载 / 恢复进行中（如网络恢复）期间的 pause 不算系统打断 */
   ignorePauseRef?: RefObject<{ songId: number; time: number } | null>;
-
-  resumeOnInterruptionEnd?: boolean;
-
-  onInterruptionStart?: () => void;
-  onInterruptionEnd?: (resumed: boolean) => void;
 }
 
-export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
+export function useAudioInterruption(
+  config: PlayerInterruptionConfig | undefined,
+  deps: UseAudioInterruptionInternalDeps,
+) {
   const {
     enabled = true,
+    resumeOnInterruptionEnd = false,
+    onStart: onStart,
+    onEnd: onEnd,
+  } = config ?? {};
+
+  const {
     audioEl,
     store,
     pause,
@@ -34,16 +41,27 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
     isSwitchingSrcRef,
     loadingSongIdRef,
     ignorePauseRef,
-    resumeOnInterruptionEnd = false,
-    onInterruptionStart,
-    onInterruptionEnd,
   } = deps;
 
   const interruptedRef = useRef(false);
   const wasPlayingBeforeRef = useRef(false);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const depsRef = useRef(deps);
-  depsRef.current = deps;
+
+  // 统一 ref：把 deps + config 合并，保证回调始终读到最新值
+  const depsRef = useRef({
+    ...deps,
+    enabled,
+    resumeOnInterruptionEnd,
+    onStart,
+    onEnd,
+  });
+  depsRef.current = {
+    ...deps,
+    enabled,
+    resumeOnInterruptionEnd,
+    onStart,
+    onEnd,
+  };
 
   useEffect(() => {
     if (!enabled) return;
@@ -60,8 +78,8 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       interruptedRef.current = true;
       wasPlayingBeforeRef.current = true;
       depsRef.current.setIsPlaying(false);
-      depsRef.current.pause(); // 立即暂停，避免系统打断后继续出声
-      depsRef.current.onInterruptionStart?.();
+      depsRef.current.pause();
+      depsRef.current.onStart?.();
     };
 
     const tryResume = () => {
@@ -70,14 +88,14 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       const shouldResume =
         depsRef.current.resumeOnInterruptionEnd &&
         wasPlayingBeforeRef.current &&
-        store.getState().playList.length > 0;
+        depsRef.current.store.getState().playList.length > 0;
 
       interruptedRef.current = false;
       wasPlayingBeforeRef.current = false;
       clearResumeTimer();
 
       if (!shouldResume) {
-        depsRef.current.onInterruptionEnd?.(false);
+        depsRef.current.onEnd?.(false);
         return;
       }
 
@@ -96,12 +114,12 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       resumeTimerRef.current = setTimeout(() => {
         resumeTimerRef.current = null;
         const el = depsRef.current.audioEl;
-        if (el?.paused && store.getState().isPlaying) {
+        if (el?.paused && depsRef.current.store.getState().isPlaying) {
           depsRef.current.setIsPlaying(false);
         }
       }, 800);
 
-      depsRef.current.onInterruptionEnd?.(true);
+      depsRef.current.onEnd?.(true);
     };
 
     const handlePause = () => {
@@ -112,7 +130,7 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
       if (depsRef.current.loadingSongIdRef?.current != null) return;
       if (depsRef.current.ignorePauseRef?.current != null) return;
       if (el.ended) return;
-      if (!store.getState().isPlaying) return;
+      if (!depsRef.current.store.getState().isPlaying) return;
 
       markInterrupted();
     };
@@ -128,13 +146,10 @@ export function useAudioInterruption(deps: UseAudioInterruptionDeps) {
     audioEl?.addEventListener('play', handlePlay);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        tryResume();
-      }
+      if (document.visibilityState === 'visible') tryResume();
     };
-    const handleFocus = () => {
-      tryResume();
-    };
+    const handleFocus = () => tryResume();
+
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
 

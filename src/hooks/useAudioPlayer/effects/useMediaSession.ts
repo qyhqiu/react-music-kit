@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 
-import type { SongItem } from '../../../types';
+import type { ArtworkItem, SongItem } from '../../../types';
+
+/** artwork 条目（兼容 MediaImage 结构） */
 
 export interface UseMediaSessionDeps {
   /** 是否启用，默认 false */
@@ -44,6 +46,12 @@ export interface UseMediaSessionDeps {
   onSeekForward: () => void;
   /** 快退 */
   onSeekBackward: () => void;
+
+  /**
+   * 可选：自定义 artwork 列表。
+   * 优先于内置的 URL 尺寸适配；返回空数组时仍会回退内置逻辑。
+   */
+  getArtwork?: (song: SongItem) => ArtworkItem[];
 }
 
 function isMediaSessionSupported(): boolean {
@@ -68,37 +76,74 @@ function getArtworkMime(url: string): string | undefined {
   return undefined;
 }
 
-const ARTWORK_SIZES = [
-  { w: 96, h: 96 },
-  { w: 128, h: 128 },
-  { w: 192, h: 192 },
-  { w: 256, h: 256 },
-  { w: 384, h: 384 },
-  { w: 512, h: 512 },
-] as const;
+/** 常用 artwork 尺寸（Android 锁屏 / 蓝牙 / 通知栏通常需要多尺寸） */
+const ARTWORK_SIZES = [96, 128, 192, 256, 384, 512] as const;
 
-/** 尝试把 URL 中的 param=WxH / param=WyH 替换为指定尺寸 */
-function buildSizedUrl(url: string, w: number, h: number): string | null {
+/**
+ * 网易云音乐：?param=WxH 或 ?param=WyH
+ * 例：xxx.jpg?param=300y300 -> xxx.jpg?param=512y512
+ */
+function replaceNeteaseParam(url: string, size: number): string | null {
   if (!/[?&]param=/i.test(url)) return null;
-  // 兼容 param=300x300 和网易云 param=300y300
-  const replaced = url.replace(/([?&]param=)\d+[xy]\d+/i, `$1${w}y${h}`);
-  return replaced !== url ? replaced : null;
+  const next = url.replace(/([?&]param=)\d+[xy]\d+/i, `$1${size}y${size}`);
+  return next !== url ? next : null;
 }
 
-interface ArtworkItem {
-  src: string;
-  sizes?: string;
-  type?: string;
+/**
+ * QQ 音乐：路径片段 R300x300M000
+ * 例：T002R300x300M000xxx.jpg -> T002R512x512M000xxx.jpg
+ */
+function replaceQQSize(url: string, size: number): string | null {
+  if (!/R\d+x\d+M000/i.test(url)) return null;
+  const next = url.replace(/R\d+x\d+M000/i, `R${size}x${size}M000`);
+  return next !== url ? next : null;
+}
+
+/**
+ * Apple Music：路径片段 100x100bb
+ * 例：xxx/100x100bb.jpg -> xxx/512x512bb.jpg
+ */
+function replaceAppleMusicSize(url: string, size: number): string | null {
+  if (!/\d+x\d+bb/i.test(url)) return null;
+  const next = url.replace(/\d+x\d+bb/i, `${size}x${size}bb`);
+  return next !== url ? next : null;
+}
+
+/**
+ * 尝试把 URL 转换为指定尺寸。
+ * 只对明确支持的平台规则做替换；未知平台返回 null，不盲猜。
+ */
+function buildSizedUrl(url: string, size: number): string | null {
+  return (
+    replaceNeteaseParam(url, size) ??
+    replaceQQSize(url, size) ??
+    replaceAppleMusicSize(url, size)
+  );
 }
 
 /**
  * 构建多尺寸 artwork：
- * - Android 锁屏 / 蓝牙 / 通知栏通常需要多个 size，单一 300x300 可能不显示或被拒绝；
- * - 若 URL 支持 param=WxH / param=WyH，生成真实多分辨率变体；
- * - 否则使用同一原图 URL 声明多尺寸，由系统按需选择/缩放；
- * - 原图 URL 始终保留在列表兜底。
+ * - 若业务传入 getArtwork，优先使用；
+ * - 若 URL 支持已知平台的尺寸参数，生成多分辨率变体，并保留原图兜底；
+ * - 未知平台不猜 URL，使用同一原图声明多尺寸，由系统选择/缩放。
  */
-function getArtworkList(song: SongItem | null | undefined): ArtworkItem[] {
+function getArtworkList(
+  song: SongItem | null | undefined,
+  customGetArtwork?: (song: SongItem) => ArtworkItem[],
+): ArtworkItem[] {
+  if (!song) return [];
+
+  if (customGetArtwork) {
+    try {
+      const custom = customGetArtwork(song);
+      if (custom.length > 0) return custom;
+    } catch (e) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[MediaSession] getArtwork 执行失败，回退内置逻辑', e);
+      }
+    }
+  }
+
   const baseUrl = getArtworkUrl(song);
   if (!baseUrl) return [];
 
@@ -117,23 +162,23 @@ function getArtworkList(song: SongItem | null | undefined): ArtworkItem[] {
     });
   };
 
-  let hasRealVariants = false;
+  let hasVariant = false;
 
-  for (const { w, h } of ARTWORK_SIZES) {
-    const sizedUrl = buildSizedUrl(baseUrl, w, h);
-    if (sizedUrl) {
-      hasRealVariants = true;
-      push(sizedUrl, `${w}x${h}`);
+  for (const size of ARTWORK_SIZES) {
+    const sized = buildSizedUrl(baseUrl, size);
+    if (sized) {
+      hasVariant = true;
+      push(sized, `${size}x${size}`);
     }
   }
 
-  if (!hasRealVariants) {
-    // URL 不支持尺寸参数：用同一原图声明多尺寸，系统会按需选择
-    for (const { w, h } of ARTWORK_SIZES) {
-      push(baseUrl, `${w}x${h}`);
+  if (!hasVariant) {
+    // 未知平台：不猜 URL，同一原图声明多尺寸，由系统按需缩放
+    for (const size of ARTWORK_SIZES) {
+      push(baseUrl, `${size}x${size}`);
     }
   } else {
-    // 即使生成了变体，也保留原图作为兜底（尺寸按默认 512x512 声明）
+    // 已生成变体：仍保留原图作为兜底（尺寸按最大档声明）
     push(baseUrl, '512x512');
   }
 
@@ -167,6 +212,7 @@ export function useMediaSession({
   onFastSeek,
   onSeekForward,
   onSeekBackward,
+  getArtwork,
 }: UseMediaSessionDeps) {
   const supported = isMediaSessionSupported();
 
@@ -211,7 +257,7 @@ export function useMediaSession({
   const currentTimeRef = useRef(currentTime);
   currentTimeRef.current = currentTime;
 
-  // 1. 元数据（歌名 / 歌手 / 专辑 / 封面）
+  // 1. 元数据（歌名 / 歌手 / 专辑 / 多尺寸封面）
   useEffect(() => {
     if (!enabled || !supported) return;
 
@@ -227,7 +273,7 @@ export function useMediaSession({
     if (typeof MediaMetadata === 'undefined') return;
 
     try {
-      const artwork = getArtworkList(currentSong);
+      const artwork = getArtworkList(currentSong, getArtwork);
 
       navigator.mediaSession.metadata = new MediaMetadata({
         title: currentSong?.name || '未知歌曲',
@@ -240,7 +286,7 @@ export function useMediaSession({
         console.warn('[MediaSession] 更新媒体信息失败', e);
       }
     }
-  }, [enabled, supported, currentSong]);
+  }, [enabled, supported, currentSong, getArtwork]);
 
   // 2. 绑定系统媒体控制按键（锁屏 / 耳机线控 / 媒体键 / 通知栏 stop）
   useEffect(() => {
@@ -356,6 +402,7 @@ export function useMediaSession({
 
   useEffect(() => {
     if (!enabled || !supported) return;
+    // 直播不设置 positionState
     if (isLive) return;
     if (!currentSong) return;
     if (!Number.isFinite(duration) || duration <= 0) return;

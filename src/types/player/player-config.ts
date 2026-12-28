@@ -20,8 +20,10 @@ export interface PreloadNextConfig {
    * 短音频（duration < shortDurationSeconds）使用更早的触发点，默认 15s 音频走 0.5。
    */
   shortDurationSeconds?: number;
-
-  /** URL 缓存 TTL（毫秒），默认 5 分钟；<= 0 表示禁用 URL 缓存 */
+  /**
+   * URL 缓存 TTL（毫秒），默认 5 分钟。
+   * <= 0 表示禁用 URL 缓存读写（此时预加载自动禁用）。
+   */
   cacheTtlMs?: number;
   /** 单次取链超时（毫秒），默认 4000 */
   timeoutMs?: number;
@@ -39,27 +41,56 @@ export interface PreloadNextConfig {
   mediaPreloadBytes?: number;
   /** 媒体预取超时（毫秒），默认 6000 */
   mediaPreloadTimeoutMs?: number;
-  /** 省流模式 / 2G 网络下跳过媒体预取，默认 true */
+  /** 省流/2G 下跳过媒体预取，默认 true */
   mediaPreloadRespectSaveData?: boolean;
 }
 
-/** 业务行为开关：与底层媒体配置（useMedia / useAudio）解耦，统一挂载在 `behaviors` 下 */
-export interface IPlayerBehaviors {
-  /** 是否启用屏幕唤醒锁（播放时申请，暂停/后台释放），默认 false */
-  enableWakeLock?: boolean;
-  /** 是否启用 Media Session（锁屏 / 通知栏 / 耳机线控控制），默认 false */
-  enableMediaSession?: boolean;
-  /** 是否启用网络恢复（断网/源过期自动刷新续播），默认 true */
-  enableNetworkRecovery?: boolean;
+/** 淡入淡出配置 */
+export interface PlayerFadeConfig {
+  /** 是否启用播放/暂停/切歌淡入淡出，默认 false */
+  enabled?: boolean;
+  /** 播放淡入时长（ms），默认 200 */
+  fadeInDuration?: number;
+  /** 暂停淡出时长（ms），默认 150 */
+  fadeOutDuration?: number;
+  /** 切歌淡出时长（ms），默认 80 */
+  switchFadeOutDuration?: number;
+}
+
+/** 系统音频打断配置 */
+export interface PlayerInterruptionConfig {
   /** 是否启用系统音频打断处理（来电 / 其他应用占用音频时暂停），默认 true */
-  enableAudioInterruption?: boolean;
-  /** 系统打断结束后是否自动恢复播放，默认 false（仅当打断前正在播放时尝试恢复） */
+  enabled?: boolean;
+  /** 系统打断结束后是否自动恢复播放，默认 false */
   resumeOnInterruptionEnd?: boolean;
   /** 打断开始时回调（暂停并暂停意图之后） */
-  onInterruptionStart?: () => void;
-  /** 打断结束时回调（`resumed` 表示是否已自动恢复播放） */
-  onInterruptionEnd?: (resumed: boolean) => void;
+  onStart?: () => void;
+  /** 打断结束时回调（resumed 表示是否已自动恢复播放） */
+  onEnd?: (resumed: boolean) => void;
+}
+/** artwork 条目（兼容 MediaImage 结构） */
+export interface ArtworkItem {
+  src: string;
+  sizes?: string;
+  type?: string;
+}
 
+/** Media Session 配置 */
+export interface PlayerMediaSessionConfig {
+  /** 是否启用 Media Session（锁屏 / 通知栏 / 耳机线控控制），默认 false */
+  enabled?: boolean;
+
+  /**
+   * 可选：自定义 artwork 列表。
+   * 优先于内置的 URL 尺寸适配；返回空数组时仍会回退内置逻辑。
+   */
+  getArtwork?: (song: SongItem) => ArtworkItem[];
+}
+
+/** 网络恢复与取链重试配置 */
+export interface PlayerNetworkConfig {
+  /** 是否启用网络恢复（断网/源过期自动刷新续播），默认 true */
+  enableNetworkRecovery?: boolean;
   /** 取链重试策略 */
   loadRetry?: {
     /** 失败后最大重试次数，默认 3 */
@@ -67,17 +98,28 @@ export interface IPlayerBehaviors {
     /** 首次重试延迟（毫秒），之后指数退避，默认 1000 */
     delayMs?: number;
   };
+}
 
-  /** 是否启用播放/暂停/切歌淡入淡出，默认 true */
-  enableFade?: boolean;
-  /** 播放淡入时长（ms），默认 200 */
-  fadeInDuration?: number;
-  /** 暂停淡出时长（ms），默认 150 */
-  fadeOutDuration?: number;
-  /** 切歌淡出时长（ms），默认 80 */
-  switchFadeOutDuration?: number;
-  /** 预加载下一首 配置 */
-  preloadNextConfig?: PreloadNextConfig;
+/** 屏幕唤醒锁配置 */
+export interface PlayerWakeLockConfig {
+  /** 是否启用屏幕唤醒锁（播放时申请，暂停/后台释放），默认 false */
+  enabled?: boolean;
+}
+
+/** 业务行为开关：与底层媒体配置（useMedia / useAudio）解耦，统一挂载在 `behaviors` 下 */
+export interface IPlayerBehaviors {
+  /** 淡入淡出 */
+  fade?: PlayerFadeConfig;
+  /** 系统音频打断 */
+  interruption?: PlayerInterruptionConfig;
+  /** Media Session */
+  mediaSession?: PlayerMediaSessionConfig;
+  /** 下一首预加载 */
+  preloadNext?: PreloadNextConfig;
+  /** 网络恢复与取链重试 */
+  network?: PlayerNetworkConfig;
+  /** 屏幕唤醒锁 */
+  wakeLock?: PlayerWakeLockConfig;
 }
 
 /** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */

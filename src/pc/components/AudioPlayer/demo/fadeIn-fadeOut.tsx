@@ -44,10 +44,12 @@ export default () => (
     defaultPlayList={defaultPlayList}
     audioId="fadeIn-player"
     behaviors={{
-      enableFade: true,
-      fadeInDuration: 1200,
-      fadeOutDuration: 1200,
-      switchFadeOutDuration: 500,
+      fade: {
+        enabled: true,
+        fadeInDuration: 1200,
+        fadeOutDuration: 1200,
+        switchFadeOutDuration: 500,
+      },
     }}
     crossOrigin="anonymous"
   />

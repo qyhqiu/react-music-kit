@@ -29,8 +29,6 @@ import { useAudio } from '../useAudio';
 
 import { usePlayerActions } from './actions/usePlayerActions';
 import {
-  DEFAULT_PRELOAD_CACHE_MAX_SIZE,
-  DEFAULT_PRELOAD_CACHE_TTL_MS,
   removePreloadCache,
   type PreloadCache,
   type PreloadPromiseMap,
@@ -78,21 +76,18 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     behaviors = {},
   } = props;
 
-  const {
-    enableWakeLock = false,
-    enableMediaSession = false,
-    enableNetworkRecovery = true,
-    enableAudioInterruption = true,
-    resumeOnInterruptionEnd = false,
-    onInterruptionStart,
-    onInterruptionEnd,
-    loadRetry,
-    enableFade = false,
-    fadeInDuration = 200,
-    fadeOutDuration = 150,
-    switchFadeOutDuration = 80,
-    preloadNextConfig,
-  } = behaviors;
+  const { fade, interruption, mediaSession, preloadNext, network, wakeLock } =
+    behaviors;
+
+  const enableWakeLock = wakeLock?.enabled ?? false;
+  const enableMediaSession = mediaSession?.enabled ?? false;
+  const enableNetworkRecovery = network?.enableNetworkRecovery ?? true;
+  const loadRetry = network?.loadRetry;
+
+  const enableFade = fade?.enabled ?? false;
+  const fadeInDuration = fade?.fadeInDuration ?? 200;
+  const fadeOutDuration = fade?.fadeOutDuration ?? 150;
+  const switchFadeOutDuration = fade?.switchFadeOutDuration ?? 80;
 
   const playerStore = getOrCreatePlayerStore(audioId);
   const timeStore = getOrCreatePlaybackTimeStore(audioId);
@@ -306,26 +301,21 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     [emit, onLoadError],
   );
 
-  const preloadTtlMs =
-    preloadNextConfig?.cacheTtlMs ?? DEFAULT_PRELOAD_CACHE_TTL_MS;
-  const preloadMaxSize =
-    preloadNextConfig?.maxCacheSize ?? DEFAULT_PRELOAD_CACHE_MAX_SIZE;
-
-  // cacheTtlMs <= 0 表示禁用 URL 缓存读写
-  const urlCacheEnabled = preloadTtlMs > 0;
   // 预加载依赖缓存：缓存禁用时预加载自动禁用
-  const preloadEnabled =
-    urlCacheEnabled && (preloadNextConfig?.enabled ?? true);
 
   const loadSong = useLoadSong(
     {
       service,
+      retry: loadRetry,
+      onLoadError: handleLoadError,
+      preloadNext,
+    },
+    {
       audioEl,
       currentSong,
       playList,
       isPlayingIntent,
       pause: pauseImmediate,
-      pauseImmediate,
       fadeOut: internalRefs.fadeController?.fadeOut,
       switchFadeOutDuration,
       setAudioSrc,
@@ -333,48 +323,32 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       loadTokenRef: refs.loadTokenRef,
       loadedSongIdRef: refs.loadedSongIdRef,
       loadingSongIdRef: refs.loadingSongIdRef,
-      retry: loadRetry,
-      onLoadError: handleLoadError,
-      preloadCacheRef: urlCacheEnabled ? preloadCacheRef : undefined,
-      preloadingPromisesRef: urlCacheEnabled
-        ? preloadingPromisesRef
-        : undefined,
-      preloadCacheTtlMs: preloadTtlMs,
-      preloadCacheMaxSize: preloadMaxSize,
+      preloadCacheRef,
+      preloadingPromisesRef,
     },
     playerStore,
   );
 
   // 预加载下一首（当前曲进度到达阈值后提前解析下一首 URL）
-  usePreloadNext({
-    enabled: preloadEnabled,
-    store: playerStore,
-    currentSongId: currentSong?.id ?? null,
-    currentTime,
-    duration,
-    playing,
-    isReady,
-    isLive,
-    playMode,
-    service,
-    cacheRef: preloadCacheRef,
-    preloadingPromisesRef,
-    loadingSongIdRef: refs.loadingSongIdRef,
-    loadedSongIdRef: refs.loadedSongIdRef,
-    isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
-    triggerRatio: preloadNextConfig?.triggerRatio,
-    remainingSeconds: preloadNextConfig?.remainingSeconds,
-    shortDurationSeconds: preloadNextConfig?.shortDurationSeconds,
-    cacheTtlMs: preloadTtlMs,
-    timeoutMs: preloadNextConfig?.timeoutMs,
-    maxCacheSize: preloadMaxSize,
-
-    crossOrigin: props.crossOrigin,
-    mediaPreload: preloadNextConfig?.mediaPreload,
-    mediaPreloadBytes: preloadNextConfig?.mediaPreloadBytes,
-    mediaPreloadTimeoutMs: preloadNextConfig?.mediaPreloadTimeoutMs,
-    mediaPreloadRespectSaveData: preloadNextConfig?.mediaPreloadRespectSaveData,
-  });
+  usePreloadNext(
+    { preloadNext, crossOrigin: props.crossOrigin },
+    {
+      store: playerStore,
+      currentSongId: currentSong?.id ?? null,
+      currentTime,
+      duration,
+      playing,
+      isReady,
+      isLive,
+      playMode,
+      service,
+      cacheRef: preloadCacheRef,
+      preloadingPromisesRef,
+      loadingSongIdRef: refs.loadingSongIdRef,
+      loadedSongIdRef: refs.loadedSongIdRef,
+      isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
+    },
+  );
 
   // 切歌后清理不属于当前歌曲的待恢复进度
   useEffect(() => {
@@ -419,10 +393,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       if (!currentSong) {
         return reloadSource(true);
       }
-      // 重载前清理当前歌曲缓存，避免复用可能已过期的 URL
-      // removePreloadCache(preloadCacheRef.current, currentSong.id);
 
-      // 不再清理缓存：离线时缓存 URL 是唯一可用的取链来源，
+      // 不清理缓存：离线时缓存 URL 是唯一可用的取链来源，
       // 保留缓存才能让「断网 → 恢复联网 → 自动续播」链路走通；
       // 坏 URL 的清理由媒体错误处理（SRC_NOT_SUPPORTED / DECODE）
       // 与 useLoadSong 的 service 失败路径负责。
@@ -446,8 +418,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     },
   });
 
-  const interruptedRef = useAudioInterruption({
-    enabled: enableAudioInterruption,
+  const interruptedRef = useAudioInterruption(interruption, {
     audioEl,
     store: playerStore,
     pause: pauseImmediate,
@@ -456,9 +427,6 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
     loadingSongIdRef: refs.loadingSongIdRef,
     ignorePauseRef: pendingResumeRef,
-    resumeOnInterruptionEnd,
-    onInterruptionStart,
-    onInterruptionEnd,
   });
 
   useIntentAlign({
@@ -586,6 +554,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onFastSeek: onMediaSessionFastSeek,
     onSeekForward,
     onSeekBackward,
+    getArtwork: mediaSession?.getArtwork,
   });
 
   useBatchStateSync({ duration, playing, isReady, batchUpdate });

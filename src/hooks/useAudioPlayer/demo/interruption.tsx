@@ -31,17 +31,19 @@ export default function Demo() {
     audioId: AUDIO_ID,
     // 业务行为开关统一挂在 behaviors 下（与底层媒体配置解耦）
     behaviors: {
-      // 系统音频打断处理：来电 / 其他应用占用音频时自动暂停并暂停意图
-      enableAudioInterruption: true,
-      // 打断结束后自动恢复播放（仅当打断前正在播放时尝试）
-      resumeOnInterruptionEnd: autoResume,
-      onInterruptionStart: () => {
-        setInterrupted(true);
-        push('打断开始：已暂停并暂停播放意图');
-      },
-      onInterruptionEnd: (resumed) => {
-        setInterrupted(false);
-        push(`打断结束：${resumed ? '已自动恢复播放' : '保持暂停'}`);
+      interruption: {
+        // 系统音频打断处理：来电 / 其他应用占用音频时自动暂停并暂停意图
+        enabled: true,
+        // 打断结束后自动恢复播放（仅当打断前正在播放时尝试）
+        resumeOnInterruptionEnd: autoResume,
+        onStart: () => {
+          setInterrupted(true);
+          push('打断开始：已暂停并暂停播放意图');
+        },
+        onEnd: (resumed) => {
+          setInterrupted(false);
+          push(`打断结束：${resumed ? '已自动恢复播放' : '保持暂停'}`);
+        },
       },
     },
   });

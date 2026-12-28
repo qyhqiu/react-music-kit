@@ -1,24 +1,42 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 import type { PlayerStoreApi } from '../../../store/player/core';
-import type { SongItem } from '../../../types';
+import type { PreloadNextConfig, SongItem } from '../../../types';
 import {
-  DEFAULT_PRELOAD_CACHE_MAX_SIZE,
-  DEFAULT_PRELOAD_CACHE_TTL_MS,
   readPreloadCache,
   removePreloadCache,
+  resolvePreloadCacheConfig,
   writePreloadCache,
   type PreloadCache,
   type PreloadPromiseMap,
 } from './preloadCache';
 
-type Deps = {
+/** 业务可传配置：来自 props / behaviors.network / behaviors.preloadNext */
+export interface UseLoadSongConfig {
+  /** 取链服务 */
   service:
     | ((
         song: SongItem,
         options?: { signal?: AbortSignal },
       ) => Promise<string | null | undefined>)
     | undefined;
+  /** 取链重试策略（来自 behaviors.network.loadRetry） */
+  retry?: {
+    maxRetries?: number;
+    delayMs?: number;
+  };
+  /** 最终加载失败回调（来自 props.onLoadError） */
+  onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
+  /**
+   * 下一首预加载配置（来自 behaviors.preloadNext）。
+   * useLoadSong 仅使用其中的 URL 缓存 TTL / 容量字段；
+   * ttl <= 0 表示禁用缓存读写。
+   */
+  preloadNext?: PreloadNextConfig;
+}
+
+/** 代码内部依赖：由 useAudioPlayer 注入（状态 / setter / refs） */
+export interface UseLoadSongInternalDeps {
   audioEl: HTMLAudioElement | null;
   currentSong: SongItem | null;
   playList: SongItem[];
@@ -37,28 +55,23 @@ type Deps = {
   loadTokenRef: RefObject<number>;
   loadedSongIdRef: RefObject<number | null>;
   loadingSongIdRef: RefObject<number | null>;
-  retry?: {
-    maxRetries?: number;
-    delayMs?: number;
-  };
-  onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
 
-  /** 预加载 URL 缓存（按 songId），命中且未过期时跳过 service */
+  /** 预加载 URL 缓存（按 songId）；禁用时内部自动忽略 */
   preloadCacheRef?: RefObject<PreloadCache>;
-  /** 进行中的预加载请求，切歌时可复用，避免重复请求 service */
+  /** 进行中的预加载请求，切歌时可复用 */
   preloadingPromisesRef?: RefObject<PreloadPromiseMap>;
-  /** 正常取链成功后写回缓存时的 TTL */
-  preloadCacheTtlMs?: number;
-  /** 正常取链成功后写回缓存时的容量上限 */
-  preloadCacheMaxSize?: number;
-};
+}
 
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
-export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
+export function useLoadSong(
+  config: UseLoadSongConfig,
+  deps: UseLoadSongInternalDeps,
+  store: PlayerStoreApi,
+) {
+  const { service, retry, onLoadError, preloadNext } = config;
   const {
-    service,
     audioEl,
     currentSong,
     playList,
@@ -72,13 +85,16 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     loadTokenRef,
     loadedSongIdRef,
     loadingSongIdRef,
-    retry,
-    onLoadError,
     preloadCacheRef,
     preloadingPromisesRef,
-    preloadCacheTtlMs = DEFAULT_PRELOAD_CACHE_TTL_MS,
-    preloadCacheMaxSize = DEFAULT_PRELOAD_CACHE_MAX_SIZE,
   } = deps;
+
+  // URL 缓存配置统一解析（与 usePreloadNext 共用 resolvePreloadCacheConfig）
+  const {
+    ttlMs: preloadTtlMs,
+    maxSize: preloadMaxSize,
+    enabled: urlCacheEnabled,
+  } = resolvePreloadCacheConfig(preloadNext);
 
   const isMountedRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
@@ -140,27 +156,25 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       const maxRetries = retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
       const baseDelay = retry?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
 
+      // 缓存读写受 urlCacheEnabled 统一控制（与 usePreloadNext 一致）
       const getCachedUrl = (songId: number): string | null => {
+        if (!urlCacheEnabled) return null;
         const cache = preloadCacheRef?.current;
         if (!cache) return null;
         return readPreloadCache(cache, songId);
       };
 
       const removeCachedUrl = (songId: number) => {
+        if (!urlCacheEnabled) return;
         const cache = preloadCacheRef?.current;
         if (cache) removePreloadCache(cache, songId);
       };
 
       const saveCachedUrl = (songId: number, url: string) => {
+        if (!urlCacheEnabled) return;
         const cache = preloadCacheRef?.current;
         if (!cache) return;
-        writePreloadCache(
-          cache,
-          songId,
-          url,
-          preloadCacheTtlMs,
-          preloadCacheMaxSize,
-        );
+        writePreloadCache(cache, songId, url, preloadTtlMs, preloadMaxSize);
       };
 
       try {
@@ -192,9 +206,7 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
             }
 
             if (!url) {
-              url = await service(song, {
-                signal: controller.signal,
-              });
+              url = await service(song, { signal: controller.signal });
             }
 
             if (isStale()) return false;
@@ -257,8 +269,9 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
     },
     [
       service,
+      retry,
+      onLoadError,
       audioEl,
-      stopNow,
       fadeOut,
       switchFadeOutDuration,
       setAudioSrc,
@@ -267,13 +280,13 @@ export function useLoadSong(deps: Deps, store: PlayerStoreApi) {
       loadedSongIdRef,
       loadingSongIdRef,
       store,
-      retry,
-      onLoadError,
       abortCurrent,
+      stopNow,
       preloadCacheRef,
       preloadingPromisesRef,
-      preloadCacheTtlMs,
-      preloadCacheMaxSize,
+      preloadTtlMs,
+      preloadMaxSize,
+      urlCacheEnabled,
     ],
   );
 

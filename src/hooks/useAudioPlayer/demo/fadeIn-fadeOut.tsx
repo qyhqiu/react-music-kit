@@ -47,11 +47,13 @@ export default () => {
     defaultPlayList,
     crossOrigin: 'anonymous',
     behaviors: {
-      enableFade: true,
-      // 放大时长便于听出效果
-      fadeInDuration: 600,
-      fadeOutDuration: 400,
-      switchFadeOutDuration: 250,
+      fade: {
+        enabled: true,
+        // 放大时长便于听出效果
+        fadeInDuration: 600,
+        fadeOutDuration: 400,
+        switchFadeOutDuration: 250,
+      },
     },
   });
 

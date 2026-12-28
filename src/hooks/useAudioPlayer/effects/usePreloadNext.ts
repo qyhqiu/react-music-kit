@@ -1,19 +1,26 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 import type { PlayerStoreApi } from '../../../store/player/core';
-import type { PlayMode, SongItem } from '../../../types';
+import type { PlayMode, PreloadNextConfig, SongItem } from '../../../types';
 import {
-  DEFAULT_PRELOAD_CACHE_MAX_SIZE,
-  DEFAULT_PRELOAD_CACHE_TTL_MS,
   readPreloadCache,
+  resolvePreloadCacheConfig,
   writePreloadCache,
   type PreloadCache,
   type PreloadPromiseMap,
 } from './preloadCache';
-import { MediaPreloadMode, preloadMediaResource } from './preloadMedia';
+import { preloadMediaResource } from './preloadMedia';
 
-export interface UsePreloadNextDeps {
-  enabled: boolean;
+/** 业务可传配置：来自 behaviors.preloadNext + 与主播放器共享的跨域配置 */
+export interface UsePreloadNextConfig {
+  /** 下一首预加载配置 */
+  preloadNext?: PreloadNextConfig;
+  /** 与主播放器一致的跨域配置 */
+  crossOrigin?: '' | 'anonymous' | 'use-credentials';
+}
+
+/** 代码内部依赖：由 useAudioPlayer 注入（状态 / refs / service） */
+export interface UsePreloadNextInternalDeps {
   store: PlayerStoreApi;
 
   currentSongId: number | null;
@@ -36,21 +43,6 @@ export interface UsePreloadNextDeps {
 
   loadingSongIdRef: RefObject<number | null>;
   loadedSongIdRef: RefObject<number | null>;
-
-  triggerRatio?: number;
-  remainingSeconds?: number;
-  shortDurationSeconds?: number;
-  cacheTtlMs?: number;
-  timeoutMs?: number;
-  maxCacheSize?: number;
-
-  /** 与主播放器一致的跨域配置 */
-  crossOrigin?: '' | 'anonymous' | 'use-credentials';
-  /** 媒体预取模式，默认 none */
-  mediaPreload?: MediaPreloadMode;
-  mediaPreloadBytes?: number;
-  mediaPreloadTimeoutMs?: number;
-  mediaPreloadRespectSaveData?: boolean;
 
   /** 切源中标记：切歌瞬态不触发预加载，避免旧歌进度/时长误触发 */
   isSwitchingSrcRef?: RefObject<boolean>;
@@ -86,34 +78,47 @@ function getNextSong(
   return list[(safeIndex + 1) % list.length] ?? null;
 }
 
-export function usePreloadNext({
-  enabled,
-  store,
-  currentSongId,
-  currentTime,
-  duration,
-  playing,
-  isReady,
-  isLive,
-  playMode,
-  service,
-  cacheRef,
-  preloadingPromisesRef,
-  loadingSongIdRef,
-  loadedSongIdRef,
-  isSwitchingSrcRef,
-  triggerRatio = 0.8,
-  remainingSeconds = 5,
-  shortDurationSeconds = 15,
-  cacheTtlMs = DEFAULT_PRELOAD_CACHE_TTL_MS,
-  timeoutMs = 4000,
-  maxCacheSize = DEFAULT_PRELOAD_CACHE_MAX_SIZE,
-  crossOrigin,
-  mediaPreload = 'none',
-  mediaPreloadBytes = 256 * 1024,
-  mediaPreloadTimeoutMs = 6000,
-  mediaPreloadRespectSaveData = true,
-}: UsePreloadNextDeps) {
+export function usePreloadNext(
+  config: UsePreloadNextConfig,
+  deps: UsePreloadNextInternalDeps,
+) {
+  const { preloadNext = {}, crossOrigin } = config;
+  const {
+    store,
+    currentSongId,
+    currentTime,
+    duration,
+    playing,
+    isReady,
+    isLive,
+    playMode,
+    service,
+    cacheRef,
+    preloadingPromisesRef,
+    loadingSongIdRef,
+    loadedSongIdRef,
+    isSwitchingSrcRef,
+  } = deps;
+
+  const {
+    triggerRatio = 0.8,
+    remainingSeconds = 5,
+    shortDurationSeconds = 15,
+    timeoutMs = 4000,
+    mediaPreload = 'none',
+    mediaPreloadBytes = 256 * 1024,
+    mediaPreloadTimeoutMs = 6000,
+    mediaPreloadRespectSaveData = true,
+  } = preloadNext;
+
+  const {
+    ttlMs: cacheTtlMs,
+    maxSize: maxCacheSize,
+    enabled: urlCacheEnabled,
+  } = resolvePreloadCacheConfig(preloadNext);
+
+  const enabled = urlCacheEnabled && (preloadNext?.enabled ?? true);
+
   // 记录“已触发过预加载的歌曲 id”，同一首歌进度抖动只触发一次
   const triggeredSongIdRef = useRef<number | null>(null);
   // 记录上次处理的歌曲 id，用于在主 effect 内按歌曲变化重置 triggeredSongIdRef
