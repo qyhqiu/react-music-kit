@@ -594,6 +594,14 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 - **媒体预取（可选）**：`mediaPreload` 默认 `none`（只缓存 URL）；`metadata` 用隐藏 `<audio>` 预加载元数据（任何服务端适用）；`range` 用 `fetch Range` 预取首段字节进 HTTP 缓存（需服务端支持 206 + `Content-Range` + `Accept-Ranges: bytes`，**不支持时自动降级为 metadata 方式**）；省流模式 / 2G 网络自动跳过；
 - **缓存与错误恢复**：预取全程静默失败不影响播放；单次取链超时（默认 4s）强制落定，不阻塞 `promiseMap`；单曲循环不预取，随机模式按 shuffle 队列取下一首；`cacheTtlMs <= 0` 时 URL 缓存与预加载整体禁用；**网络类错误（`MEDIA_ERR_NETWORK`）不会清缓存**——离线时缓存 URL 是唯一可用的取链来源，保留缓存才能让「断网 → 恢复联网 → 自动续播」链路走通（仅 URL 本身坏掉，即 `MEDIA_ERR_SRC_NOT_SUPPORTED` / `MEDIA_ERR_DECODE`，才清理缓存）。
 
+**开关语义（两个开关各管一层，注意区分）**：
+
+| 配置                                      | 语义                                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `preloadNext.enabled: false`              | 只关闭**主动预取**——进度到阈值不再后台取链；**URL 缓存保留**，切歌时仍会复用已缓存的 URL              |
+| `preloadNext.cacheTtlMs <= 0`（如 `0`）   | **彻底禁用 URL 缓存读写**——不复用旧 URL、每次切歌都重新走 `service`；预加载依赖缓存，**随之自动禁用** |
+| 组合：`enabled: false` + `cacheTtlMs > 0` | 不主动预取、但切歌仍复用缓存（适合只想省后台流量、又需要缓存兜底的场景）                              |
+
 ### 使用场景
 
 ### 使用场景

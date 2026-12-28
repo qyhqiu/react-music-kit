@@ -4,7 +4,7 @@ import type { PlayUrlService, SongItem } from '../song';
 import { PlayerEvent } from './player-events';
 
 export interface PreloadNextConfig {
-  /** 是否启用下一首预加载，默认 true */
+  /** 是否启用下一首预加载（仅控制「主动预取」），默认 true；置 false 时 URL 缓存读写仍保留，切歌仍会复用缓存 */
   enabled?: boolean;
   /**
    * 触发进度比例（0~1），默认 0.8。
