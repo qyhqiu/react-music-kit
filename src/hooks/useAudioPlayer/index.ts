@@ -308,6 +308,15 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       service,
       retry: loadRetry,
       onLoadError: handleLoadError,
+      onLoadStart: (song) => {
+        emit({ type: 'loading', song });
+      },
+      onLoadRetry: (song, attempt, error) => {
+        emit({ type: 'retry', song, attempt, error });
+      },
+      onLoadSuccess: (song, url) => {
+        emit({ type: 'loaded', song, url });
+      },
       preloadNext,
     },
     {

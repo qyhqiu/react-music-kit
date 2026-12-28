@@ -185,14 +185,13 @@ export function usePreloadNext(
     const controller = new AbortController();
     controllersRef.current.add(controller);
 
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-    }, timeoutMs);
-
-    // 竞速超时：即使 service 不支持 AbortSignal，也能保证 promise 按时落定、
-    // promiseMap 不会被挂起的请求永久占用（超时返回 undefined，不写缓存）
+    // 单一超时定时器：既负责 abort，也负责让 race 按时 settle
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const timeoutPromise = new Promise<string | null | undefined>((resolve) => {
-      setTimeout(() => resolve(undefined), timeoutMs);
+      timeoutId = setTimeout(() => {
+        controller.abort();
+        resolve(undefined);
+      }, timeoutMs);
     });
 
     let promise: Promise<string | null | undefined>;
@@ -236,7 +235,12 @@ export function usePreloadNext(
         return undefined;
       })
       .finally(() => {
-        clearTimeout(timeoutId);
+        // 唯一的定时器在 promise settle 后立即清理，
+        // 无论正常返回还是超时，都不会留下悬挂的 setTimeout
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
         controllersRef.current.delete(controller);
         if (promiseMap?.get(nextSong.id) === promise) {
           promiseMap.delete(nextSong.id);

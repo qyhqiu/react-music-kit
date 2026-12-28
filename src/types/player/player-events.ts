@@ -32,4 +32,22 @@ export type PlayerEvent =
       type: 'media';
       event: MediaEvent;
       song: SongItem | null;
+    }
+  | {
+      /** 开始加载（取链、缓存命中、重试循环入口） */
+      type: 'loading';
+      song: SongItem | null;
+    }
+  | {
+      /** 一次尝试失败，即将发起第 attempt 次重试（1-based） */
+      type: 'retry';
+      song: SongItem | null;
+      attempt: number;
+      error: unknown;
+    }
+  | {
+      /** 已获取到可播放 URL（含缓存/预加载命中） */
+      type: 'loaded';
+      song: SongItem | null;
+      url: string;
     };

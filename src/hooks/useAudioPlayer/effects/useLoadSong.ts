@@ -27,6 +27,12 @@ export interface UseLoadSongConfig {
   };
   /** 最终加载失败回调（来自 props.onLoadError） */
   onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
+  /** 开始加载（进入取链/缓存命中/重试循环前） */
+  onLoadStart?: (song: SongItem) => void;
+  /** 一次尝试失败，即将发起第 attempt 次重试（1-based） */
+  onLoadRetry?: (song: SongItem, attempt: number, error: unknown) => void;
+  /** 成功获得 URL（含缓存/预加载命中） */
+  onLoadSuccess?: (song: SongItem, url: string) => void;
   /**
    * 下一首预加载配置（来自 behaviors.preloadNext）。
    * useLoadSong 仅使用其中的 URL 缓存 TTL / 容量字段；
@@ -70,7 +76,15 @@ export function useLoadSong(
   deps: UseLoadSongInternalDeps,
   store: PlayerStoreApi,
 ) {
-  const { service, retry, onLoadError, preloadNext } = config;
+  const {
+    service,
+    retry,
+    onLoadError,
+    onLoadStart,
+    onLoadRetry,
+    onLoadSuccess,
+    preloadNext,
+  } = config;
   const {
     audioEl,
     currentSong,
@@ -140,7 +154,8 @@ export function useLoadSong(
         token !== loadTokenRef.current ||
         controller.signal.aborted ||
         !isMountedRef.current;
-
+      // 进入加载：通知 loading（切歌淡出前也先发，UI 可展示加载态）
+      onLoadStart?.(song);
       // 切歌/刷新链接前：正在播放则先淡出，再立即暂停并清源
       if (audioEl?.src && !audioEl.paused && fadeOut) {
         await fadeOut(switchFadeOutDuration);
@@ -225,6 +240,8 @@ export function useLoadSong(
             }
 
             loadedSongIdRef.current = song.id;
+            // 成功获取到 URL（含缓存/预加载命中）
+            onLoadSuccess?.(song, url);
 
             const latestIntent = store.getState().isPlaying;
             setAudioSrc(url, latestIntent);
@@ -242,6 +259,8 @@ export function useLoadSong(
             removeCachedUrl(song.id);
 
             if (attempt < maxRetries) {
+              // 即将发起第 attempt + 1 次重试（1-based）
+              onLoadRetry?.(song, attempt + 1, error);
               const delay = baseDelay * Math.pow(2, attempt);
               await new Promise<void>((resolve) => {
                 setTimeout(resolve, delay);
@@ -271,6 +290,9 @@ export function useLoadSong(
       service,
       retry,
       onLoadError,
+      onLoadStart,
+      onLoadRetry,
+      onLoadSuccess,
       audioEl,
       fadeOut,
       switchFadeOutDuration,

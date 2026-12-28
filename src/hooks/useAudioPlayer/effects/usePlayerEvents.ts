@@ -27,9 +27,16 @@ export interface UsePlayerEventsDeps {
   onModeChange?: (mode: PlayModeConfig, prevMode: PlayModeConfig) => void;
 }
 
+/**
+ * 统一播放生命周期事件分发：
+ * - 状态驱动：play / pause / ended / songChange / modeChange；
+ * - 命令式：seek / error / loading / retry / loaded 由外部调用 emit 触发；
+ * - 底层离散媒体事件包装为 media 合并进 onEvent。
+ */
 export function usePlayerEvents(deps: UsePlayerEventsDeps) {
   const handlersRef = useRef(deps);
 
+  // 每次 render 后同步最新回调，确保事件触发时拿到最新闭包
   useEffect(() => {
     handlersRef.current = deps;
   });
@@ -65,6 +72,10 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
       }
       case 'error':
       case 'media':
+      case 'loading':
+      case 'retry':
+      case 'loaded':
+        // 统一通过 onEvent 消费，无额外快捷回调
         break;
     }
   }, []);
