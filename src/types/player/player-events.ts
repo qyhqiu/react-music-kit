@@ -6,7 +6,11 @@ import type { SongItem } from '../song';
 export type PlayerEvent =
   | { type: 'play'; song: SongItem | null }
   | { type: 'pause'; song: SongItem | null }
-  | { type: 'ended'; song: SongItem | null }
+  | {
+      // 媒体结束：用于自动切歌 / ended 统计
+      type: 'ended';
+      song: SongItem | null;
+    }
   | {
       type: 'error';
       code: MediaErrorReason;
@@ -50,4 +54,13 @@ export type PlayerEvent =
       type: 'loaded';
       song: SongItem | null;
       url: string;
+    }
+  | {
+      // 有效播放达标：用于历史/最近播放/推荐统计
+      type: 'played';
+      song: SongItem;
+      /** 本次累计有效播放时长（ms） */
+      playedMs: number;
+      /** 达标阈值（ms） */
+      thresholdMs: number;
     };

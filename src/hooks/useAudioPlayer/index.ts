@@ -43,6 +43,7 @@ import { useIntentAlign } from './effects/useIntentAlign';
 import { useLoadSong } from './effects/useLoadSong';
 import { useMediaSession } from './effects/useMediaSession';
 import { useNetworkRecovery } from './effects/useNetworkRecovery';
+import { usePlayedEvent } from './effects/usePlayedEvent';
 import { usePlayerEvents } from './effects/usePlayerEvents';
 import { usePreloadNext } from './effects/usePreloadNext';
 import { useRafTimeSync } from './effects/useRafTimeSync';
@@ -76,8 +77,15 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     behaviors = {},
   } = props;
 
-  const { fade, interruption, mediaSession, preloadNext, network, wakeLock } =
-    behaviors;
+  const {
+    fade,
+    interruption,
+    mediaSession,
+    preloadNext,
+    network,
+    wakeLock,
+    history,
+  } = behaviors;
 
   const enableWakeLock = wakeLock?.enabled ?? false;
   const enableMediaSession = mediaSession?.enabled ?? false;
@@ -255,6 +263,17 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     onSeek: onSeekProp,
     onSongChange,
     onModeChange,
+  });
+  // 有效播放判定 → emit played（阈值可经 behaviors.history 配置，默认 30s / 0.3）
+  usePlayedEvent(history, {
+    currentSong,
+    playing,
+    isReady,
+    isLive,
+    currentTime,
+    duration,
+    isSwitchingSrcRef: internalRefs.isSwitchingSrcRef,
+    emit,
   });
 
   useLayoutEffect(() => {

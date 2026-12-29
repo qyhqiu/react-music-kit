@@ -106,6 +106,20 @@ export interface PlayerWakeLockConfig {
   enabled?: boolean;
 }
 
+/** 播放历史入库阈值配置（达标才触发 'played' 事件，供 useHistory 等消费） */
+export interface PlayerHistoryConfig {
+  /**
+   * 有效播放最小毫秒，默认 30000（30s）。
+   * 与 `duration * minPlayRatio` 取较小值作为达标阈值。
+   */
+  minPlayMs?: number;
+  /**
+   * 有效播放最小比例（相对 duration），默认 0.3。
+   * 与 `minPlayMs` 取较小值作为达标阈值。
+   */
+  minPlayRatio?: number;
+}
+
 /** 业务行为开关：与底层媒体配置（useMedia / useAudio）解耦，统一挂载在 `behaviors` 下 */
 export interface IPlayerBehaviors {
   /** 淡入淡出 */
@@ -120,6 +134,8 @@ export interface IPlayerBehaviors {
   network?: PlayerNetworkConfig;
   /** 屏幕唤醒锁 */
   wakeLock?: PlayerWakeLockConfig;
+  /** 播放历史入库阈值（达标才触发 'played' 事件） */
+  history?: PlayerHistoryConfig;
 }
 
 /** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */
