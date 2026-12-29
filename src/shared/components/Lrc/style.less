@@ -2,6 +2,7 @@
   --music-kit-lyric-height: 429px;
   --music-kit-lyric-width: 100%;
   --music-kit-lyric-line-height: 24px;
+  --music-kit-lyric-font-size: 16px;
 
   /* 前后占位 = (容器高 - 行高) / 2，保证首行/末行都能滚到容器中心 */
   --music-kit-lyric-inset: calc(
@@ -50,7 +51,7 @@
 
   .lyric-line {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--music-kit-lyric-font-size, 16px);
     white-space: pre-wrap;
 
     &.active {

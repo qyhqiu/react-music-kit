@@ -121,6 +121,7 @@ export interface ManualScrollConfig {
   --music-kit-lyric-height: 320px;
   --music-kit-lyric-line-height: 20px;
   --music-kit-lyric-active-color: #1677ff;
+  --music-kit-lyric-font-size: 16px;
 }
 ```
 
@@ -144,6 +145,7 @@ CSS 变量一览：
 | 变量                             | 默认值    | 说明                                           |
 | -------------------------------- | --------- | ---------------------------------------------- |
 | `--music-kit-lyric-height`       | `429px`   | 歌词容器高度（滚动可视区高度）                 |
+| `--music-kit-lyric-font-size`    | `16px`    | 歌词字号                                       |
 | `--music-kit-lyric-width`        | `100%`    | 歌词容器宽度                                   |
 | `--music-kit-lyric-line-height`  | `24px`    | 歌词行高（`--music-kit-lyric-inset` 随之推导） |
 | `--music-kit-lyric-inset`        | 自动推导  | 前后占位高度（只读，由容器高与行高计算）       |

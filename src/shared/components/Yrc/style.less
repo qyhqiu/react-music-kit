@@ -2,6 +2,7 @@
   --music-kit-lyric-height: 429px;
   --music-kit-lyric-width: 100%;
   --music-kit-lyric-line-height: 24px;
+  --music-kit-lyric-font-size: 16px;
 
   /* 前后占位 = (容器高 - 行高) / 2，让首行/末行也能滚到容器中心 */
   --music-kit-lyric-inset: calc(
@@ -52,7 +53,7 @@
     margin: 0; // 重置  默认 margin
     color: var(--music-kit-color-gray-7, #666);
     white-space: pre-wrap;
-    font-size: 16px;
+    font-size: var(--music-kit-lyric-font-size, 16px);
     user-select: none;
 
     &.active {
@@ -62,7 +63,7 @@
     .line-word {
       position: relative;
       display: inline-block;
-      font-size: 16px;
+      font-size: var(--music-kit-lyric-font-size, 16px);
 
       &::after {
         content: attr(data-text); /* 直接读取 data-text 的内容 */
