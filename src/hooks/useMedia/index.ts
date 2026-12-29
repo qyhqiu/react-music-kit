@@ -9,15 +9,18 @@ import {
 
 import type {
   BufferedRange,
+  EqController,
   FadeController,
   IMediaPlayerReturnProps,
   IUseMediaOptions,
   MediaElementOf,
+  MediaEqConfig,
   MediaErrorReason,
   MediaType,
   SourceAdapterHandle,
   SourceType,
 } from '../../types';
+import { EQ_FREQUENCIES, EQ_PRESETS } from '../../types';
 
 import { useControls } from './api/useControls';
 import { usePropSync } from './api/usePropSync';
@@ -29,6 +32,7 @@ import {
 } from './constants';
 import { bindEvents } from './core/bindEvents';
 import { createMediaElement } from './core/createMediaElement';
+import { createEqController, type EqBandSpec } from './core/eqController';
 import { createFadeController } from './core/fadeController';
 import { createSwitcher } from './core/switchSrc';
 import { useMountedRef } from './refs/useMounted';
@@ -36,6 +40,41 @@ import { applyLatestProps, type LatestMediaProps } from './utils/applyProps';
 import { resolveContainer } from './utils/container';
 import { clamp01, normalizeRate } from './utils/media';
 import { resolvePreload } from './utils/preload';
+
+/** 三段快捷频段（缺省形态：低音 / 中音 / 高音） */
+const EQ_TONE_BANDS: EqBandSpec[] = [
+  { type: 'lowshelf', frequency: 100, gain: 0 },
+  { type: 'peaking', frequency: 1000, gain: 0, q: 0.7 },
+  { type: 'highshelf', frequency: 10000, gain: 0 },
+];
+
+/**
+ * 解析均衡器频段（三级优先级）：
+ * `bands`（任意频段）> `preset`（内置预设展开为标准 10 段）> 三段快捷。
+ */
+function resolveEqBands(eqConfig: MediaEqConfig | undefined): EqBandSpec[] {
+  if (eqConfig?.bands?.length) {
+    return eqConfig.bands.map((b) => ({
+      type: 'peaking' as const,
+      frequency: b.frequency,
+      gain: b.gain ?? 0,
+      q: b.q,
+    }));
+  }
+  if (eqConfig?.preset) {
+    return EQ_PRESETS[eqConfig.preset].map((gain, i) => ({
+      type: 'peaking' as const,
+      frequency: EQ_FREQUENCIES[i],
+      gain,
+    }));
+  }
+  const toneGains = [
+    eqConfig?.bassGain ?? 0,
+    eqConfig?.midGain ?? 0,
+    eqConfig?.trebleGain ?? 0,
+  ];
+  return EQ_TONE_BANDS.map((band, i) => ({ ...band, gain: toneGains[i] }));
+}
 
 /**
  * 通用媒体层 hook —— audio / video 共用。
@@ -64,6 +103,7 @@ export function useMedia<T extends MediaType>({
   fadeOutDuration = 150,
   switchFadeOutDuration = 80,
   curve: fadeCurve = 'linear',
+  eq,
   onTimeUpdate,
   onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
@@ -137,6 +177,29 @@ export function useMedia<T extends MediaType>({
     fadeOutDuration,
     switchFadeOutDuration,
     fadeCurve,
+  ]);
+
+  // —— 均衡器控制器（三段快捷 / 预设 / 任意频段；未启用不建图，与淡入淡出共享 Web Audio 图） ——
+  const eqControllerRef = useRef<EqController | null>(null);
+  if (!eqControllerRef.current) {
+    eqControllerRef.current = createEqController({
+      enabled: eq?.enabled ?? false,
+      bands: resolveEqBands(eq),
+    });
+  }
+
+  useEffect(() => {
+    eqControllerRef.current?.updateConfig({
+      enabled: eq?.enabled ?? false,
+      bands: resolveEqBands(eq),
+    });
+  }, [
+    eq?.enabled,
+    eq?.bands,
+    eq?.preset,
+    eq?.bassGain,
+    eq?.midGain,
+    eq?.trebleGain,
   ]);
 
   useEffect(() => {
@@ -319,6 +382,8 @@ export function useMedia<T extends MediaType>({
 
     // 绑定淡入淡出元素（懒创建 AudioContext / GainNode / MediaElementSource）
     fadeControllerRef.current?.bindElement(el);
+    // 绑定均衡器元素（启用时插入滤波链；无图 / CORS 不满足时静默直通）
+    eqControllerRef.current?.bindElement(el);
 
     setSrcState(effectiveInitialSrc ?? '');
     lastAssignedSrcRef.current = useCustomSource
@@ -394,6 +459,7 @@ export function useMedia<T extends MediaType>({
     return () => {
       fadeControllerRef.current?.cancel();
       fadeControllerRef.current?.bindElement(null);
+      eqControllerRef.current?.destroy();
 
       elRef.current = null;
       unbind();

@@ -1,4 +1,5 @@
 import type { IAudioConfig } from '../audio';
+import type { MediaEqConfig } from '../media/media-eq';
 import type { FadeCurve } from '../media/media-fade';
 import type { PlayModeConfig } from '../playMode';
 import type { PlayUrlService, SongItem } from '../song';
@@ -131,6 +132,8 @@ export interface PlayerHistoryConfig {
 export interface IPlayerBehaviors {
   /** 淡入淡出 */
   fade?: PlayerFadeConfig;
+  /** 均衡器（三段 tone control：低音 / 中音 / 高音；需 CORS，同淡入淡出） */
+  eq?: MediaEqConfig;
   /** 系统音频打断 */
   interruption?: PlayerInterruptionConfig;
   /** Media Session */

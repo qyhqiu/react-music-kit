@@ -79,6 +79,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   const {
     fade,
+    eq,
     interruption,
     mediaSession,
     preloadNext,
@@ -160,6 +161,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     fadeOutDuration,
     switchFadeOutDuration,
     curve: fadeCurve,
+    eq,
     onMediaEvent: (event) => {
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
