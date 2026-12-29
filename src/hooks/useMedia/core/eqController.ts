@@ -71,6 +71,19 @@ export function createEqController(initialConfig: EqConfig): EqController {
     });
   };
 
+  /**
+   * 用户手势内恢复 AudioContext：
+   * 建图常发生在手势前，此时 context 处于 suspended——元素声音经
+   * source → EQ → gain → destination 路由，context 挂起即无声；
+   * 挂在 'play' 事件（手势内触发）上恢复，与 useAudioGraph / fade 同模式。
+   */
+  const onPlay = () => {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      ctx.resume().catch(() => undefined);
+    }
+  };
+
   /** 插入滤波链：source → f0 → f1 → … → gain */
   const attachFilters = () => {
     if (!el || nodes) return;
@@ -110,6 +123,11 @@ export function createEqController(initialConfig: EqConfig): EqController {
 
       nodes = created;
       applyGains(created, config.bands);
+      // 链已挂载：播放时需恢复 context（见 onPlay 注释）
+      el.addEventListener('play', onPlay);
+      // 播放中启用 EQ（元素已在播、不再触发 'play'）的兜底：
+      // 页面已有用户激活时 resume 会成功，否则静默失败、等下次 'play'
+      onPlay();
     } catch {
       nodes = null;
     }
@@ -167,6 +185,8 @@ export function createEqController(initialConfig: EqConfig): EqController {
         } catch {
           /* ignore */
         }
+        // 回调内 el 可能已变化（可空收窄丢失），destroy/bindElement 已兜底移除
+        el?.removeEventListener('play', onPlay);
         if (pendingDetach === current) {
           pendingDetach = null;
         }
@@ -182,6 +202,7 @@ export function createEqController(initialConfig: EqConfig): EqController {
     if (el && el !== nextEl) {
       // 切元素（CORS 降级重建等）：旧链立即拆除，新元素按需重建
       clearDetachTimer();
+      el.removeEventListener('play', onPlay);
       nodes = null;
       pendingDetach = null;
     }
@@ -220,6 +241,9 @@ export function createEqController(initialConfig: EqConfig): EqController {
 
   const destroy = () => {
     clearDetachTimer();
+    if (el) {
+      el.removeEventListener('play', onPlay);
+    }
     nodes = null;
     pendingDetach = null;
     el = null;
