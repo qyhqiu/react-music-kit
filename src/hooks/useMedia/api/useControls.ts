@@ -53,34 +53,45 @@ export function useControls(deps: ControlsDeps) {
 
   const pauseImmediate = useCallback(() => {
     pausePendingRef.current = false;
-    fadeController?.cancel();
     playTokenRef.current += 1;
     playPendingRef.current = null;
     getEl()?.pause();
+    // 只中断淡入淡出、不恢复 gain：暂停后浏览器去咔哒尾巴仍在输出，
+    // 此刻 gain 瞬跳回 1 会把尾巴满增益放出形成爆音（切歌时尤为明显）；
+    // gain 由下一次 play 的 prepareFadeIn + fadeIn 恢复
+    fadeController?.abortFade();
   }, [fadeController, getEl, playPendingRef, playTokenRef]);
 
   const play = useCallback(() => {
     const el = getEl();
     if (!el || !hasSourceRef.current) return Promise.resolve();
     if (playPendingRef.current) return playPendingRef.current;
+
+    // 已在播放：无操作，避免重复淡入打断进行中的播放
+    if (!el.paused) return Promise.resolve();
+
     if (el.ended) el.currentTime = 0;
     applyLatestProps(el, latestPropsRef.current);
 
     pausePendingRef.current = false;
 
-    // 取消正在进行的淡出，准备从 0 淡入
-    fadeController?.cancel();
+    // 中断正在进行的淡出，准备从 0 淡入（不恢复 gain=1，避免瞬跳爆音）
+    fadeController?.abortFade();
     fadeController?.prepareFadeIn();
 
     const token = ++playTokenRef.current;
+
+    // 淡入挂在 'playing'（真实出声时刻）而非 play promise：
+    // 网络慢时 200ms 渐变若从 play 落定起算，会在音频数据到达前结束，
+    // 首采样以满增益砸出爆音
+    const onPlaying = () => fadeController?.fadeIn();
+    el.addEventListener('playing', onPlaying, { once: true });
+
     const p = el
       .play()
-      .then(() => {
-        // 播放成功后再淡入，避免 play 被拦截时还做渐变
-        fadeController?.fadeIn();
-      })
       .catch((e: DOMException) => {
-        // 播放失败恢复 gain，避免静音
+        // 播放失败：移除监听并恢复 gain，避免静音
+        el.removeEventListener('playing', onPlaying);
         fadeController?.cancel();
         if (!mountedRef.current) return;
         if (e.name === 'NotAllowedError') {
@@ -188,7 +199,7 @@ export function useControls(deps: ControlsDeps) {
         target = syncPos;
       }
 
-      if (target == null) {
+      if (target === undefined) {
         const adapterTarget =
           currentSourceHandleRef.current?.seekToLiveEdge?.();
         if (
@@ -199,7 +210,7 @@ export function useControls(deps: ControlsDeps) {
         }
       }
 
-      if (target == null) {
+      if (target === undefined) {
         if (el.seekable.length > 0) {
           target = el.seekable.end(el.seekable.length - 1);
         } else if (el.buffered.length > 0) {
@@ -207,7 +218,7 @@ export function useControls(deps: ControlsDeps) {
         }
       }
 
-      if (target == null || !Number.isFinite(target)) return false;
+      if (target === undefined || !Number.isFinite(target)) return false;
 
       if (el.seekable.length > 0) {
         const start = el.seekable.start(0);

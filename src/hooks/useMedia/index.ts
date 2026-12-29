@@ -351,24 +351,25 @@ export function useMedia<T extends MediaType>({
         }
         applyLatestProps(el, latestPropsRef.current);
 
-        // 首次自动播放也走淡入
-        fadeControllerRef.current?.cancel();
+        // 首次自动播放也走淡入（abortFade 不恢复 gain=1，避免瞬跳爆音）
+        fadeControllerRef.current?.abortFade();
         fadeControllerRef.current?.prepareFadeIn();
 
-        el.play()
-          .then(() => {
-            fadeControllerRef.current?.fadeIn();
-          })
-          .catch((e: DOMException) => {
-            fadeControllerRef.current?.cancel();
-            if (!mountedRef.current) return;
-            if (e.name === 'NotAllowedError') {
-              console.warn('[useMedia] 首次自动播放被拦截');
-              setPlaying(false);
-            } else if (e.name !== 'AbortError') {
-              console.warn('首次自动播放失败', e);
-            }
-          });
+        // 淡入挂在 'playing'（真实出声时刻），避免慢源首采样满增益爆音
+        const onPlaying = () => fadeControllerRef.current?.fadeIn();
+        el.addEventListener('playing', onPlaying, { once: true });
+
+        el.play().catch((e: DOMException) => {
+          el.removeEventListener('playing', onPlaying);
+          fadeControllerRef.current?.cancel();
+          if (!mountedRef.current) return;
+          if (e.name === 'NotAllowedError') {
+            console.warn('[useMedia] 首次自动播放被拦截');
+            setPlaying(false);
+          } else if (e.name !== 'AbortError') {
+            console.warn('首次自动播放失败', e);
+          }
+        });
       };
       if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
         playInitialForAutoplay();
@@ -506,10 +507,11 @@ export function useMedia<T extends MediaType>({
     if ((initialSrc ?? '') === lastAssignedSrcRef.current) return;
 
     if (!initialSrc) {
-      fadeControllerRef.current?.cancel();
+      // 先暂停、后中断淡入淡出（不恢复 gain=1，避免去咔哒尾巴爆音）
+      el.pause();
+      fadeControllerRef.current?.abortFade();
       resetSourceRefs();
       playPendingRef.current = null;
-      el.pause();
       markExpectAbort(EXPECT_ABORT_MS);
       setSeeking(false);
       seekingRef.current = false;

@@ -19,7 +19,6 @@ export function createFadeController(
 ): FadeController {
   let config = { ...initialConfig };
   let el: HTMLMediaElement | null = null;
-  let fadeToken = 0;
   let pauseToken = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -53,7 +52,6 @@ export function createFadeController(
     if (!gain || !ctx) return Promise.resolve();
 
     clearTimer();
-    ++fadeToken;
     const now = ctx.currentTime;
     const current = gain.gain.value;
     const durationSec = Math.max(0, durationMs) / 1000;
@@ -130,10 +128,19 @@ export function createFadeController(
     });
   };
 
-  const cancel = () => {
+  /**
+   * 中断进行中的淡入淡出（作废 token + 清 timer），**不改变 gain 值**。
+   * 用于暂停 / 切源链路：el.pause() 后浏览器仍有约几十 ms 的去咔哒尾巴在输出，
+   * 若此刻把 gain 瞬跳回 1（cancel 行为），尾巴会以满增益放出形成爆音。
+   */
+  const abortFade = () => {
     pauseToken += 1;
-    fadeToken += 1;
     clearTimer();
+  };
+
+  /** 中断淡入淡出并恢复 gain=1（仅在确认元素已无声时调用：play 失败兜底 / 关闭淡入淡出） */
+  const cancel = () => {
+    abortFade();
 
     if (!el) return;
     const gain = getOutputGain(el);
@@ -188,6 +195,7 @@ export function createFadeController(
     fadeIn,
     fadeOut,
     pauseWithFadeOut,
+    abortFade,
     cancel,
     destroy,
     isEnabled,

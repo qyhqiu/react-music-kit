@@ -196,9 +196,12 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     const shouldAutoPlay = autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
 
     // —— 4. 停止旧源 + 复位 UI 状态 ——
-    fadeController?.cancel();
+    // 先暂停、后中断淡入淡出（不恢复 gain=1）：暂停后去咔哒尾巴仍在输出，
+    // 此刻 gain 瞬跳 1 会把尾巴满增益放出形成爆音；gain 由后续
+    // prepareFadeIn + fadeIn 恢复
     playPendingRef.current = null;
     el.pause();
+    fadeController?.abortFade();
     markExpectAbort(EXPECT_ABORT_MS);
     isSwitchingSrcRef.current = true;
 
@@ -290,14 +293,18 @@ export function createSwitcher(deps: SwitchSrcDeps) {
       applyLatestProps(el, latestPropsRef.current);
 
       // 切歌后的自动播放同样需要淡入，避免新歌突兀开始
-      fadeController?.cancel();
+      // （abortFade 不恢复 gain=1：避免去咔哒尾巴被满增益放出形成爆音）
+      fadeController?.abortFade();
       fadeController?.prepareFadeIn();
 
+      // 淡入挂在 'playing'（真实出声时刻），避免缓冲期结束前淡入已完成、
+      // 首采样以满增益砸出爆音（慢源 / HLS 常见）
+      const onPlaying = () => fadeController?.fadeIn();
+      el.addEventListener('playing', onPlaying, { once: true });
+
       el.play()
-        .then(() => {
-          fadeController?.fadeIn();
-        })
         .catch((e: DOMException) => {
+          el.removeEventListener('playing', onPlaying);
           fadeController?.cancel();
 
           if (!mountedRef.current) return;

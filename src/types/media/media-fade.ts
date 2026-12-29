@@ -24,7 +24,12 @@ export interface FadeController {
   fadeIn: (duration?: number) => Promise<void>;
   fadeOut: (duration?: number) => Promise<void>;
   pauseWithFadeOut: (pause: () => void, duration?: number) => Promise<void>;
-  /** 取消淡出、恢复 gain=1（用于强制暂停/切源/再次播放） */
+  /**
+   * 中断进行中的淡入淡出（作废 token + 清 timer），不改变 gain 值。
+   * 暂停 / 切源链路用：元素去咔哒尾巴仍在输出时调用安全
+   */
+  abortFade: () => void;
+  /** 中断淡入淡出并恢复 gain=1（仅在确认元素已无声时调用：play 失败兜底 / 关闭淡入淡出） */
   cancel: () => void;
   destroy: () => void;
   isEnabled: () => boolean;
