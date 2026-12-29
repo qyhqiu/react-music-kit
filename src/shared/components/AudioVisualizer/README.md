@@ -17,6 +17,9 @@ mobile: false
 `AudioVisualizer` 是**频谱可视化组件**：基于 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 采集频谱数据，通过 `onFrame` 回调**零渲染**直绘 Canvas，内置 **7 种波形模式**。
 
 - **7 种模式**：渐变柱状、对称音浪柱、垂直细线、闪电脉冲、双轨曲线、双轨柱状、平滑填充波形，一个 `mode` prop 切换
+- **自定义主题**：`theme={{ primary, accent }}` 一键换色，各模式的渐变/辉光均由这两个颜色派生，运行时切换即时生效
+- **降帧省电**：`fps` 限制最大帧率（如 30/15/5），后台或省电场景降低功耗，运行时切换即时生效
+- **暂停隐藏**：`hiddenWhenPaused` 暂停时隐藏画布（不销毁、恢复自动显现），可与 `pauseWhenPaused` 定格组合
 - **零 React 重渲染**：数据经 `useAudioGraph` 的 `onFrame` 直抛给 Canvas，rAF 级流畅度不触发组件重渲染
 - **自适应画布**：ResizeObserver + window resize 双监听，DPR 感知缩放，rAF 节流合并，防止强制回流
 - **暂停自动定格**：内部 `pauseWhenPaused` 生效，音频暂停时自然停帧，无需外部传 `playing` 状态
@@ -39,6 +42,12 @@ mobile: false
 
 <code src="./demo/modes.tsx"></code>
 
+### 自定义主题 / 降帧省电 / 暂停隐藏
+
+`theme` 换色、`fps` 限帧、`hiddenWhenPaused` 暂停隐藏——三者均运行时即时生效：
+
+<code src="./demo/theme.tsx"></code>
+
 ### 错误处理
 
 当环境不支持 Web Audio 等真实初始化异常发生时，`onError` 会收到失败原因、组件不渲染画布；**跨域未配 CORS 时静默降级**（画布正常渲染但无频谱数据，元素走原生输出不静音）。
@@ -54,6 +63,9 @@ mobile: false
 | `bars`            | 柱形模式（`bars`）的采样点 / 柱子数量                                                                                                     | `number`                                                                                       | `48`     |
 | `wavePoints`      | 波形模式（除 `bars` 外 6 种）的采样点数量                                                                                                 | `number`                                                                                       | `100`    |
 | `pauseWhenPaused` | 音频暂停时是否停止采样并定格画面（`false` 时暂停仍保持采样，用于持续绘制或淡出）                                                          | `boolean`                                                                                      | `true`   |
+| `theme`           | 自定义主题色：`primary`（主色）/ `accent`（强调色），各模式渐变/辉光由其派生；缺省默认霓虹配色                                          | `{ primary?: string; accent?: string }`                                                       | -        |
+| `fps`             | 最大帧率（降帧省电），如 `30` 表示最高 30fps；`0` = 不限帧（rAF 全速）                                                                   | `number`                                                                                       | `0`      |
+| `hiddenWhenPaused`| 暂停时隐藏画布（`visibility: hidden`，不销毁画布、恢复播放自动显现）；与 `pauseWhenPaused` 定格可组合使用                                 | `boolean`                                                                                      | `false`  |
 | `onError`         | 初始化真实异常（环境不支持 Web Audio 等）时的回调，用于外部 UI 提示（如 Toast）；触发时组件不渲染画布（跨域未配 CORS 属静默降级，不触发） | `(reason: string) => void`                                                                     | -        |
 | `style`           | 追加到画布的样式（与默认 `width/height: 100%; display: block` 合并）                                                                      | `CSSProperties`                                                                                | -        |
 | `className`       | 画布类名                                                                                                                                  | `string`                                                                                       | -        |
@@ -79,6 +91,12 @@ export interface AudioVisualizerProps {
   bars?: number;
   /** 波形模式下的采样点数量，默认 100 */
   wavePoints?: number;
+  /** 自定义主题色（各模式渐变/辉光由其派生），默认霓虹配色 */
+  theme?: { primary?: string; accent?: string };
+  /** 最大帧率（降帧省电），默认 0 = 不限帧 */
+  fps?: number;
+  /** 暂停时隐藏画布，默认 false */
+  hiddenWhenPaused?: boolean;
   /** 音频暂停时是否停帧定格，默认 true */
   pauseWhenPaused?: boolean;
   /** 音频解析或初始化失败时的回调 */

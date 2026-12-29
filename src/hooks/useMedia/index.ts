@@ -63,6 +63,7 @@ export function useMedia<T extends MediaType>({
   fadeInDuration = 200,
   fadeOutDuration = 150,
   switchFadeOutDuration = 80,
+  curve: fadeCurve = 'linear',
   onTimeUpdate,
   onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
@@ -118,6 +119,7 @@ export function useMedia<T extends MediaType>({
       fadeInDuration,
       fadeOutDuration,
       switchFadeOutDuration,
+      curve: fadeCurve,
     });
   }
 
@@ -127,8 +129,15 @@ export function useMedia<T extends MediaType>({
       fadeInDuration,
       fadeOutDuration,
       switchFadeOutDuration,
+      curve: fadeCurve,
     });
-  }, [enableFade, fadeInDuration, fadeOutDuration, switchFadeOutDuration]);
+  }, [
+    enableFade,
+    fadeInDuration,
+    fadeOutDuration,
+    switchFadeOutDuration,
+    fadeCurve,
+  ]);
 
   useEffect(() => {
     onMediaEventRef.current = onMediaEvent;

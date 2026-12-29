@@ -1,4 +1,4 @@
-import { getSmoothedValues } from './helper';
+import { getSmoothedValues, type VisualizerColors } from './helper';
 
 // --- 双轨柱状 (DoubleBars) ---
 export const drawDoubleBars = (
@@ -7,6 +7,7 @@ export const drawDoubleBars = (
   h: number,
   frequency: Uint8Array,
   _points?: number,
+  colors?: VisualizerColors,
 ) => {
   const points = _points || 80;
   const gap = w / points;
@@ -20,7 +21,7 @@ export const drawDoubleBars = (
     const botAmp = Math.max(2, values[(i + half) % points] * h * 0.42);
     const x = i * gap + (gap - barW) / 2;
 
-    ctx.fillStyle = '#4facfe';
+    ctx.fillStyle = colors?.primary ?? '#4facfe';
     ctx.beginPath();
     if (ctx.roundRect)
       ctx.roundRect(x, centerY - topAmp - 2, barW, topAmp, [
@@ -32,7 +33,7 @@ export const drawDoubleBars = (
     else ctx.rect(x, centerY - topAmp - 2, barW, topAmp);
     ctx.fill();
 
-    ctx.fillStyle = '#a855f7';
+    ctx.fillStyle = colors?.accent ?? '#a855f7';
     ctx.beginPath();
     if (ctx.roundRect)
       ctx.roundRect(x, centerY + 2, barW, botAmp, [0, 0, barW / 2, barW / 2]);

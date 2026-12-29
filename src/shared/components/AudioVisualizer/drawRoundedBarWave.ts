@@ -1,4 +1,4 @@
-import { getSmoothedValues } from './helper';
+import { getSmoothedValues, mixColor, type VisualizerColors } from './helper';
 
 // --- 圆头对称音浪柱 (RoundedBarWave) ---
 export const drawRoundedBarWave = (
@@ -7,6 +7,7 @@ export const drawRoundedBarWave = (
   h: number,
   frequency: Uint8Array,
   _points?: number,
+  colors?: VisualizerColors,
 ) => {
   const barCount = _points || 80;
   const centerY = h / 2;
@@ -18,9 +19,11 @@ export const drawRoundedBarWave = (
   const values = getSmoothedValues(frequency, barCount);
 
   const hGradient = ctx.createLinearGradient(0, 0, w, 0);
-  hGradient.addColorStop(0, '#4fd1ff');
-  hGradient.addColorStop(0.5, '#367af4');
-  hGradient.addColorStop(1, '#a855f7');
+  const primary = colors?.primary ?? '#4fd1ff';
+  const accent = colors?.accent ?? '#a855f7';
+  hGradient.addColorStop(0, primary);
+  hGradient.addColorStop(0.5, `rgb(${mixColor(primary, accent, 0.4)})`);
+  hGradient.addColorStop(1, accent);
   ctx.fillStyle = hGradient;
 
   for (let i = 0; i < barCount; i++) {

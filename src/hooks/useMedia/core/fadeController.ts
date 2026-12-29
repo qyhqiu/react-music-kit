@@ -1,4 +1,4 @@
-import type { FadeController } from '../../../types';
+import type { FadeController, FadeCurve } from '../../../types';
 import {
   getAudioContext,
   getOrCreateGraph,
@@ -12,6 +12,25 @@ export interface FadeConfig {
   fadeInDuration: number;
   fadeOutDuration: number;
   switchFadeOutDuration: number;
+  /** 渐变曲线，默认 'linear' */
+  curve: FadeCurve;
+}
+
+const EQUAL_POWER_POINTS = 64;
+
+/** 等功率（sin²）插值曲线：中点快速通过、两端缓进缓出，听感比线性更平滑 */
+function buildEqualPowerCurve(
+  current: number,
+  target: number,
+  points = EQUAL_POWER_POINTS,
+): Float32Array {
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i++) {
+    const x = i / (points - 1);
+    const w = Math.sin((Math.PI / 2) * x) ** 2;
+    curve[i] = current + (target - current) * w;
+  }
+  return curve;
 }
 
 export function createFadeController(
@@ -74,7 +93,15 @@ export function createFadeController(
         gain.gain.setValueAtTime(target, now);
         return Promise.resolve();
       }
-      gain.gain.linearRampToValueAtTime(target, now + durationSec);
+      if (config.curve === 'equal-power') {
+        gain.gain.setValueCurveAtTime(
+          buildEqualPowerCurve(current, target),
+          now,
+          durationSec,
+        );
+      } else {
+        gain.gain.linearRampToValueAtTime(target, now + durationSec);
+      }
     } catch {
       return Promise.resolve();
     }

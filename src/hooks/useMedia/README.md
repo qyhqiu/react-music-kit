@@ -64,7 +64,7 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 
 ### Web Audio GainNode 音量淡入淡出
 
-`enableFade` 开启后，播放淡入 / 暂停淡出 / 切歌淡出通过共享 Web Audio 链路的 GainNode 实现（与 `useAudioGraph` 频谱分析共存，见「说明」）：
+`enableFade` 开启后，播放淡入 / 暂停淡出 / 切歌淡出通过共享 Web Audio 链路的 GainNode 实现（与 `useAudioGraph` 频谱分析共存，见「说明」）。`curve` 支持 `'linear'`（线性，默认）与 `'equal-power'`（等功率 sin² 曲线，听感更平滑）：
 
 <code src="./demo/fadeIn-fadeOut.tsx"></code>
 
@@ -105,6 +105,7 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 | `fadeInDuration`        | `number`                                                | `200`    | 播放淡入时长（ms）                                                                                                                                                                                                                   |
 | `fadeOutDuration`       | `number`                                                | `150`    | 暂停淡出时长（ms）                                                                                                                                                                                                                   |
 | `switchFadeOutDuration` | `number`                                                | `80`     | 切歌 / 换源淡出时长（ms）                                                                                                                                                                                                            |
+| `curve`                 | `"linear" \| "equal-power"`                             | `linear` | 渐变曲线：`linear` 线性插值（gain 匀速变化）；`equal-power` 等功率曲线（sin² 插值，淡入快起缓收、淡出缓起快收，听感更平滑）                                                                                                          |
 | `onMediaEvent`          | `(event: MediaEvent) => void`                           | -        | 底层媒体事件回调：`play` / `pause` / `ended` / `waiting` / `playing` / `seeking` / `seeked` / `canplay` / `emptied` / `durationchange` / `volumechange` / `ratechange` / `srcchange` / `error`（不含高频 `timeupdate` / `progress`） |
 | `onTimeUpdate`          | `(time: number) => void`                                | -        | 进度回调（秒）；切源 / 拖动期间不会触发                                                                                                                                                                                              |
 
@@ -326,7 +327,7 @@ switchSrc(next, autoPlay?)
 
 - **共享音频链路**：淡入淡出与 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 [webAudioGraph](../../utils/webAudioGraph.ts)）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
 - **降级策略**：环境不支持 Web Audio、或元素跨域未配置 CORS 导致无法创建 source 时，淡入淡出静默失效，播放走原生路径（不影响声音）；
-- **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；`cancel` 恢复 gain=1（强制暂停 / 切源 / 再次播放用）；
+- **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；渐变曲线由 `curve` 决定（`linear` 用 `linearRampToValueAtTime`，`equal-power` 用 `setValueCurveAtTime` 预生成 sin² 曲线）；`abortFade` 只中断淡入淡出不动 gain（暂停/切源链路用，避免去咔哒尾巴爆音），`cancel` 额外恢复 gain=1（play 失败兜底 / 关闭淡入淡出）；
 - 启用后元素仍可继续使用 `volume` / `muted`（元素音量在进入 Web Audio 链路前生效）。
 
 **淡入淡出与跨域**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。

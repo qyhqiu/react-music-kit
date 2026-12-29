@@ -1,4 +1,4 @@
-import { ensureGradients } from './helper';
+import { ensureGradients, type VisualizerColors } from './helper';
 
 // --- 基础柱状 (Bars) ---
 export const drawBars = (
@@ -8,11 +8,12 @@ export const drawBars = (
   frequency: Uint8Array,
   bars: number,
   gradientCache: { h: number; n: number; arr: CanvasGradient[] },
+  colors: VisualizerColors,
 ) => {
   const binCount = frequency.length;
   const n = Math.min(bars, binCount);
   const barW = w / n;
-  const grads = ensureGradients(ctx, h, n, gradientCache);
+  const grads = ensureGradients(ctx, h, n, gradientCache, colors);
 
   for (let i = 0; i < n; i++) {
     const start = Math.floor((i * binCount) / n);

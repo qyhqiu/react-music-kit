@@ -1,4 +1,5 @@
 import type { IAudioConfig } from '../audio';
+import type { FadeCurve } from '../media/media-fade';
 import type { PlayModeConfig } from '../playMode';
 import type { PlayUrlService, SongItem } from '../song';
 import { PlayerEvent } from './player-events';
@@ -55,6 +56,12 @@ export interface PlayerFadeConfig {
   fadeOutDuration?: number;
   /** 切歌淡出时长（ms），默认 80 */
   switchFadeOutDuration?: number;
+  /**
+   * 渐变曲线，默认 'linear'：
+   * - 'linear'：线性插值（gain 匀速变化）
+   * - 'equal-power'：等功率曲线（sin² 插值），听感更平滑（淡入快起缓收、淡出缓起快收）
+   */
+  curve?: FadeCurve;
 }
 
 /** 系统音频打断配置 */

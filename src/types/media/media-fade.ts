@@ -1,3 +1,6 @@
+/** 淡入淡出渐变曲线 */
+export type FadeCurve = 'linear' | 'equal-power';
+
 /** 淡入淡出配置 */
 export interface MediaFadeConfig {
   /** 是否启用淡入淡出，默认 false */
@@ -8,6 +11,12 @@ export interface MediaFadeConfig {
   fadeOutDuration?: number;
   /** 切歌淡出时长（ms），默认 80 */
   switchFadeOutDuration?: number;
+  /**
+   * 渐变曲线，默认 'linear'：
+   * - 'linear'：线性插值（gain 匀速变化）
+   * - 'equal-power'：等功率曲线（sin² 插值），听感更平滑（淡入快起缓收、淡出缓起快收）
+   */
+  curve?: FadeCurve;
 }
 
 /** 底层淡入淡出控制器（内部使用） */
@@ -18,6 +27,7 @@ export interface FadeController {
     fadeInDuration: number;
     fadeOutDuration: number;
     switchFadeOutDuration: number;
+    curve: FadeCurve;
   }) => void;
   /** play 前调用：设置 gain=0 并 resume AudioContext */
   prepareFadeIn: () => void;

@@ -96,6 +96,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
   const fadeInDuration = fade?.fadeInDuration ?? 200;
   const fadeOutDuration = fade?.fadeOutDuration ?? 150;
   const switchFadeOutDuration = fade?.switchFadeOutDuration ?? 80;
+  const fadeCurve = fade?.curve ?? 'linear';
 
   const playerStore = getOrCreatePlayerStore(audioId);
   const timeStore = getOrCreatePlaybackTimeStore(audioId);
@@ -158,6 +159,7 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     fadeInDuration,
     fadeOutDuration,
     switchFadeOutDuration,
+    curve: fadeCurve,
     onMediaEvent: (event) => {
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
