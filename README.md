@@ -9,11 +9,15 @@
 - 🖥️📱 **PC / Mobile 双端**：`react-music-kit`（PC，基于 antd）与 `react-music-kit/mobile`（基于 antd-mobile）两套 UI，共享同一套 Hooks / Store / 类型
 - 🎧 **AudioPlayer**：业务级播放器，内置播放列表、四种播放模式、异步取链 `service`、音量 / 倍速、多实例隔离与可组合子组件
 - 🎵 **Audio**：通用音频 UI，支持 `progress` / `controls` / `icon` 预设与 `type="none"` 自由组装
-- 🪝 **Hooks**：`useAudio` / `useMedia` / `useAudioPlayer` / `useAudioGraph` / 播放器 Store Hooks 可单独使用
+- 🪝 **Hooks**：`useAudio` / `useMedia` / `useAudioPlayer` / `useAudioGraph` / 播放器 Store Hooks 可单独使用；业务行为（淡入淡出 / 打断 / MediaSession / 预加载 / 网络 / 唤醒锁）按 `behaviors` 分组配置，与底层媒体配置解耦
 - ⚡ **高频状态精准订阅**：`currentTime` / `buffered` / `seeking` / `buffering` 抽离到独立 store，避免整树重渲染
 - 🗂 **Store**：基于 Zustand 5，按 `audioId` 多实例隔离，播放列表 / 当前歌曲 / 播放模式 / 音量本地持久化
 - 🌐 **直播流适配**：自动识别直播，支持 HLS（`.m3u8`）、DVR 回看与直播边缘定位
-- 🎤 **三种歌词展示**：`Lrc` 逐行、`Yrc` 逐字扫光、`KaraokeLyric` 双行 KTV 跟唱
+- 🎤 **三种歌词展示**：`Lrc` 逐行、`Yrc` 逐字扫光、`KaraokeLyric` 双行 KTV 跟唱；支持手动滚动预览定位（点按 seek）、`offsetMs` 时间校准与 CSS 变量样式定制
+- 🎚️ **淡入淡出**：Web Audio GainNode 播放 / 暂停 / 切歌淡入淡出，与频谱分析共存于共享音频链路；跨域不满足 CORS 时自动降级，已建图切到坏源自动重建媒体元素兜底
+- 📡 **统一事件系统**：媒体层 `onMediaEvent`（16 种事件）→ 播放器层 `onEvent`（play / pause / ended / error / seek / songChange / modeChange / media），错误 / 结束 / 事件全部收敛为单一入口
+- 📶 **网络恢复与重试**：断网保持意图、联网自动续播；`loadRetry` 指数退避重试，取链服务支持 `AbortSignal` 取消
+- ⏭️ **下一首预加载**：URL 预取 LRU 缓存（切歌命中免取链）+ 可选 `metadata` / `range` 媒体预取（服务端不支持 206 自动降级）
 - 📊 **频谱可视化**：`useAudioGraph` + `AudioVisualizer`，7 种波形模式 Canvas 直绘
 - 🎨 **样式开箱即用**：构建产物内置编译后的 CSS，组件 JS 自动引入，无需手动引入样式
 - 🔣 **Icon 图标**：63 个 SVG 图标，支持 `<Icon type>` 统一入口与按需导入，内置状态切换动画与文本图标
@@ -352,7 +356,7 @@ export default () => (
 ## 注意事项
 
 - **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要页面存在用户手势；被拦截时降级为暂停态。
-- **频谱分析需要 CORS**：媒体元素必须设置 `crossOrigin="anonymous"` 且资源服务器返回 CORS 头。
+- **频谱 / 淡入淡出需要 CORS**：跨域音频必须设置 `crossOrigin="anonymous"` 且服务端返回 CORS 头；不满足时代码自动降级（无频谱 / 无淡入淡出，不影响出声），已建 Web Audio 图后切到不兼容源会自动重建媒体元素兜底，业务侧无需担心静音。
 - **HLS 依赖 `hls.js`**：支持原生 HLS 的浏览器直接播放，其余通过动态 import `hls.js` 播放。
 - **相同 `audioId` 单实例**：同一 `audioId` 只应挂载一个播放器实例，后挂载的会覆盖控制器注册。
 - **持久化**：player store 仅持久化 `playList` / `currentPlayingSongId` / `playMode` / `volume`（key：`player-store_${audioId}`），刷新恢复但不自动播放。
