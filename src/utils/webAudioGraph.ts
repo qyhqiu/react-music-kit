@@ -29,6 +29,24 @@ export interface MediaElementGraph {
 const graphCache = new WeakMap<HTMLMediaElement, MediaElementGraph>();
 const SAFE_PROTOCOLS = new Set(['blob:', 'data:']);
 
+/**
+ * 手势内恢复共享 AudioContext。
+ * 无用户手势创建的 context 会以 suspended 启动（浏览器自动播放策略），
+ * 此时所有经图路由的声音整体静音；恢复一次，共享该 context 的所有元素全部生效。
+ */
+const resumeSharedCtx = () => {
+  if (
+    sharedCtx &&
+    sharedCtx.state === 'suspended' &&
+    typeof sharedCtx.resume === 'function'
+  ) {
+    sharedCtx.resume().catch(() => undefined);
+  }
+};
+
+/** 已挂 'play' 恢复监听的元素（WeakSet：元素丢弃后自动清理，无需手动解绑） */
+const playBoundEls = new WeakSet<HTMLMediaElement>();
+
 /** 当前环境是否具备可构造的 Web Audio 能力 */
 export function isWebAudioSupported(): boolean {
   if (typeof window === 'undefined') return false;
@@ -71,7 +89,7 @@ export function isWebAudioUrlAllowed(
   crossOrigin: string | null = null,
 ): boolean {
   if (!url) return false;
-  if (crossOrigin != null) return true;
+  if (crossOrigin !== null) return true;
   return isSafeUrl(url);
 }
 
@@ -133,6 +151,17 @@ export function getOrCreateGraph(
 
     const graph: MediaElementGraph = { source, gain };
     graphCache.set(el, graph);
+
+    // 统一恢复入口（谁建图谁负责）：fade / EQ / 频谱等消费者无需各自实现 resume。
+    // 1. 元素后续每次 'play'（用户手势内）恢复 context；
+    // 2. 立即尝试一次——覆盖「播放中才建图」的场景（页面已有用户激活时直接成功，
+    //    否则静默失败，等下一次 'play'）。
+    if (!playBoundEls.has(el)) {
+      playBoundEls.add(el);
+      el.addEventListener('play', resumeSharedCtx);
+    }
+    resumeSharedCtx();
+
     return graph;
   } catch {
     // 元素已在其他上下文创建过 source / 创建失败

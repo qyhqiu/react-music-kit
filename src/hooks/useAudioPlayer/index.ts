@@ -326,20 +326,38 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   // 预加载依赖缓存：缓存禁用时预加载自动禁用
 
+  // 取链阶段事件回调：useCallback 稳定引用——若内联创建，loadSong 每次 render
+  // 都是新函数，对账 effect 随之每次执行；空列表时反复 setAudioSrc('') →
+  // el.load() → 'emptied' → setSeekable([]) 新数组 → 无限循环（Maximum update depth）
+  const handleLoadStart = useCallback(
+    (song: SongItem) => {
+      emit({ type: 'loading', song });
+    },
+    [emit],
+  );
+
+  const handleLoadRetry = useCallback(
+    (song: SongItem, attempt: number, error: unknown) => {
+      emit({ type: 'retry', song, attempt, error });
+    },
+    [emit],
+  );
+
+  const handleLoadSuccess = useCallback(
+    (song: SongItem, url: string) => {
+      emit({ type: 'loaded', song, url });
+    },
+    [emit],
+  );
+
   const loadSong = useLoadSong(
     {
       service,
       retry: loadRetry,
       onLoadError: handleLoadError,
-      onLoadStart: (song) => {
-        emit({ type: 'loading', song });
-      },
-      onLoadRetry: (song, attempt, error) => {
-        emit({ type: 'retry', song, attempt, error });
-      },
-      onLoadSuccess: (song, url) => {
-        emit({ type: 'loaded', song, url });
-      },
+      onLoadStart: handleLoadStart,
+      onLoadRetry: handleLoadRetry,
+      onLoadSuccess: handleLoadSuccess,
       preloadNext,
     },
     {

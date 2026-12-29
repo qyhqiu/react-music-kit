@@ -317,6 +317,18 @@ export function useLoadSong(
     if (!audioEl) return;
 
     if (!playList.length) {
+      // 幂等守卫：三个引用均为空说明已复位过（初始挂载或上次清空），直接跳过。
+      // 若每次 render 都重复 setAudioSrc('') → el.load() → 'emptied' 事件 →
+      // handleEmptied 的 setSeekable([]) 等新数组状态 → 重渲染 → 无限循环
+      // （Maximum update depth exceeded）
+      if (
+        loadedSongIdRef.current === null &&
+        loadingSongIdRef.current === null &&
+        lastSongIdRef.current === null
+      ) {
+        return;
+      }
+
       abortCurrent();
       loadedSongIdRef.current = null;
       loadingSongIdRef.current = null;
