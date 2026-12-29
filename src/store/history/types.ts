@@ -36,6 +36,11 @@ export interface RecentPlayItem {
   song: HistorySongSnapshot;
   lastPlayedAt: number;
   playCount: number;
+  /**
+   * 累计有效播放时长（ms）：当前保留流水窗口（受 maxRecords 截断）内的
+   * playedMs 求和。全生命周期统计口径需业务自建聚合（历史窗口不等于全量）。
+   */
+  totalPlayedMs: number;
 }
 
 /**

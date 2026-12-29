@@ -53,7 +53,7 @@ mobile: false
 | 字段                 | 类型                  | 说明                                                                                                                           |
 | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `records`            | `PlayHistoryRecord[]` | 完整播放流水（新 → 旧）                                                                                                        |
-| `recentList`         | `RecentPlayItem[]`    | 最近播放视图（按 songId 去重，含累计次数）                                                                                     |
+| `recentList`         | `RecentPlayItem[]`    | 最近播放视图（按 songId 去重，含累计次数 `playCount` 与累计有效时长 `totalPlayedMs`）                                          |
 | `addRecord(input)`   | `(input) => void`     | 增加一条流水：`{ song, playedAt?, playedMs?, thresholdMs?, context? }`（一般接 `'played'` 事件，`thresholdMs` 供统计口径审计） |
 | `removeRecord(id)`   | `(recordId) => void`  | 按 `recordId` 删除一条流水                                                                                                     |
 | `removeSong(songId)` | `(songId) => void`    | 删除某首歌的全部流水                                                                                                           |
@@ -87,6 +87,7 @@ export interface RecentPlayItem {
   song: SongItem;
   lastPlayedAt: number;
   playCount: number;
+  totalPlayedMs: number; // 累计有效播放时长（ms），当前保留窗口内求和
 }
 ```
 
@@ -217,5 +218,6 @@ const idbKeyvalStorage: HistoryStorage = {
 - **序列化由业务适配器负责**：kit 直接读写 `PlayHistoryRecord[]`，不做 JSON 处理；IndexedDB / wx 直接存对象数组（DevTools 可展开查看），localStorage / AsyncStorage 由适配器自行 JSON 序列化 + 损坏数据兜底；
 - **`storage` / `storageKey` 需保持稳定**：适配对象放模块级定义；实例按 `namespace + storageKey` 隔离——同一标识的多个组件共享同一实例（数据互通，属预期行为），不同 storageKey 相互独立（即使同账号）。建议业务把 key 派生规则收敛到一个函数（如 `historyKey = (userId) => \`app:history:${userId}\``）统一调用；同一标识若传入不同的 storage 适配器，持久化以首个挂载者的 storage 为准，dev 环境会告警提示；
 - **异步 storage 的 hydrate**：IndexedDB / AsyncStorage 的 hydrate 异步完成，完成前的新写入不会被覆盖（以存储为底合并，内存新记录优先）；刷新 / 重进页面数据经 storage 恢复，与账号 key 一一对应，不会串号；
+- **统计口径**：`recentList` 的 `playCount` / `totalPlayedMs` 是**当前保留流水窗口内**（受 `maxRecords` 截断）的聚合，历史窗口 ≠ 全生命周期；需要全量统计（如年度报告、榜单）时由业务侧把流水上报后端 / 自建聚合，历史层只保证窗口内口径一致；
 - **存储失败静默兜底**：storage 不可用（隐私模式 / 配额满 / 读取异常）时读写失败静默忽略，历史仅内存生效，不影响播放主流程；
 - **登出流程**：`clear()` 清空（可选）+ 传 `namespace: null`（自动卸载实例并 flush 落盘）；也可直接卸载使用本 Hook 的组件。

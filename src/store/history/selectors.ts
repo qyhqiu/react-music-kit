@@ -1,7 +1,7 @@
 import type { HistoryState } from './core';
 import type { RecentPlayItem } from './types';
 
-/** 流水 → 最近播放（按 songId 去重，保留最新 + 累计次数） */
+/** 流水 → 最近播放（按 songId 去重，保留最新 + 累计次数 + 累计时长） */
 export function selectRecentPlays(
   state: Pick<HistoryState, 'records'>,
   limit = 100,
@@ -12,6 +12,7 @@ export function selectRecentPlays(
     const existing = map.get(r.song.id);
     if (existing) {
       existing.playCount += 1;
+      existing.totalPlayedMs += r.playedMs ?? 0;
       // records 已按最新在前，首次遇到即最新
       if (r.playedAt > existing.lastPlayedAt) {
         existing.lastPlayedAt = r.playedAt;
@@ -22,6 +23,7 @@ export function selectRecentPlays(
         song: r.song,
         lastPlayedAt: r.playedAt,
         playCount: 1,
+        totalPlayedMs: r.playedMs ?? 0,
       });
     }
   }

@@ -190,7 +190,8 @@ export default function Demo() {
           {history.recentList.length ? (
             history.recentList.map((item) => (
               <li key={item.song.id}>
-                {item.song.name} · 累计 {item.playCount} 次 · 最后{' '}
+                {item.song.name} · 累计 {item.playCount} 次 · 累计播放{' '}
+                {Math.round(item.totalPlayedMs / 1000)}s · 最后{' '}
                 {formatTime(item.lastPlayedAt)}
                 <button
                   type="button"
