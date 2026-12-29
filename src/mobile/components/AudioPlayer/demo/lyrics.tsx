@@ -140,7 +140,12 @@ export default function Demo() {
           <Lrc lyric={lrc} currentTimeMs={currentTimeMs} offsetY={true} />
         )}
         {type === 'yrc' && (
-          <Yrc lyric={yrc} currentTimeMs={currentTimeMs} offsetY={true} />
+          <Yrc
+            lyric={yrc}
+            currentTimeMs={currentTimeMs}
+            offsetY={true}
+            manualScroll
+          />
         )}
         {type === 'karaoke' && (
           <KaraokeLyric lyric={yrc} currentTimeMs={currentTimeMs} />

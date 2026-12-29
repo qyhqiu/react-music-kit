@@ -1,14 +1,59 @@
 .music-kit-lyric-yrc-container {
+  --music-kit-lyric-height: 429px;
+  --music-kit-lyric-width: 100%;
+  --music-kit-lyric-line-height: 24px;
+
+  /* 前后占位 = (容器高 - 行高) / 2，让首行/末行也能滚到容器中心 */
+  --music-kit-lyric-inset: calc(
+    (var(--music-kit-lyric-height) - var(--music-kit-lyric-line-height)) / 2
+  );
+
   position: relative;
-  height: 429px;
-  overflow: hidden;
+  height: var(--music-kit-lyric-height);
+  width: var(--music-kit-lyric-width);
   color: var(--music-kit-color-gray-7, #666);
-  line-height: 24px;
+  line-height: var(--music-kit-lyric-line-height);
+
+  .music-kit-lyric-scroll {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  /* 滚动内容：作为 offsetParent，歌词行的 offsetTop 以它为基准 */
+  .lyric-scroll-content {
+    position: relative;
+  }
+
+  /*
+   * 仅开启 manualScroll（manual-enabled）时启用 ::before / ::after 占位：
+   * - manualEnabled=true：contentInset 模型，首/末行可居中，初始滚 -inset 无空档
+   * - manualEnabled=false：不生成占位，避免顶部空白，首行贴顶，到中线后居中跟随
+   */
+  &.manual-enabled .lyric-scroll-content {
+    &::before,
+    &::after {
+      display: block;
+      height: var(--music-kit-lyric-inset);
+      content: '';
+      pointer-events: none;
+    }
+  }
+
+  &.manual-enabled .lyric-list-inner {
+    text-align: center;
+  }
 
   .lyric-line {
+    margin: 0; // 重置  默认 margin
     color: var(--music-kit-color-gray-7, #666);
     white-space: pre-wrap;
     font-size: 16px;
+    user-select: none;
 
     &.active {
       font-weight: bolder;
@@ -39,6 +84,93 @@
 
         transition: clip-path 0.08s linear;
       }
+    }
+  }
+
+  // 手动滚动定位条：透明白底 + 毛玻璃，文字加粗，右侧播放按钮
+  .lyric-seek-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    box-sizing: border-box;
+    animation: lyric-seek-bar-in 0.16s ease-out;
+    user-select: none;
+
+    .lyric-seek-time {
+      position: relative;
+      flex-shrink: 0;
+      width: 44px;
+      font-size: 14px;
+      color: var(--music-kit-color-gray-6, #999);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+
+      &::after {
+        position: absolute;
+        top: 50%;
+        left: 100%;
+        content: '';
+        height: 1px;
+        width: 20px;
+        background-color: var(--music-kit-color-gray-4, #f0f0f0);
+      }
+    }
+
+    .lyric-seek-play {
+      position: relative;
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+
+      &::before {
+        top: 50%;
+        right: 120%;
+        position: absolute;
+        content: '';
+        height: 1px;
+        width: 20px;
+        background-color: var(--music-kit-color-gray-4, #f0f0f0);
+      }
+    }
+  }
+
+  &.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .empty-lyric__text {
+      font-size: 14px;
+      opacity: 0.8;
+    }
+    .empty-lyric__subtitle {
+      font-size: 13px;
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes lyric-seek-bar-in {
+    from {
+      opacity: 0;
+      transform: translateY(-50%) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
     }
   }
 }

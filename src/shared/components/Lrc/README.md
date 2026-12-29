@@ -17,10 +17,13 @@ mobile: false
 `Lrc` 是 **LRC 逐行歌词组件**：解析 LRC 格式歌词原文，按播放进度定位并高亮当前行，配合 BetterScroll 实现歌词自动滚动。
 
 - **逐行高亮**：lyric-kit `parseLRC` 解析原文、`findLyricIndex` 按毫秒级播放时间定位当前行
-- **自动滚动**：当前行变化时以 300ms 动画滚动到可视区，`offsetY` 控制目标行在视口中的位置（居中或像素偏移）
+- **自动滚动**：当前行变化时以 300ms 动画滚动到可视区，`offsetY` 控制目标行在视口中的位置（居中 / 贴顶 / 像素偏移）
 - **手动滚动打断**：用户拖动 / 滚轮滚动时暂停自动跟随，停止操作 2s 后恢复并滚回当前行
+- **手动定位条（`manualScroll`）**：手动滚动时在中线显示预览定位条（时间 + 播放按钮），点击播放按钮 seek 到该行
+- **时间校准（`offsetMs`）**：歌词整体时间偏移校准，±100ms 步进（与 KaraokeLyric / Yrc 对齐）
 - **渲染性能**：每一行拆成独立 `memo` 组件，播放进度高频更新时只有高亮状态变化的两行重渲染
 - **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
+- **样式定制**：尺寸 / 颜色全部通过 CSS 变量暴露，`className` 或 `style` 均可覆盖（见「样式定制」）
 - **定位**：纯展示组件——不请求歌词、不操作音频，歌词原文与播放进度均由外部提供
 
 适合需要按行高亮、自动滚动跟随播放进度展示 LRC 歌词的播放器歌词页或独立歌词容器。如果需要逐字扫光效果，请使用 [Yrc](../Yrc/README.md)。
@@ -40,6 +43,7 @@ mobile: false
 <code src="./demo/custom-scroll.tsx"></code>
 
 - `offsetY={true}`（默认）：滚到目标行居中位置
+- `offsetY={false}`：到 `scrollStartLine` 行起立刻贴顶高亮
 - `offsetY={数字}`：相对目标行的纵轴像素偏移，**负值向上偏移**，实现「当前行偏上 N 行」
 
 ### 配合 AudioPlayer 使用
@@ -48,15 +52,26 @@ mobile: false
 
 <code src="./demo/with-player.tsx"></code>
 
+### 开启 manualScroll 手动定位
+
+`manualScroll` 开启后：用户拖动 / 滚轮滚动时暂停自动跟随，并在容器中线显示预览定位条（左侧行时间、右侧播放按钮）；点击播放按钮通过 `onSeek` 回调 seek 到该行；停止操作 2s 后定位条消失并恢复自动跟随。
+
+<code src="./demo/manual-scroll.tsx"></code>
+
 ## API
 
-| 参数              | 说明                                                                                                          | 类型                  | 默认值 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
-| `lyric`           | LRC 歌词原文；变化时重置高亮与滚动状态（切歌场景直接换值即可）                                                | `string \| undefined` | `""`   |
-| `currentTimeMs`   | 高精度播放时间（毫秒），用于定位当前行；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入          | `number`              | `0`    |
-| `className`       | 追加到滚动容器的类名                                                                                          | `string`              | `""`   |
-| `scrollStartLine` | 从第几行（0-based）开始触发自动滚动。**只控制触发时机**，不控制目标行在屏幕上的偏移位置（偏移交给 `offsetY`） | `number`              | `0`    |
-| `offsetY`         | 传给 `scrollToElement` 的 offsetY：`true` 居中；数字为相对目标元素的像素偏移（负值向上）                      | `boolean \| number`   | `true` |
+| 参数              | 说明                                                                                                                   | 类型                            | 默认值  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------- |
+| `lyric`           | LRC 歌词原文；变化时重置高亮与滚动状态（切歌场景直接换值即可）                                                         | `string \| undefined`           | `""`    |
+| `currentTimeMs`   | 高精度播放时间（毫秒），用于定位当前行；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入                   | `number`                        | `0`     |
+| `className`       | 追加到滚动容器的类名；可通过类选择器覆盖 CSS 变量做样式定制（见「样式定制」）                                          | `string`                        | `""`    |
+| `style`           | 行内样式，可传 CSS 变量做尺寸 / 颜色微调（如 `--music-kit-lyric-height`，见「样式定制」）                              | `React.CSSProperties`           | -       |
+| `scrollStartLine` | 从第几行（0-based）开始触发自动滚动。**只控制触发时机**，不控制目标行在屏幕上的偏移位置（偏移交给 `offsetY`）          | `number`                        | `0`     |
+| `offsetY`         | 对齐方式：`true`（默认）居中；`false` 贴顶；数字为相对中心的像素偏移（负值向上）；早期行受顶部钳制，到中线后才真正滚动 | `boolean \| number`             | `true`  |
+| `offsetMs`        | 歌词整体时间偏移校准（毫秒）：显示时间 = 行时间 + `offsetMs`；行定位按 `currentTimeMs - offsetMs` 查找                 | `number`                        | `0`     |
+| `manualScroll`    | 手动滚动定位条：`true` / 配置对象开启，`false` 关闭；`{ enabled, showTime, showPlayButton }` 可逐项开关                | `boolean \| ManualScrollConfig` | `false` |
+| `onSeek`          | 点击定位条播放按钮的回调（毫秒，已含 `offsetMs` 校准），用于 seek 音频                                                 | `(timeMs: number) => void`      | -       |
+| `bscrollOptions`  | BScroll 配置覆盖；注意依赖 `probeType >= 3` 做手动预览与编程滚动判定，覆盖低于 3 会被保底回 3                          | `BScrollOptions`                | -       |
 
 ### 类型定义
 
@@ -68,29 +83,97 @@ export interface LrcProps {
   currentTimeMs: number;
   /** 额外类名 */
   className?: string;
-  /** 从第几行（0-based）开始触发自动滚动，默认 0 */
+  /** 行内样式，可传 CSS 变量做尺寸微调 */
+  style?: React.CSSProperties;
+  /** 从第几行（0-based）开始解除顶部锁定、允许跟随滚动，默认 0 */
   scrollStartLine?: number;
-  /** 传给 scrollToElement 的 offsetY：true 居中，数字为像素偏移 */
+  /** 对齐方式：true 居中（默认）/ false 贴顶 / 数字相对中心偏移（负值向上） */
   offsetY?: boolean | number;
+  /** 歌词整体时间偏移校准（毫秒），±100ms 步进 */
+  offsetMs?: number;
+  /** 手动滚动定位条配置，默认关闭 */
+  manualScroll?: boolean | ManualScrollConfig;
+  /** 点击定位条播放按钮 seek 回调 */
+  onSeek?: (timeMs: number) => void;
+  /** BScroll 配置覆盖 */
+  bscrollOptions?: BScrollOptions;
+}
+
+/** 手动滚动定位条配置 */
+export interface ManualScrollConfig {
+  /** 是否启用，默认 true */
+  enabled?: boolean;
+  /** 左侧是否显示时间，默认 true */
+  showTime?: boolean;
+  /** 右侧是否显示播放按钮，默认 true */
+  showPlayButton?: boolean;
 }
 ```
+
+## 样式定制（CSS 变量）
+
+组件尺寸与视觉参数全部通过 CSS 变量暴露（作用域为容器 `.music-kit-lyric-lrc-container`），支持两种覆盖方式：
+
+**方式一：`className` 覆盖 CSS 变量**
+
+```css | pure
+.my-lrc {
+  --music-kit-lyric-height: 320px;
+  --music-kit-lyric-line-height: 20px;
+  --music-kit-lyric-active-color: #1677ff;
+}
+```
+
+**方式二：`style` 直接传 CSS 变量**
+
+```tsx | pure
+<Lrc
+  lyric={lrc}
+  currentTimeMs={currentTimeMs}
+  style={
+    {
+      '--music-kit-lyric-height': '320px',
+      '--music-kit-lyric-active-color': '#1677ff',
+    } as React.CSSProperties
+  }
+/>
+```
+
+CSS 变量一览：
+
+| 变量                             | 默认值    | 说明                                           |
+| -------------------------------- | --------- | ---------------------------------------------- |
+| `--music-kit-lyric-height`       | `429px`   | 歌词容器高度（滚动可视区高度）                 |
+| `--music-kit-lyric-width`        | `100%`    | 歌词容器宽度                                   |
+| `--music-kit-lyric-line-height`  | `24px`    | 歌词行高（`--music-kit-lyric-inset` 随之推导） |
+| `--music-kit-lyric-inset`        | 自动推导  | 前后占位高度（只读，由容器高与行高计算）       |
+| `--music-kit-lyric-active-color` | `#333`    | 当前行高亮颜色                                 |
+| `--music-kit-color-gray-7`       | `#666`    | 歌词文字颜色                                   |
+| `--music-kit-color-gray-6`       | `#999`    | 定位条行时间颜色                               |
+| `--music-kit-color-gray-4`       | `#f0f0f0` | 定位条分隔线颜色                               |
+
+> `manualScroll` 关闭时容器顶部无占位空档（首行贴顶、到中线后居中跟随）；开启时启用 contentInset 占位模型（首 / 末行也能滚到容器中心、初始滚动无空档），两种模式下 `--music-kit-lyric-inset` 的消费行为不同。
 
 ## 说明
 
 ### 时间 prop 与行定位
 
-组件接收 `currentTimeMs`（毫秒）prop，通过 `findLyricIndex(list, currentTime)` 定位当前行；行号变化时更新高亮并触发自动滚动，未到第一行时返回 -1、不高亮任何行。时间由外部驱动（本仓库页面订阅 `usePlaybackTimeStore` 后传入），组件自身不订阅任何 store。
+组件接收 `currentTimeMs`（毫秒）prop，通过 `findLyricIndex(list, currentTimeMs - offsetMs)` 定位当前行；行号变化时更新高亮并触发自动滚动，未到第一行时返回 -1、不高亮任何行。`offsetMs` 同时作用于三处：显示时间（`startTime + offsetMs`）、行定位（`currentTimeMs - offsetMs`）、seek 回调（`startTime + offsetMs`）。时间由外部驱动（本仓库页面订阅 `usePlaybackTimeStore` 后传入），组件自身不订阅任何 store。
 
 ### 自动滚动与手动打断
 
 - **BScroll 生命周期**：
-  - **首次有歌词**：rAF 等待 React 完成 DOM 提交后创建 `BScroll` 实例（`probeType: 3`、`click: true`、`mouseWheel: true`），并一次性绑定 `beforeScrollStart` / `mousewheelStart` / `scroll` / `scrollEnd` 事件
+  - **首次有歌词**：rAF 等待 React 完成 DOM 提交后创建 `BScroll` 实例（`probeType: 3`、`click: true`；PC 端默认开启 `mouseWheel`，移动端默认 `bounce` 回弹；`bscrollOptions` 可覆盖，但 `probeType < 3` 会被保底回 3），并一次性绑定 `beforeScrollStart` / `mousewheelStart` / `scroll` / `scrollEnd` 事件
   - **切歌（lyric 变化）**：实例**不销毁重建**，只调 `refresh()` 重算滚动尺寸；滚动位置显式归零，避免旧歌偏移带到新歌
+  - **容器尺寸变化**：`ResizeObserver` 自动 `refresh()` 并重建布局缓存、重新定位
   - **卸载**：destroy 实例并清理全部计时器（`disposed` 标记防止 destroy 过程中事件回调再启 timer）
-- **自动滚动**：行号变化且当前行 `>= scrollStartLine` 时，调用 `scrollToElement(el, 300, 0, offsetY)`，以 300ms 动画滚动到目标行；`scrollStartLine` 只控制「从第几行开始触发」，目标行在屏幕上的偏移位置完全由 `offsetY` 决定
+- **布局缓存**：每行相对内容坐标的 top / center 在 init / refresh / resize 时由 `measureMetrics` 重建，滚动定位与中心行计算走算术（含二分），高频播放进度更新**不做任何 DOM 测量**
+- **自动滚动**：行号变化且当前行 `>= scrollStartLine` 时，按 `offsetY` 计算目标 y 并 `scrollTo(0, targetY, 300)` 以 300ms 动画滚动；`scrollStartLine` 只控制「从第几行开始触发」，目标行在屏幕上的偏移位置完全由 `offsetY` 决定
 - **用户滚动 vs 程序滚动**：`programScrolling` 标记区分滚动来源——自动滚动触发的 `scroll` 事件被忽略，用户滚动才进入「暂停自动跟随」流程
+- **手动定位条（仅 `manualScroll` 开启）**：用户滚动时二分查找离容器中线最近的行，在中线显示定位条（时间 + 播放按钮，仅行号变化才 setState）；点击播放按钮回调 `onSeek(startTime + offsetMs)` 并立即滚到该行；停止操作 2s（`PREVIEW_HIDE_DELAY`）后定位条隐藏
 - **恢复自动跟随**：用户滚动时清除恢复计时器（防止 timer 在滚动过程中到期打断用户）；停止操作 **2s**（`RESUME_DELAY`）后恢复自动滚动并滚回当前行
-- **兜底清除标记**：目标位置与当前位置相同时 BScroll 不触发 `scrollEnd`，用 `PROGRAM_SCROLL_TIMEOUT`（350ms）兜底清除 `programScrolling`，避免后续用户滚动被误判为程序滚动
+- **seek 检测**：时间倒退超过 200ms 或跳变超过 1500ms 视为 seek——立即取消用户滚动状态与预览、按新行号定位（无动画），避免跳播后歌词停在旧位置
+- **兜底清除标记**：目标位置与当前位置相同时 BScroll 不触发 `scrollEnd`，用程序滚动时长 + 100ms 兜底清除 `programScrolling`，避免后续用户滚动被误判为程序滚动
 
 ### 渲染性能
 
@@ -101,12 +184,14 @@ export interface LrcProps {
 1. **播放器歌词页**：配合 `AudioPlayer` / `useAudioPlayer`，从 `react-music-kit/hooks` 的 `usePlaybackTimeStore(selectPlaybackTimeMs)` 订阅毫秒时间后传入；窗口内切换 `currentPlayingSongId` 时按需拉取歌词并更新 `lyric`
 2. **独立歌词容器**：任何能提供毫秒级播放时间的播放器（`useAudioPlayer` / `AudioPlayer` + `usePlaybackTimeStore`）都能驱动
 3. **歌词定位展示**：配合 `offsetY` 实现「当前行偏上」的歌词布局
+4. **手动预览定位**：配合 `manualScroll` + `onSeek` 实现「滚动歌词 → 点播放按钮 → 跳转到该行」的交互
 
 ### 注意事项
 
 - **时间由外部传入**：组件只接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
 - **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 在 `currentSong?.id` 变化时强制 `reset()` 时间 store——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
 - **容器必须有确定高度**：滚动由组件内部滚动容器实现，父级需要固定高度（配合 `overflow: hidden`），否则所有歌词直接平铺、滚动不会发生
+- **`bscrollOptions` 覆盖注意**：手动定位与编程滚动判定依赖 `probeType >= 3` 的实时 scroll 事件，覆盖低于 3 会被保底回 3
 - **切歌重置**：`lyric` 变化即重置滚动与高亮；若列表清空需保留上一次歌词，外部「传入同一段原文」即可
-- **解析容错**：`parseLRC` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃
+- **解析容错**：`parseLRC` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃；网易云歌词开头的 JSON 元数据行由 lyric-kit 自动跳过
 - **SSR 安全**：BScroll 创建与 `window.setTimeout` 均在 `useEffect` 中执行，服务端渲染时仅输出静态 DOM
