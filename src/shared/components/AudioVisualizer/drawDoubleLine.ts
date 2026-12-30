@@ -1,4 +1,4 @@
-import { getSmoothedValues } from './helper';
+import { getSmoothedValues, type VisualizerColors } from './helper';
 
 // --- 双轨曲线 (DoubleLine) ---
 export const drawDoubleLine = (
@@ -7,6 +7,7 @@ export const drawDoubleLine = (
   h: number,
   frequency: Uint8Array,
   _points?: number,
+  colors?: VisualizerColors,
 ) => {
   const points = _points || 120;
   const step = w / (points - 1);
@@ -36,8 +37,8 @@ export const drawDoubleLine = (
     ctx.stroke();
   };
 
-  drawCurveLine(true, '#4facfe');
-  drawCurveLine(false, '#00f2fe');
+  drawCurveLine(true, colors?.primary ?? '#4facfe');
+  drawCurveLine(false, colors?.accent ?? '#00f2fe');
   ctx.shadowBlur = 0;
 };
 

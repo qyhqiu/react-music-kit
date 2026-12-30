@@ -9,7 +9,12 @@ export default function Demo() {
       <Audio
         src="https://storage.360buyimg.com/jdcdkh/SMB/VCG231024564.wav"
         // 播放完成时触发：单曲场景可做自动切歌、播放完成埋点等
-        onEnded={() => setEndedCount((count) => count + 1)}
+        onMediaEvent={(event) => {
+          if (event.type === 'ended') {
+            setEndedCount((count) => count + 1);
+          }
+          console.log('event--', event);
+        }}
       />
       <p>播放完成次数：{endedCount}</p>
     </div>

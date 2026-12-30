@@ -51,8 +51,11 @@ import Lyric from './Lyric';
 import Lyric1 from './Lyric1';
 import MusicWave from './MusicWave';
 import New from './New';
+import PauseSolid from './PauseSolid';
 import Play2PauseCircle from './Play2PauseCircle';
 import Play2PauseOutlined from './Play2PauseOutlined';
+import Play2PauseSolid from './Play2PauseSolid';
+import PlaySolid from './PlaySolid';
 import Search from './Search';
 import Setting from './Setting';
 import Share from './Share';
@@ -102,10 +105,13 @@ export {
   OrderList,
   PauseCircle,
   PauseOutlined,
+  PauseSolid,
   Play2PauseCircle,
   Play2PauseOutlined,
+  Play2PauseSolid,
   PlayCircle,
   PlayOutlined,
+  PlaySolid,
   Random,
   Search,
   Setting,
@@ -137,6 +143,8 @@ export const IconMap = {
   next: SkipNext,
   'pause-outlined': PauseOutlined,
   'play-outlined': PlayOutlined,
+  'play-solid': PlaySolid,
+  'pause-solid': PauseSolid,
 
   // 音量
   volume: Volume,
@@ -204,6 +212,7 @@ export const IconMap = {
   'wave-playing': WavePlaying,
   'play-to-pause-outlined': Play2PauseOutlined,
   'play-to-pause-circle': Play2PauseCircle,
+  'play-to-pause-solid': Play2PauseSolid,
   'lock-to-unlocked': Lock2Unlocked,
   'like-to-disLike': Like2DisLike,
   'favorite-star': FavoriteStar,

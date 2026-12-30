@@ -9,6 +9,7 @@ const ACTION_ICONS: IconType[] = [
   'wave-playing',
   'play-to-pause-outlined',
   'play-to-pause-circle',
+  'play-to-pause-solid',
   'lock-to-unlocked',
   'like-to-disLike',
   'favorite-star',
@@ -25,6 +26,8 @@ const GROUPS: { title: string; types: IconType[] }[] = [
       'next',
       'play-outlined',
       'pause-outlined',
+      'play-solid',
+      'pause-solid',
     ],
   },
   {

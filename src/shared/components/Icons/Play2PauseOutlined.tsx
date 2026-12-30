@@ -15,20 +15,18 @@ export default function Play2PauseOutlined({
 
   // 播放三角：active 时缩小淡出；非 active 时放大淡入
   const playStyle: React.CSSProperties = {
+    transformBox: 'view-box',
+    transformOrigin: '12px 12px',
     opacity: active ? 0 : 1,
-    transform: active
-      ? 'scale(0.55) translateX(1.5px)'
-      : 'scale(1) translateX(0px)',
-    transformOrigin: 'center center',
-    transformBox: 'fill-box',
+    transform: active ? 'scale(0.55)' : 'scale(1)',
     transition: `opacity ${duration} ${easing}, transform ${duration} ${easing}`,
   };
 
   // 暂停双竖线共用过渡
   const barBaseStyle: React.CSSProperties = {
+    transformBox: 'view-box',
+    transformOrigin: '12px 12px',
     opacity: active ? 1 : 0,
-    transformBox: 'fill-box',
-    transformOrigin: 'center center',
     transition: `opacity ${duration} ${easing}, transform ${duration} ${easing}`,
   };
 
@@ -54,13 +52,13 @@ export default function Play2PauseOutlined({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {/* 播放三角 */}
+        {/* 播放三角：光学居中（几何中心约 12.4，不贴边） */}
         <path
-          d="M 2.8 5.2 C 2.8 3.5 4.5 2.4 6.2 3.3 L 19.2 10.4 C 21.0 11.4 21.0 12.6 19.2 13.6 L 6.2 20.7 C 4.5 21.6 2.8 20.5 2.8 18.8 Z"
+          d="M 5.0 5.6 C 5.0 3.7, 6.2 2.8, 8.0 3.5 L 18.2 10.0 C 20.4 11.0, 20.4 13.0, 18.2 14.0 L 8.0 20.5 C 6.2 21.2, 5.0 20.3, 5.0 18.4 Z"
           style={playStyle}
         />
 
-        {/* 暂停左竖条：未激活时向中心收拢 3.6px */}
+        {/* 暂停左竖条 */}
         <rect
           x="6.5"
           y="2.8"
@@ -75,7 +73,7 @@ export default function Play2PauseOutlined({
           }}
         />
 
-        {/* 暂停右竖条：未激活时向中心收拢 -3.6px */}
+        {/* 暂停右竖条 */}
         <rect
           x="13.7"
           y="2.8"

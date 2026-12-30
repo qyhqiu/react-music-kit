@@ -2,18 +2,27 @@
   position: relative;
   user-select: none;
 
+  background-color: var(--music-kit-bg, #fff);
+  color: var(--music-kit-text, #333);
+
   .no-list {
-    color: var(--music-kit-color-gray-7, #666);
+    color: var(--music-kit-text-secondary, #666);
     pointer-events: none;
   }
 
   .time-display {
-    color: var(--music-kit-color-gray-7, #666);
+    color: var(--music-kit-text-secondary, #666);
     user-select: none;
   }
 
   .play-toggle .music-kit_svg-icon {
     width: 40px;
     height: 40px;
+  }
+
+  .music-kit_svg-icon.icon_skip-prev,
+  .music-kit_svg-icon.icon_skip-next {
+    width: 24px;
+    height: 24px;
   }
 }

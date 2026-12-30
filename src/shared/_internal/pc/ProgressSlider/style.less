@@ -35,7 +35,7 @@
     .ant-slider-rail {
       height: 3px;
       border-radius: 3px;
-      background-color: transparent;
+      background-color: var(--music-kit-slider-rail, rgba(255, 255, 255, 0.04));
     }
 
     .ant-slider-track {
@@ -62,6 +62,6 @@
   }
 
   &:hover .ant-slider.progress-slider-control .ant-slider-rail {
-    background-color: rgba(0, 0, 0, 0.03);
+    background-color: var(--music-kit-slider-buffer, rgba(0, 0, 0, 0.03));
   }
 }

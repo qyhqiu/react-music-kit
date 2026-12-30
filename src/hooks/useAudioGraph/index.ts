@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-import { getAudioContext, getOrCreateSource, normalizeFft } from './webAudio';
-
 import {
   EMPTY_FRAME,
   SpectrumFrame,
   SpectrumOptions,
   SpectrumResult,
 } from './types';
+import {
+  getAudioContext,
+  getOrCreateSource,
+  hasWebAudioGraph,
+  isWebAudioAllowed,
+  isWebAudioSupported,
+  normalizeFft,
+} from './webAudio';
 
 export function useAudioGraph(
   /** 任意媒体元素（audio 或 video），均可作为 Web Audio 源 */
@@ -32,6 +37,8 @@ export function useAudioGraph(
   const [frame, setFrame] = useState<SpectrumFrame>(EMPTY_FRAME);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 降级后资源就绪（或补上 crossOrigin）时递增，触发核心 Effect 重试初始化
+  const [retryToken, setRetryToken] = useState(0);
 
   // 状态反馈
   const [contextState, setContextState] =
@@ -87,6 +94,7 @@ export function useAudioGraph(
 
   // 手动恢复 AudioContext (用于绕过浏览器自动播放策略)
   const resume = useCallback(async () => {
+    if (!hasWebAudioGraph(mediaEl) && !isWebAudioAllowed(mediaEl)) return;
     const ctx = getAudioContext();
     // 兼容极老版本没有 resume 方法的环境
     if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
@@ -96,9 +104,9 @@ export function useAudioGraph(
         console.warn('音频上下文恢复失败', e);
       }
     }
-  }, []);
+  }, [mediaEl]);
 
-  // 核心 Effect：仅仅依赖 mediaEl ，彻底杜绝调参引起的断流
+  // 核心 Effect：仅仅依赖 mediaEl 与重试计数，彻底杜绝调参引起的断流
   useEffect(() => {
     if (!mediaEl) {
       setAnalyser(null);
@@ -107,6 +115,31 @@ export function useAudioGraph(
       // 避免不必要的重渲染
       setFrame((prev) => (prev === EMPTY_FRAME ? prev : EMPTY_FRAME));
       return;
+    }
+
+    if (!isWebAudioSupported()) {
+      setError('当前环境不支持 Web Audio API');
+      return;
+    }
+
+    // 跨域且未设置 crossOrigin，或 src 尚未就绪：不创建图，静默降级为无频谱，
+    // 避免 MediaElementSource 输出静音（元素仍走原生输出，可正常播放）
+    if (!isWebAudioAllowed(mediaEl)) {
+      setAnalyser(null);
+      setIsInitialized(false);
+      setIsActive(false);
+      setError(null);
+      setFrame((prev) => (prev === EMPTY_FRAME ? prev : EMPTY_FRAME));
+
+      // src 稍后才设置、或之后补上 crossOrigin 时会重新加载并触发 loadedmetadata，
+      // 此时再判断一次；允许接入则递增 retryToken 触发本 Effect 重跑
+      const retry = () => {
+        if (isWebAudioAllowed(mediaEl)) {
+          setRetryToken((n) => n + 1);
+        }
+      };
+      mediaEl.addEventListener('loadedmetadata', retry);
+      return () => mediaEl.removeEventListener('loadedmetadata', retry);
     }
 
     const ctx = getAudioContext();
@@ -131,7 +164,14 @@ export function useAudioGraph(
     let localAnalyser: AnalyserNode;
 
     try {
-      source = getOrCreateSource(ctx, mediaEl);
+      const createdSource = getOrCreateSource(mediaEl);
+      if (!createdSource) {
+        // 跨域已在前面拦截，这里通常是元素已被其他 AudioContext 占用或创建失败
+        throw new Error(
+          '无法为媒体元素创建 Web Audio source（元素已被其他上下文占用或创建失败）',
+        );
+      }
+      source = createdSource;
       localAnalyser = ctx.createAnalyser();
 
       // 初始配置，后续通过独立的 effect 动态修改，避免断流卡顿
@@ -318,9 +358,9 @@ export function useAudioGraph(
         localAnalyser.disconnect();
       } catch {}
     };
-    // 仅依赖 mediaEl
+    // 仅依赖 mediaEl 与重试计数（options 通过 ref 读取）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaEl]);
+  }, [mediaEl, retryToken]);
 
   // === 动态同步配置（不重建 AudioNode，无破音卡顿） ===
 

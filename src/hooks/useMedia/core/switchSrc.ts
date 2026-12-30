@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction } from 'react';
 
 import type {
   BufferedRange,
+  FadeController,
   MediaErrorReason,
   SourceAdapter,
   SourceAdapterContext,
@@ -9,6 +10,10 @@ import type {
   SourceType,
 } from '../../../types';
 import { isDebug } from '../../../utils/const';
+import {
+  hasWebAudioGraph,
+  isWebAudioUrlAllowed,
+} from '../../../utils/webAudioGraph';
 import {
   EXPECT_ABORT_MS,
   RATE_ENFORCE_EVENTS,
@@ -57,21 +62,19 @@ export type SwitchSrcDeps = {
   liveEdgeTimeRef: React.RefObject<number>;
   setSeekable: Dispatch<SetStateAction<BufferedRange[]>>;
   setIsAtLiveEdge: Dispatch<SetStateAction<boolean>>;
+
+  fadeController?: FadeController;
+  /**
+   * 已建 Web Audio 图的元素切到不兼容的跨域源时，重建媒体元素以降级
+   * （新元素不建图，走原生输出：无淡入淡出 / 频谱，但不会静音）
+   */
+  recreateElement?: (nextSrc: string, autoPlay?: boolean) => void;
 };
 
 export type SwitchSrcOptions = {
   onSrcChange?: (src: string) => void;
 };
 
-/**
- * 切源统一流程：
- *
- *  清理上一轮 → 复位源引用 → 判定续播意图 → 停止旧源并复位 UI 状态
- *    → 选择适配器 → 设置 preload
- *    → 适配器路径（HLS 等，不直接赋 el.src，交给 adapter 接管）
- *    → 原生路径（直接 el.src = src）
- *    → afterAttach：应用属性 + 倍速纠偏 + 等 canplay/超时兜底后尝试自动播放
- */
 export function createSwitcher(deps: SwitchSrcDeps) {
   const {
     getEl,
@@ -94,6 +97,8 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     sourceAdapterRef,
     sourceTypeRef,
     onErrorRef,
+    fadeController,
+    recreateElement,
     markExpectAbort,
     setSeeking,
     setCurrentTime,
@@ -137,6 +142,32 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     const el = getEl();
     if (!el) return;
 
+    // 适配器路径（HLS.js/MSE）由适配器接管，元素 src 是 blob，不受媒体 CORS 限制；
+    // 原生路径（含 Safari 原生 HLS）才需要判断。提前算一次，后面复用。
+    const adapter = nextSrc ? pickAdapter(nextSrc, el) : undefined;
+
+    // 已建图 + 原生路径 + 新源跨域且未开启 CORS：
+    // MediaElementSource 不可撤销，继续复用该元素会静音，必须换新元素降级。
+    if (
+      nextSrc &&
+      !adapter &&
+      hasWebAudioGraph(el) &&
+      !isWebAudioUrlAllowed(nextSrc, el.crossOrigin)
+    ) {
+      const wasPlaying = !el.paused && !el.ended;
+      const shouldAutoPlay =
+        autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
+      if (recreateElement) {
+        recreateElement(nextSrc, shouldAutoPlay);
+        return;
+      }
+      if (isDebug) {
+        console.warn(
+          '[Media] 已建图元素切到跨域且未开启 CORS 的源，将静音（未提供 recreateElement）',
+        );
+      }
+    }
+
     // —— 1. 清理上一轮 ——
     if (pendingCanPlayRef.current) {
       el.removeEventListener('canplay', pendingCanPlayRef.current);
@@ -165,8 +196,12 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     const shouldAutoPlay = autoPlayOpt !== undefined ? autoPlayOpt : wasPlaying;
 
     // —— 4. 停止旧源 + 复位 UI 状态 ——
+    // 先暂停、后中断淡入淡出（不恢复 gain=1）：暂停后去咔哒尾巴仍在输出，
+    // 此刻 gain 瞬跳 1 会把尾巴满增益放出形成爆音；gain 由后续
+    // prepareFadeIn + fadeIn 恢复
     playPendingRef.current = null;
     el.pause();
+    fadeController?.abortFade();
     markExpectAbort(EXPECT_ABORT_MS);
     isSwitchingSrcRef.current = true;
 
@@ -256,8 +291,22 @@ export function createSwitcher(deps: SwitchSrcDeps) {
       }
 
       applyLatestProps(el, latestPropsRef.current);
+
+      // 切歌后的自动播放同样需要淡入，避免新歌突兀开始
+      // （abortFade 不恢复 gain=1：避免去咔哒尾巴被满增益放出形成爆音）
+      fadeController?.abortFade();
+      fadeController?.prepareFadeIn();
+
+      // 淡入挂在 'playing'（真实出声时刻），避免缓冲期结束前淡入已完成、
+      // 首采样以满增益砸出爆音（慢源 / HLS 常见）
+      const onPlaying = () => fadeController?.fadeIn();
+      el.addEventListener('playing', onPlaying, { once: true });
+
       el.play()
         .catch((e: DOMException) => {
+          el.removeEventListener('playing', onPlaying);
+          fadeController?.cancel();
+
           if (!mountedRef.current) return;
           if (e.name === 'NotAllowedError') {
             if (isDebug) console.warn('[Media] 切歌自动播放被拦截');
@@ -310,8 +359,6 @@ export function createSwitcher(deps: SwitchSrcDeps) {
     // —— 6. 统一预加载 ——
     el.preload = resolvePreload(preloadRef.current, shouldAutoPlay);
 
-    const adapter = pickAdapter(nextSrc, el);
-
     // ============ 适配器路径（HLS 等：源由适配器接管，不直接给 el.src 赋值）============
     if (adapter) {
       let adapterFailed = false;
@@ -362,7 +409,6 @@ export function createSwitcher(deps: SwitchSrcDeps) {
       return;
     }
 
-    // ============ 原生路径 ============
     el.src = nextSrc;
     el.load();
     hasSourceRef.current = true;

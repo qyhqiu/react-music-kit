@@ -23,7 +23,12 @@ export default () => {
     mediaType: 'audio',
     src: AUDIO_SRC,
     volume: 0.8,
-    onError: (code, reason) => setError(`${code}: ${reason}`),
+    // 错误统一走 onMediaEvent 的 error 事件
+    onMediaEvent: (event) => {
+      if (event.type === 'error') {
+        setError(`${event.code}: ${event.message}`);
+      }
+    },
     onTimeUpdate: (t) => console.log('进度', t),
   });
 

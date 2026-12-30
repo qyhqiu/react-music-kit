@@ -54,6 +54,28 @@ export function removePlayerStore(storeId: string = DEFAULT_STORE_ID) {
   playerStoreCache.delete(storeId);
 }
 
+/** 引用计数：播放器挂载时 acquire（getOrCreate + 计数），卸载时 release（归零时从 Map 删除，
+ * 避免长生命周期页面反复挂载不同 audioId 造成实例泄漏）。订阅方 hooks 仍走 getOrCreate，不计入计数。 */
+const playerStoreRefCount = new Map<string, number>();
+
+export function acquirePlayerStore(
+  storeId: string = DEFAULT_STORE_ID,
+): PlayerStoreApi {
+  const count = playerStoreRefCount.get(storeId) ?? 0;
+  playerStoreRefCount.set(storeId, count + 1);
+  return getOrCreatePlayerStore(storeId);
+}
+
+export function releasePlayerStore(storeId: string = DEFAULT_STORE_ID): void {
+  const count = (playerStoreRefCount.get(storeId) ?? 1) - 1;
+  if (count <= 0) {
+    playerStoreRefCount.delete(storeId);
+    removePlayerStore(storeId);
+  } else {
+    playerStoreRefCount.set(storeId, count);
+  }
+}
+
 /** 判断指定实例是否已创建 */
 export function hasPlayerStore(storeId: string = DEFAULT_STORE_ID) {
   return playerStoreCache.has(storeId);

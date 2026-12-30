@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import type { IMediaActions } from './media-actions';
 import type { BufferedRange } from './media-basic';
 import type { IMediaConfig } from './media-config';
+import type { FadeController } from './media-fade';
 import type { IMediaState, SourceAdapter, SourceType } from './media-state';
 
 /** 媒体元素类型 */
@@ -52,7 +53,11 @@ export interface IMediaPlayerReturnProps<
   canSeek: boolean;
   seekToLiveEdge: (autoPlay?: boolean) => boolean;
   reload: (autoPlay?: boolean) => boolean;
+  /** 立即暂停（不淡出），供切源/错误/系统打断/重载使用 */
+  pauseImmediate: () => void;
   internalRefs: {
     isSwitchingSrcRef: RefObject<boolean>;
+    /** 底层淡入淡出控制器，供上层 useLoadSong 切歌淡出使用 */
+    fadeController?: FadeController;
   };
 }

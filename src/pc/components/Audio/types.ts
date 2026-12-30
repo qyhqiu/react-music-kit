@@ -18,9 +18,6 @@ export interface AudioProps extends Omit<IAudioPlayerProps, 'src'> {
   style?: React.CSSProperties;
 
   children?: React.ReactNode;
-
-  /** 播放结束时触发（常用于自动切歌、播放完成埋点等） */
-  onEnded?: () => void;
 }
 export interface AudioStoreState {
   currentTime: number;

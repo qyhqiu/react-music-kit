@@ -17,7 +17,6 @@ import { AudioProgressPreset } from './presets/ProgressPreset';
 
 import '../../../styles/variables.less';
 import './index.less';
-import './preset.less';
 
 const AudioRoot: React.FC<AudioProps> = ({
   src,
@@ -25,7 +24,6 @@ const AudioRoot: React.FC<AudioProps> = ({
   className,
   style,
   children,
-  onEnded,
   ...hookProps
 }) => {
   const audioApi = useAudio({ ...hookProps, src });
@@ -68,6 +66,7 @@ const AudioRoot: React.FC<AudioProps> = ({
     toggleMute,
     seekToLiveEdge,
     reloadSource,
+    pauseImmediate,
     // 丢弃其他不需要放入 Context 的属性
     ...restIgnore
   } = audioApi;
@@ -83,15 +82,6 @@ const AudioRoot: React.FC<AudioProps> = ({
   useEffect(() => {
     store.setState({ currentTime, buffered, seeking, buffering, seekable });
   }, [store, currentTime, buffered, seeking, buffering, seekable]);
-
-  const onEndedRef = React.useRef(onEnded);
-  onEndedRef.current = onEnded;
-
-  useEffect(() => {
-    if (ended) {
-      onEndedRef.current?.();
-    }
-  }, [ended]);
 
   const ctxValue: AudioContextValue = useMemo(
     () => ({
@@ -124,6 +114,7 @@ const AudioRoot: React.FC<AudioProps> = ({
       toggleMute,
       seekToLiveEdge,
       reloadSource,
+      pauseImmediate,
 
       // 配置与高频 Store
       store,
@@ -157,6 +148,7 @@ const AudioRoot: React.FC<AudioProps> = ({
       toggleMute,
       seekToLiveEdge,
       reloadSource,
+      pauseImmediate,
       store,
       type,
       currentSrc,
@@ -167,10 +159,7 @@ const AudioRoot: React.FC<AudioProps> = ({
     return (
       <AudioContext.Provider value={ctxValue}>
         <div
-          className={classNames(
-            'music-kit-mobile-audio-preset-container',
-            className,
-          )}
+          className={classNames('music-kit-mobile-audio-root', className)}
           style={style}
         >
           {children}
@@ -192,10 +181,7 @@ const AudioRoot: React.FC<AudioProps> = ({
   return (
     <AudioContext.Provider value={ctxValue}>
       <div
-        className={classNames(
-          'music-kit-mobile-audio-preset-container',
-          className,
-        )}
+        className={classNames('music-kit-mobile-audio-root', className)}
         style={style}
       >
         {renderPreset(type)}

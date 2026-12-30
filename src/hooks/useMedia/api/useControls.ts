@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { useCallback } from 'react';
-import type { SourceAdapterHandle } from '../../../types';
+import { useCallback, useRef } from 'react';
+import type { FadeController, SourceAdapterHandle } from '../../../types';
 import { LIVE_SEEKABLE_MIN_SPAN_S } from '../constants';
 import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
 import { clamp01, normalizeRate } from '../utils/media';
@@ -24,6 +24,7 @@ export type ControlsDeps = {
   isLiveRef: React.RefObject<boolean>;
   hasSourceRef: React.RefObject<boolean>;
   currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
+  fadeController?: FadeController;
   setPlaying: Dispatch<SetStateAction<boolean>>;
   setCurrentTime: Dispatch<SetStateAction<number>>;
   setPlaybackRateState: Dispatch<SetStateAction<number>>;
@@ -40,23 +41,58 @@ export function useControls(deps: ControlsDeps) {
     isLiveRef,
     hasSourceRef,
     currentSourceHandleRef,
+    fadeController,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
     setPreservesPitchState,
   } = deps;
 
+  // 防止 isPlayingIntent / useIntentAlign 等触发重复暂停淡出
+  const pausePendingRef = useRef(false);
+
+  const pauseImmediate = useCallback(() => {
+    pausePendingRef.current = false;
+    playTokenRef.current += 1;
+    playPendingRef.current = null;
+    getEl()?.pause();
+    // 只中断淡入淡出、不恢复 gain：暂停后浏览器去咔哒尾巴仍在输出，
+    // 此刻 gain 瞬跳回 1 会把尾巴满增益放出形成爆音（切歌时尤为明显）；
+    // gain 由下一次 play 的 prepareFadeIn + fadeIn 恢复
+    fadeController?.abortFade();
+  }, [fadeController, getEl, playPendingRef, playTokenRef]);
+
   const play = useCallback(() => {
     const el = getEl();
     if (!el || !hasSourceRef.current) return Promise.resolve();
     if (playPendingRef.current) return playPendingRef.current;
+
+    // 已在播放：无操作，避免重复淡入打断进行中的播放
+    if (!el.paused) return Promise.resolve();
+
     if (el.ended) el.currentTime = 0;
     applyLatestProps(el, latestPropsRef.current);
 
+    pausePendingRef.current = false;
+
+    // 中断正在进行的淡出，准备从 0 淡入（不恢复 gain=1，避免瞬跳爆音）
+    fadeController?.abortFade();
+    fadeController?.prepareFadeIn();
+
     const token = ++playTokenRef.current;
+
+    // 淡入挂在 'playing'（真实出声时刻）而非 play promise：
+    // 网络慢时 200ms 渐变若从 play 落定起算，会在音频数据到达前结束，
+    // 首采样以满增益砸出爆音
+    const onPlaying = () => fadeController?.fadeIn();
+    el.addEventListener('playing', onPlaying, { once: true });
+
     const p = el
       .play()
       .catch((e: DOMException) => {
+        // 播放失败：移除监听并恢复 gain，避免静音
+        el.removeEventListener('playing', onPlaying);
+        fadeController?.cancel();
         if (!mountedRef.current) return;
         if (e.name === 'NotAllowedError') {
           console.warn('[Media] 浏览器策略拦截了播放');
@@ -73,20 +109,42 @@ export function useControls(deps: ControlsDeps) {
     playPendingRef.current = p;
     return p;
   }, [
+    fadeController,
     getEl,
     hasSourceRef,
     mountedRef,
     latestPropsRef,
+    pausePendingRef,
     playPendingRef,
     playTokenRef,
     setPlaying,
   ]);
 
   const pause = useCallback(() => {
-    playTokenRef.current++;
-    playPendingRef.current = null;
-    getEl()?.pause();
-  }, [getEl, playPendingRef, playTokenRef]);
+    const el = getEl();
+    if (!el || el.paused) return;
+    if (pausePendingRef.current) return;
+
+    if (fadeController?.isEnabled()) {
+      pausePendingRef.current = true;
+      fadeController.pauseWithFadeOut(() => {
+        pausePendingRef.current = false;
+        playTokenRef.current += 1;
+        playPendingRef.current = null;
+        getEl()?.pause();
+      });
+      return;
+    }
+
+    pauseImmediate();
+  }, [
+    fadeController,
+    getEl,
+    pauseImmediate,
+    pausePendingRef,
+    playPendingRef,
+    playTokenRef,
+  ]);
 
   const togglePlay = useCallback(() => {
     const el = getEl();
@@ -141,7 +199,7 @@ export function useControls(deps: ControlsDeps) {
         target = syncPos;
       }
 
-      if (target == null) {
+      if (target === undefined) {
         const adapterTarget =
           currentSourceHandleRef.current?.seekToLiveEdge?.();
         if (
@@ -152,7 +210,7 @@ export function useControls(deps: ControlsDeps) {
         }
       }
 
-      if (target == null) {
+      if (target === undefined) {
         if (el.seekable.length > 0) {
           target = el.seekable.end(el.seekable.length - 1);
         } else if (el.buffered.length > 0) {
@@ -160,9 +218,8 @@ export function useControls(deps: ControlsDeps) {
         }
       }
 
-      if (target == null || !Number.isFinite(target)) return false;
+      if (target === undefined || !Number.isFinite(target)) return false;
 
-      // 再按 seekable 范围 clamp，防止 adapter 返回越界值
       if (el.seekable.length > 0) {
         const start = el.seekable.start(0);
         const end = el.seekable.end(el.seekable.length - 1);
@@ -204,7 +261,6 @@ export function useControls(deps: ControlsDeps) {
     (rate: number) => {
       const el = getEl();
       if (!el || !hasSourceRef.current) return;
-
       // 纯直播（无 DVR）不允许改倍速
       if (isLiveRef.current && !hasDvr(el)) return;
 
@@ -267,6 +323,7 @@ export function useControls(deps: ControlsDeps) {
   return {
     play,
     pause,
+    pauseImmediate,
     togglePlay,
     seek,
     fastSeek,

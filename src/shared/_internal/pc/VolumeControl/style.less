@@ -17,6 +17,7 @@
   .ant-slider-rail {
     height: 3px;
     border-radius: 2px;
+    background-color: var(--music-kit-slider-rail, rgba(255, 255, 255, 0.04));
   }
 
   .ant-slider-track {
@@ -31,6 +32,7 @@
   .ant-slider-rail {
     width: 3px;
     border-radius: 2px;
+    background-color: var(--music-kit-slider-rail, rgba(255, 255, 255, 0.04));
   }
 
   .ant-slider-track {
@@ -72,9 +74,9 @@
 
 .ant-popover.music-kit-volume-popover {
   .ant-popover-container {
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: var(--music-kit-bg, rgba(255, 255, 255, 0.85));
     backdrop-filter: blur(8px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--music-kit-shadow-panel, 0 4px 16px rgba(0, 0, 0, 0.08));
     border-radius: 24px;
   }
 }

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useAudioGraph } from '../../../hooks/useAudioGraph';
 
 import drawBars from './drawBars';
@@ -8,6 +14,7 @@ import drawLightning from './drawLightning';
 import drawRoundedBarWave from './drawRoundedBarWave';
 import drawVertLines from './drawVertLines';
 import drawWaves from './drawWaves';
+import type { VisualizerColors } from './helper';
 
 export type AudioVisualizerMode =
   | 'bars'
@@ -17,6 +24,19 @@ export type AudioVisualizerMode =
   | 'doubleLine'
   | 'doubleBars'
   | 'waves';
+
+/** 自定义主题色（缺省用默认霓虹配色） */
+export interface VisualizerTheme {
+  /** 主色（渐变起始 / 上轨 / 顶部柱），默认 `#00f2fe` */
+  primary?: string;
+  /** 强调色（渐变终止 / 下轨 / 发光），默认 `#a855f7` */
+  accent?: string;
+}
+
+const DEFAULT_COLORS: VisualizerColors = {
+  primary: '#00f2fe',
+  accent: '#a855f7',
+};
 
 export interface AudioVisualizerProps {
   /** 任意媒体元素（audio 或 video），均可作为 Web Audio 源 */
@@ -38,11 +58,26 @@ export interface AudioVisualizerProps {
   /** 波形模式下的采样点数量（可选，默认100） */
   wavePoints?: number;
   /**
+   * 自定义主题色：primary（主色）/ accent（强调色），缺省默认霓虹配色。
+   * 各模式内部由这两个颜色派生渐变 / 发光色，运行时切换即时生效。
+   */
+  theme?: VisualizerTheme;
+  /**
+   * 最大帧率（降帧省电），默认 0 = 不限帧（rAF 全速）。
+   * 如 `fps={30}` 表示最高 30fps，适合后台 / 省电场景；运行时切换即时生效。
+   */
+  fps?: number;
+  /**
    * 音频暂停时是否清空柱高/波形（可选，默认 true)
    * - `false`：暂停时保留画布，但将频谱数据置零重绘，柱子高度清空归零
    * - `true`：暂停时自动停帧，画面自然定格
    */
   pauseWhenPaused?: boolean;
+  /**
+   * 暂停时隐藏画布（visibility: hidden，不占交互、不销毁画布），默认 false。
+   * 与 pauseWhenPaused 组合：暂停定格 + 隐藏，恢复播放自动显现。
+   */
+  hiddenWhenPaused?: boolean;
   /** 音频解析或初始化失败时的回调，用于外部进行 UI 提示（如 Toast） */
   onError?: (reason: string) => void;
   style?: CSSProperties;
@@ -55,6 +90,9 @@ export const AudioVisualizer = ({
   bars = 48,
   wavePoints = 100,
   pauseWhenPaused = true,
+  theme,
+  fps = 0,
+  hiddenWhenPaused = false,
   onError,
   className,
   style,
@@ -65,11 +103,21 @@ export const AudioVisualizer = ({
   const sizeRef = useRef({ w: 0, h: 0 });
 
   // 参数存入 ref，避免因 props 变化引起 useAudioGraph 回调频繁重建
-  const paramsRef = useRef({ mode, bars, wavePoints });
+  const paramsRef = useRef({
+    mode,
+    bars,
+    wavePoints,
+    colors: { ...DEFAULT_COLORS, ...theme } as VisualizerColors,
+  });
 
   useEffect(() => {
-    paramsRef.current = { mode, bars, wavePoints };
-  }, [mode, bars, wavePoints]);
+    paramsRef.current = {
+      mode,
+      bars,
+      wavePoints,
+      colors: { ...DEFAULT_COLORS, ...theme } as VisualizerColors,
+    };
+  }, [mode, bars, wavePoints, theme]);
 
   // 渐变缓存(针对 bars 模式)
   const gradientsRef = useRef<{ h: number; n: number; arr: CanvasGradient[] }>({
@@ -97,40 +145,52 @@ export const AudioVisualizer = ({
       mode: currentMode,
       bars: currentBars,
       wavePoints: currentPoints,
+      colors,
     } = paramsRef.current;
 
     switch (currentMode) {
       case 'waves':
-        drawWaves(ctx, w, h, frequency, currentPoints);
+        drawWaves(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'barWave':
-        drawRoundedBarWave(ctx, w, h, frequency, currentPoints);
+        drawRoundedBarWave(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'vertLines':
-        drawVertLines(ctx, w, h, frequency, currentPoints);
+        drawVertLines(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'lightning':
-        drawLightning(ctx, w, h, frequency, currentPoints);
+        drawLightning(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'doubleLine':
-        drawDoubleLine(ctx, w, h, frequency, currentPoints);
+        drawDoubleLine(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'doubleBars':
-        drawDoubleBars(ctx, w, h, frequency, currentPoints);
+        drawDoubleBars(ctx, w, h, frequency, currentPoints, colors);
         break;
       case 'bars':
       default:
-        drawBars(ctx, w, h, frequency, currentBars, gradientsRef.current);
+        drawBars(
+          ctx,
+          w,
+          h,
+          frequency,
+          currentBars,
+          gradientsRef.current,
+          colors,
+        );
         break;
     }
   }, []);
+
+  // 降帧省电：fps → minInterval（0 = 不限帧），经 optionsRef 动态读取，切换即时生效
+  const minInterval = fps > 0 ? Math.round(1000 / fps) : 0;
 
   // 性能模式：onFrame 直绘，零 React 渲染
   // 只要 mediaEl 传入且内部 pauseWhenPaused 生效，暂停时会自然停帧，无需额外控制
   const { error } = useAudioGraph(mediaEl, {
     fftSize: 256,
     smoothing: 0.82,
-    minInterval: 0,
+    minInterval,
     pauseWhenPaused, // 暂停时自动停帧，画面自然定格
     enableWaveform: false,
     minDecibels: -85,
@@ -144,6 +204,23 @@ export const AudioVisualizer = ({
       onError(error);
     }
   }, [error, onError]);
+
+  // 暂停状态（隐藏画布用）：跟随 mediaEl 的 play/pause/ended 事件
+  const [paused, setPaused] = useState(() => mediaEl?.paused ?? true);
+
+  useEffect(() => {
+    if (!mediaEl) return;
+    const update = () => setPaused(mediaEl.paused);
+    update();
+    mediaEl.addEventListener('play', update);
+    mediaEl.addEventListener('pause', update);
+    mediaEl.addEventListener('ended', update);
+    return () => {
+      mediaEl.removeEventListener('play', update);
+      mediaEl.removeEventListener('pause', update);
+      mediaEl.removeEventListener('ended', update);
+    };
+  }, [mediaEl]);
 
   // 画布尺寸监控与自适应（含 DPR 感知、rAF 节流防抖）
   useEffect(() => {
@@ -206,7 +283,13 @@ export const AudioVisualizer = ({
     <canvas
       ref={canvasRef}
       className={className}
-      style={{ width: '100%', height: '100%', display: 'block', ...style }}
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        visibility: hiddenWhenPaused && paused ? 'hidden' : 'visible',
+        ...style,
+      }}
     />
   );
 };

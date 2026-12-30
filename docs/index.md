@@ -31,7 +31,25 @@ features:
     description: useAudioGraph + AudioVisualizer，Web Audio AnalyserNode 频域采样，7 种 Canvas 波形模式零重渲染直绘
   - title: Icon 图标
     emoji: 🔣
-    description: 60 个 SVG 图标，支持 <Icon type> 统一入口与按需导入，颜色继承 currentColor，内置状态切换动画与文本图标
+    description: 63 个 SVG 图标，支持 <Icon type> 统一入口与按需导入，颜色继承 currentColor，内置状态切换动画与文本图标
+  - title: 淡入淡出与跨域降级
+    emoji: 🎚️
+    description: Web Audio GainNode 播放/暂停/切歌淡入淡出，与频谱共存；CORS 不满足自动降级、已建图切坏源自动重建媒体元素，绝不静音
+  - title: 均衡器（EQ）
+    emoji: 🎛️
+    description: 三段快捷 + 任意频段参数式 + 内置六套预设，共享 Web Audio 链路动态插拔，增益平滑无爆音
+  - title: 主题与暗色模式
+    emoji: 🎨
+    description: 三级 CSS 变量体系（调色板/语义层/组件层），内置 data-theme="dark" 暗色主题，业务换肤只覆盖语义层变量
+  - title: 播放历史与进度记忆
+    emoji: 🕘
+    description: useHistory 流水 + 最近播放（次数/累计时长），played 事件自动入库、Kit无关持久化；getSnapshot/restoreSnapshot 进度记忆与跨端同步
+  - title: 网络恢复与预加载
+    emoji: 📶
+    description: 断网自动续播 + 取链指数退避重试；下一首 URL 预取 LRU 缓存与 metadata/range 媒体预取，切歌命中免取链
+  - title: 统一事件系统
+    emoji: 📡
+    description: onMediaEvent 媒体层事件 → onEvent 播放器层事件，错误/结束/切歌/seek 全部收敛为单一入口
   - title: 状态管理层
     emoji: 🗂
     description: 意图态 / 物理态 / 高精度时间 / 控制器四层 Zustand store，按 audioId 多实例隔离并支持本地持久化

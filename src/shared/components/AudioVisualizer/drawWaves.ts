@@ -1,4 +1,4 @@
-import { getSmoothedValues } from './helper';
+import { getSmoothedValues, withAlpha, type VisualizerColors } from './helper';
 
 // --- 平滑双轨填充波形 (Wave) ---
 const drawWaves = (
@@ -7,6 +7,7 @@ const drawWaves = (
   h: number,
   frequency: Uint8Array,
   _points?: number,
+  colors?: VisualizerColors,
 ) => {
   const points = _points || 120;
   const step = w / (points - 1);
@@ -56,10 +57,13 @@ const drawWaves = (
   traceCurve(false, true);
   ctx.closePath();
 
+  const primary = colors?.primary ?? '#4fd1ff';
+  const accent = colors?.accent ?? '#a855f7';
+
   const fillGrad = ctx.createLinearGradient(0, 0, w, 0);
-  fillGrad.addColorStop(0, 'rgba(79, 209, 255, 0.3)');
-  fillGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.15)');
-  fillGrad.addColorStop(1, 'rgba(79, 209, 255, 0.3)');
+  fillGrad.addColorStop(0, withAlpha(primary, 0.3));
+  fillGrad.addColorStop(0.5, withAlpha(accent, 0.15));
+  fillGrad.addColorStop(1, withAlpha(primary, 0.3));
   ctx.fillStyle = fillGrad;
   ctx.fill();
 
@@ -72,14 +76,14 @@ const drawWaves = (
 
   ctx.beginPath();
   traceCurve(true);
-  ctx.strokeStyle = '#4fd1ff';
-  ctx.shadowColor = 'rgba(79, 209, 255, 0.8)';
+  ctx.strokeStyle = primary;
+  ctx.shadowColor = withAlpha(primary, 0.8);
   ctx.stroke();
 
   ctx.beginPath();
   traceCurve(false);
-  ctx.strokeStyle = '#a855f7';
-  ctx.shadowColor = 'rgba(168, 85, 247, 0.8)';
+  ctx.strokeStyle = accent;
+  ctx.shadowColor = withAlpha(accent, 0.8);
   ctx.stroke();
 
   ctx.restore();

@@ -23,6 +23,8 @@ mobile: false
 | time store（`usePlaybackTimeStore`）        | 高精度播放时间（毫秒，供逐字歌词等高频消费）     | ❌                                                        |
 | controller store（`playerControllerStore`） | 播放器控制器注册中心（按 id 分键的全局操作方法） | ❌                                                        |
 
+另有一个**不对外暴露**的 history store（内部模块）：播放历史流水 + 最近播放视图，按账号 namespace 隔离，持久化 storage 由业务注入（Web localStorage / 小程序 wx / RN AsyncStorage），业务侧统一通过 `useHistory`（`react-music-kit/hooks`）读写。
+
 - 需要**播放列表 / 播放模式 / 音量等用户意图状态**时，读写 player store；
 - 需要**真实播放状态**（在播 / 时长 / 缓冲 / 静音 / 倍速等）时，订阅 physical store；
 - 需要**逐字歌词级高精度进度**时，订阅 time store；

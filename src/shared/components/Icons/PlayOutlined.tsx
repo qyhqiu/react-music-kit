@@ -24,7 +24,7 @@ export default function PlayOutlined({
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        <path d="M 2.8 5.2 C 2.8 3.5 4.5 2.4 6.2 3.3 L 19.2 10.4 C 21.0 11.4 21.0 12.6 19.2 13.6 L 6.2 20.7 C 4.5 21.6 2.8 20.5 2.8 18.8 Z" />
+        <path d="M 5.0 5.6 C 5.0 3.7, 6.2 2.8, 8.0 3.5 L 18.2 10.0 C 20.4 11.0, 20.4 13.0, 18.2 14.0 L 8.0 20.5 C 6.2 21.2, 5.0 20.3, 5.0 18.4 Z" />
       </svg>
     </span>
   );

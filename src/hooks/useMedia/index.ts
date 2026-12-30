@@ -9,13 +9,18 @@ import {
 
 import type {
   BufferedRange,
+  EqController,
+  FadeController,
   IMediaPlayerReturnProps,
   IUseMediaOptions,
   MediaElementOf,
+  MediaEqConfig,
+  MediaErrorReason,
   MediaType,
   SourceAdapterHandle,
   SourceType,
 } from '../../types';
+import { EQ_FREQUENCIES, EQ_PRESETS } from '../../types';
 
 import { useControls } from './api/useControls';
 import { usePropSync } from './api/usePropSync';
@@ -27,19 +32,55 @@ import {
 } from './constants';
 import { bindEvents } from './core/bindEvents';
 import { createMediaElement } from './core/createMediaElement';
+import { createEqController, type EqBandSpec } from './core/eqController';
+import { createFadeController } from './core/fadeController';
 import { createSwitcher } from './core/switchSrc';
 import { useMountedRef } from './refs/useMounted';
 import { applyLatestProps, type LatestMediaProps } from './utils/applyProps';
 import { resolveContainer } from './utils/container';
-import { clamp01, normalizeRate } from './utils/media';
+import { clamp01, classifyMediaError, normalizeRate } from './utils/media';
 import { resolvePreload } from './utils/preload';
+
+/** 三段快捷频段（缺省形态：低音 / 中音 / 高音） */
+const EQ_TONE_BANDS: EqBandSpec[] = [
+  { type: 'lowshelf', frequency: 100, gain: 0 },
+  { type: 'peaking', frequency: 1000, gain: 0, q: 0.7 },
+  { type: 'highshelf', frequency: 10000, gain: 0 },
+];
+
+/**
+ * 解析均衡器频段（三级优先级）：
+ * `bands`（任意频段）> `preset`（内置预设展开为标准 10 段）> 三段快捷。
+ */
+function resolveEqBands(eqConfig: MediaEqConfig | undefined): EqBandSpec[] {
+  if (eqConfig?.bands?.length) {
+    return eqConfig.bands.map((b) => ({
+      type: 'peaking' as const,
+      frequency: b.frequency,
+      gain: b.gain ?? 0,
+      q: b.q,
+    }));
+  }
+  if (eqConfig?.preset) {
+    return EQ_PRESETS[eqConfig.preset].map((gain, i) => ({
+      type: 'peaking' as const,
+      frequency: EQ_FREQUENCIES[i],
+      gain,
+    }));
+  }
+  const toneGains = [
+    eqConfig?.bassGain ?? 0,
+    eqConfig?.midGain ?? 0,
+    eqConfig?.trebleGain ?? 0,
+  ];
+  return EQ_TONE_BANDS.map((band, i) => ({ ...band, gain: toneGains[i] }));
+}
 
 /**
  * 通用媒体层 hook —— audio / video 共用。
  *
  * 职责：元素创建与生命周期、事件绑定、props 同步、切源流程、直播/DVR、
- * 源适配器（HLS 等）与命令式控制。上层 Media / useVideo 在此之上做
- * 特化命名与元素类型收窄，不再重复任何媒体逻辑。
+ * 源适配器（HLS 等）、淡入淡出与命令式控制。
  */
 export function useMedia<T extends MediaType>({
   mediaType,
@@ -57,8 +98,14 @@ export function useMedia<T extends MediaType>({
   muted = false,
   playbackRate = 1,
   preservesPitch = true,
-  onError,
+  enableFade = false,
+  fadeInDuration = 200,
+  fadeOutDuration = 150,
+  switchFadeOutDuration = 80,
+  curve: fadeCurve = 'linear',
+  eq,
   onTimeUpdate,
+  onMediaEvent,
 }: IUseMediaOptions<T>): IMediaPlayerReturnProps<MediaElementOf<T>> {
   const [mediaEl, setMediaEl] = useState<MediaElementOf<T> | null>(null);
   const elRef = useRef<MediaElementOf<T> | null>(null);
@@ -98,13 +145,85 @@ export function useMedia<T extends MediaType>({
   const [isAtLiveEdge, setIsAtLiveEdge] = useState(false);
 
   const mountedRef = useMountedRef();
-
-  const onErrorRef = useRef(onError);
+  const onMediaEventRef = useRef(onMediaEvent);
+  const onErrorRef = useRef<
+    ((reason: MediaErrorReason, message: string) => void) | undefined
+  >(undefined);
   const onTimeUpdateRef = useRef(onTimeUpdate);
+
+  // —— 淡入淡出控制器 ——
+  const fadeControllerRef = useRef<FadeController | null>(null);
+  if (!fadeControllerRef.current) {
+    fadeControllerRef.current = createFadeController({
+      enabled: enableFade,
+      fadeInDuration,
+      fadeOutDuration,
+      switchFadeOutDuration,
+      curve: fadeCurve,
+    });
+  }
+
   useEffect(() => {
-    onErrorRef.current = onError;
+    fadeControllerRef.current?.updateConfig({
+      enabled: enableFade,
+      fadeInDuration,
+      fadeOutDuration,
+      switchFadeOutDuration,
+      curve: fadeCurve,
+    });
+  }, [
+    enableFade,
+    fadeInDuration,
+    fadeOutDuration,
+    switchFadeOutDuration,
+    fadeCurve,
+  ]);
+
+  // —— 均衡器控制器（三段快捷 / 预设 / 任意频段；未启用不建图，与淡入淡出共享 Web Audio 图） ——
+  const eqControllerRef = useRef<EqController | null>(null);
+  if (!eqControllerRef.current) {
+    eqControllerRef.current = createEqController({
+      enabled: eq?.enabled ?? false,
+      bands: resolveEqBands(eq),
+    });
+  }
+
+  useEffect(() => {
+    eqControllerRef.current?.updateConfig({
+      enabled: eq?.enabled ?? false,
+      bands: resolveEqBands(eq),
+    });
+  }, [
+    eq?.enabled,
+    eq?.bands,
+    eq?.preset,
+    eq?.bassGain,
+    eq?.midGain,
+    eq?.trebleGain,
+  ]);
+
+  useEffect(() => {
+    onMediaEventRef.current = onMediaEvent;
+  }, [onMediaEvent]);
+
+  useEffect(() => {
     onTimeUpdateRef.current = onTimeUpdate;
-  }, [onError, onTimeUpdate]);
+  }, [onTimeUpdate]);
+
+  // 统一错误出口：原生元素错误与 adapter 错误都走这里
+  useEffect(() => {
+    onErrorRef.current = (reason, message) => {
+      const { category, recoverable } = classifyMediaError(reason);
+      onMediaEventRef.current?.({
+        type: 'error',
+        code: reason,
+        category,
+        recoverable,
+        message,
+      });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     sourceAdapterRef.current = sourceAdapter;
@@ -158,9 +277,55 @@ export function useMedia<T extends MediaType>({
     adapterIsLiveRef.current = false;
   }, []);
 
+  const emitSrcChange = useCallback((nextSrc: string) => {
+    const prevSrc = lastAssignedSrcRef.current;
+    if (prevSrc !== nextSrc) {
+      onMediaEventRef.current?.({
+        type: 'srcchange',
+        src: nextSrc,
+        prevSrc,
+      });
+    }
+    setSrcState(nextSrc);
+    lastAssignedSrcRef.current = nextSrc;
+  }, []);
+
+  // —— 已建图元素切到不兼容跨域源时的「重建媒体元素」降级 ——
+  // MediaElementSource 不可撤销：继续复用原元素必然静音，重建新元素后
+  // 首次建图预判不通过 → 不建图 → 原生输出（无淡入淡出 / 频谱，但不会静音）
+  const [elementGeneration, setElementGeneration] = useState(0);
+  const recreateStateRef = useRef<{
+    src: string;
+    time: number;
+    autoPlay: boolean;
+  } | null>(null);
+
+  const recreateElement = useCallback(
+    (nextSrc: string, autoPlay?: boolean) => {
+      const el = elRef.current;
+      if (!el) return;
+      const time = Number.isFinite(el.currentTime) ? el.currentTime : 0;
+      const shouldAutoPlay =
+        autoPlay !== undefined ? autoPlay : !el.paused && !el.ended;
+      recreateStateRef.current = {
+        src: nextSrc,
+        time,
+        autoPlay: shouldAutoPlay,
+      };
+      // 同步对外 src 状态与 srcchange 事件（重建后的 init 会再设一次同值）
+      emitSrcChange(nextSrc);
+      setElementGeneration((n) => n + 1);
+    },
+    [emitSrcChange],
+  );
+
   // —— 初始化与事件绑定 ——
   useEffect(() => {
-    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(initialSrc ?? '');
+    const recreate = recreateStateRef.current;
+    recreateStateRef.current = null;
+    const effectiveInitialSrc = recreate?.src ?? initialSrc;
+
+    const isHlsUrl = /\.m3u8(\?|#|$)/i.test(effectiveInitialSrc ?? '');
     const useCustomSource =
       Boolean(sourceAdapterRef.current) ||
       sourceTypeRef.current === 'hls' ||
@@ -172,7 +337,7 @@ export function useMedia<T extends MediaType>({
       tag: mediaType,
       useH5Tag,
       crossOrigin,
-      src: useCustomSource ? undefined : initialSrc,
+      src: useCustomSource ? undefined : effectiveInitialSrc,
       preload: effectiveInitialPreload,
     });
     if (!created) return;
@@ -197,6 +362,7 @@ export function useMedia<T extends MediaType>({
       adapterIsLiveRef,
       isAtLiveEdgeRef,
       liveEdgeTimeRef,
+      onMediaEventRef,
       setPlaying,
       setBuffering,
       setCurrentTime,
@@ -216,13 +382,42 @@ export function useMedia<T extends MediaType>({
     elRef.current = el as MediaElementOf<T>;
     setMediaEl(el as MediaElementOf<T>);
     setPreservesPitchState(latestPropsRef.current.preservesPitch);
-    setSrcState(useCustomSource ? (initialSrc ?? '') : el.src || '');
-    lastAssignedSrcRef.current = useCustomSource ? '' : initialSrc || '';
+
+    // 绑定淡入淡出元素（懒创建 AudioContext / GainNode / MediaElementSource）
+    fadeControllerRef.current?.bindElement(el);
+    // 绑定均衡器元素（启用时插入滤波链；无图 / CORS 不满足时静默直通）
+    eqControllerRef.current?.bindElement(el);
+
+    setSrcState(effectiveInitialSrc ?? '');
+    lastAssignedSrcRef.current = useCustomSource
+      ? ''
+      : (effectiveInitialSrc ?? '');
+
+    // 重建降级：等元数据就绪后恢复旧位置，并按续播意图决定是否继续播放
+    if (recreate && recreate.time > 0) {
+      const restorePosition = () => {
+        if (mountedRef.current && elRef.current === el) {
+          try {
+            el.currentTime = recreate.time;
+          } catch {
+            /* metadata 未就绪时忽略，仅重置为 0 */
+          }
+        }
+      };
+      if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        restorePosition();
+      } else {
+        el.addEventListener('loadedmetadata', restorePosition, { once: true });
+      }
+    }
 
     // 首次自动播放兜底
     let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
     let playInitialForAutoplay: (() => void) | null = null;
-    if (autoPlay && initialSrc && !useCustomSource) {
+    const shouldTryAutoPlay =
+      (autoPlay && effectiveInitialSrc && !useCustomSource) ||
+      Boolean(recreate?.autoPlay);
+    if (shouldTryAutoPlay) {
       let hasPlayed = false;
       playInitialForAutoplay = () => {
         if (hasPlayed || !el || !el.paused) return;
@@ -232,7 +427,18 @@ export function useMedia<T extends MediaType>({
           autoplayTimer = null;
         }
         applyLatestProps(el, latestPropsRef.current);
+
+        // 首次自动播放也走淡入（abortFade 不恢复 gain=1，避免瞬跳爆音）
+        fadeControllerRef.current?.abortFade();
+        fadeControllerRef.current?.prepareFadeIn();
+
+        // 淡入挂在 'playing'（真实出声时刻），避免慢源首采样满增益爆音
+        const onPlaying = () => fadeControllerRef.current?.fadeIn();
+        el.addEventListener('playing', onPlaying, { once: true });
+
         el.play().catch((e: DOMException) => {
+          el.removeEventListener('playing', onPlaying);
+          fadeControllerRef.current?.cancel();
           if (!mountedRef.current) return;
           if (e.name === 'NotAllowedError') {
             console.warn('[useMedia] 首次自动播放被拦截');
@@ -254,6 +460,10 @@ export function useMedia<T extends MediaType>({
     }
 
     return () => {
+      fadeControllerRef.current?.cancel();
+      fadeControllerRef.current?.bindElement(null);
+      eqControllerRef.current?.destroy();
+
       elRef.current = null;
       unbind();
       // 销毁当前源适配器，作废异步 attach
@@ -300,12 +510,9 @@ export function useMedia<T extends MediaType>({
       setBuffering(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaType, useH5Tag, crossOrigin]);
+  }, [mediaType, useH5Tag, crossOrigin, elementGeneration]);
 
-  // —— 容器挂载：video 默认离屏（不 append body），由业务容器决定位置与宽高 ——
-  // 无依赖数组：每次渲染在运行期解析 container（ref attach 不触发 re-render，
-  // 渲染期读 ref.current 会拿到旧值）；parentNode 判断保证已挂载时是纯空操作，
-  // 容器变化时自动迁移（appendChild 即移动节点，不重建元素、不中断播放）。
+  // —— 容器挂载 ——
   useLayoutEffect(() => {
     const el = elRef.current;
     if (!el) return;
@@ -353,6 +560,8 @@ export function useMedia<T extends MediaType>({
         sourceAdapterRef,
         sourceTypeRef,
         onErrorRef,
+        fadeController: fadeControllerRef.current ?? undefined,
+        recreateElement,
         markExpectAbort,
         setSeeking,
         setCurrentTime,
@@ -376,16 +585,17 @@ export function useMedia<T extends MediaType>({
     if ((initialSrc ?? '') === lastAssignedSrcRef.current) return;
 
     if (!initialSrc) {
+      // 先暂停、后中断淡入淡出（不恢复 gain=1，避免去咔哒尾巴爆音）
+      el.pause();
+      fadeControllerRef.current?.abortFade();
       resetSourceRefs();
       playPendingRef.current = null;
-      el.pause();
       markExpectAbort(EXPECT_ABORT_MS);
       setSeeking(false);
       seekingRef.current = false;
       el.removeAttribute('src');
       el.load();
       applyLatestProps(el, latestPropsRef.current);
-      setSrcState('');
       setCurrentTime(0);
       setDuration(0);
       setBuffered([]);
@@ -398,14 +608,13 @@ export function useMedia<T extends MediaType>({
       setIsAtLiveEdge(false);
       isAtLiveEdgeRef.current = false;
       liveEdgeTimeRef.current = 0;
-      lastAssignedSrcRef.current = '';
+      emitSrcChange('');
       return;
     }
 
     switchSrcInternal(initialSrc, autoPlay, {
       onSrcChange: (s) => {
-        setSrcState(s);
-        lastAssignedSrcRef.current = s;
+        emitSrcChange(s);
       },
     });
   }, [
@@ -414,6 +623,7 @@ export function useMedia<T extends MediaType>({
     switchSrcInternal,
     markExpectAbort,
     resetSourceRefs,
+    emitSrcChange,
   ]);
 
   const reload = useCallback(
@@ -423,13 +633,12 @@ export function useMedia<T extends MediaType>({
 
       switchSrcInternal(current, autoPlayOpt, {
         onSrcChange: (s) => {
-          setSrcState(s);
-          lastAssignedSrcRef.current = s;
+          emitSrcChange(s);
         },
       });
       return true;
     },
-    [src, switchSrcInternal],
+    [src, switchSrcInternal, emitSrcChange],
   );
 
   const canSeek = useMemo(() => {
@@ -453,6 +662,7 @@ export function useMedia<T extends MediaType>({
     isLiveRef,
     hasSourceRef,
     currentSourceHandleRef,
+    fadeController: fadeControllerRef.current ?? undefined,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
@@ -463,12 +673,11 @@ export function useMedia<T extends MediaType>({
     (next: string, autoPlayOpt?: boolean) => {
       switchSrcInternal(next, autoPlayOpt, {
         onSrcChange: (s) => {
-          setSrcState(s);
-          lastAssignedSrcRef.current = s;
+          emitSrcChange(s);
         },
       });
     },
-    [switchSrcInternal],
+    [switchSrcInternal, emitSrcChange],
   );
 
   return {
@@ -497,6 +706,7 @@ export function useMedia<T extends MediaType>({
     // 操作指令 API
     play: controls.play,
     pause: controls.pause,
+    pauseImmediate: controls.pauseImmediate,
     togglePlay: controls.togglePlay,
     seek: controls.seek,
     fastSeek: controls.fastSeek,
@@ -510,9 +720,10 @@ export function useMedia<T extends MediaType>({
     seekToLiveEdge: controls.seekToLiveEdge,
     reload,
 
-    // 内部协调位（供上层 Hook 只读使用，业务层请勿直接操作）
+    // 内部协调位（供上层 Hook 只读使用）
     internalRefs: {
       isSwitchingSrcRef,
+      fadeController: fadeControllerRef.current ?? undefined,
     },
   };
 }

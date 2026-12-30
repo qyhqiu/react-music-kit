@@ -1,4 +1,4 @@
-import { getSmoothedValues } from './helper';
+import { getSmoothedValues, mixColor, type VisualizerColors } from './helper';
 
 // --- 垂直细线 (VertLines) ---
 export const drawVertLines = (
@@ -7,6 +7,7 @@ export const drawVertLines = (
   h: number,
   frequency: Uint8Array,
   _points?: number,
+  colors?: VisualizerColors,
 ) => {
   const points = _points || 100;
   const centerY = h / 2;
@@ -15,9 +16,11 @@ export const drawVertLines = (
   const values = getSmoothedValues(frequency, points);
 
   const gradient = ctx.createLinearGradient(0, 0, w, 0);
-  gradient.addColorStop(0, '#00f2fe');
-  gradient.addColorStop(0.5, '#4facfe');
-  gradient.addColorStop(1, '#667eea');
+  const primary = colors?.primary ?? '#00f2fe';
+  const accent = colors?.accent ?? '#a855f7';
+  gradient.addColorStop(0, primary);
+  gradient.addColorStop(0.5, `rgb(${mixColor(primary, accent, 0.4)})`);
+  gradient.addColorStop(1, `rgb(${mixColor(primary, accent, 0.7)})`);
   ctx.fillStyle = gradient;
 
   for (let i = 0; i < points; i++) {

@@ -39,6 +39,29 @@ export function removePlayerPhysicalStore(storeId: string = DEFAULT_STORE_ID) {
   physicalStoreCache.delete(storeId);
 }
 
+/** 引用计数（见 player core 的 acquirePlayerStore 说明） */
+const physicalStoreRefCount = new Map<string, number>();
+
+export function acquirePlayerPhysicalStore(
+  storeId: string = DEFAULT_STORE_ID,
+): PlayerPhysicalStoreApi {
+  const count = physicalStoreRefCount.get(storeId) ?? 0;
+  physicalStoreRefCount.set(storeId, count + 1);
+  return getOrCreatePlayerPhysicalStore(storeId);
+}
+
+export function releasePlayerPhysicalStore(
+  storeId: string = DEFAULT_STORE_ID,
+): void {
+  const count = (physicalStoreRefCount.get(storeId) ?? 1) - 1;
+  if (count <= 0) {
+    physicalStoreRefCount.delete(storeId);
+    removePlayerPhysicalStore(storeId);
+  } else {
+    physicalStoreRefCount.set(storeId, count);
+  }
+}
+
 /** 判断指定实例是否已创建 */
 export function hasPlayerPhysicalStore(storeId: string = DEFAULT_STORE_ID) {
   return physicalStoreCache.has(storeId);

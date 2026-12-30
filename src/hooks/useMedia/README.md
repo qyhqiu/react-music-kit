@@ -62,6 +62,24 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 
 <code src="./demo/video.tsx"></code>
 
+### Web Audio GainNode 音量淡入淡出
+
+`enableFade` 开启后，播放淡入 / 暂停淡出 / 切歌淡出通过共享 Web Audio 链路的 GainNode 实现（与 `useAudioGraph` 频谱分析共存，见「说明」）。`curve` 支持 `'linear'`（线性，默认）与 `'equal-power'`（等功率 sin² 曲线，听感更平滑）：
+
+<code src="./demo/fadeIn-fadeOut.tsx"></code>
+
+### 均衡器（三段快捷 / 内置预设 / 任意频段）
+
+`eq` 启用后在共享 Web Audio 链路动态插入滤波链，三种形态按优先级取一：`bands`（任意频段参数式，可搭 5/6/10 段图形均衡器）> `preset`（内置六套预设）> 三段快捷（低音/中音/高音）；增益调整平滑过渡，未启用不建图、原生直通：
+
+<code src="./demo/eq.tsx"></code>
+
+### 媒体事件监听（`onMediaEvent`）
+
+`onMediaEvent` 统一回调底层媒体事件（播放 / 暂停 / 结束 / 缓冲 / 拖拽 / 切源 / 错误等），适合事件埋点与联动：
+
+<code src="./demo/media-events.tsx"></code>
+
 ### 直播 HLS（seekToLiveEdge / isAtLiveEdge / canSeek）
 
 `.m3u8` 地址在 `sourceType` 默认 `"auto"` 时会自动走 HLS 适配器；通过 `isLive`、`isAtLiveEdge`、`canSeek`、`seekToLiveEdge` 适配直播与 DVR 回看：
@@ -72,25 +90,31 @@ useMedia（通用媒体层：元素创建 / 事件绑定 / Props 同步 / 切源
 
 ### 入参（`IUseMediaOptions`）
 
-| 属性                | 类型                                                    | 默认值   | 说明                                                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mediaType`         | `"audio" \| "video"`                                    | -        | **必填**，决定创建的元素类型（audio → `HTMLAudioElement`，video → `HTMLVideoElement`）                                                                                                                                    |
-| `useH5Tag`          | `boolean`                                               | `false`  | 是否强制用 `document.createElement` 创建并挂载：audio 默认 `new Audio()`，传 `true` 走 H5 `<audio>` 标签；video 恒走 DOM 元素                                                                                             |
-| `container`         | `HTMLElement \| null \| RefObject<HTMLElement \| null>` | -        | 元素挂载容器；运行期解析 `ref.current`，容器变化时自动迁移且不重建元素。不传时 audio 的 H5 模式挂 body、其余离屏；video 默认离屏                                                                                          |
-| `src`               | `string`                                                | -        | 初始媒体地址；**后续变化会自动切源**（等同 `setSrc`），置空执行清源停止                                                                                                                                                   |
-| `crossOrigin`       | `"" \| "anonymous" \| "use-credentials"`                | -        | 跨域模式；**接 Web Audio 频谱分析必须设置**（通常 `anonymous`，且资源服务器支持 CORS）                                                                                                                                    |
-| `autoPlay`          | `boolean`                                               | `false`  | 首次挂载自动播放（受浏览器策略限制），并接管切源后的自动播放                                                                                                                                                              |
-| `loop`              | `boolean`                                               | `false`  | 循环播放（同步到 `el.loop`）                                                                                                                                                                                              |
-| `volume`            | `number`                                                | `1`      | 初始音量，内部钳制到 `0 ~ 1`                                                                                                                                                                                              |
-| `muted`             | `boolean`                                               | `false`  | 初始静音                                                                                                                                                                                                                  |
-| `playbackRate`      | `number`                                                | `1`      | 初始倍速，内部钳制到 `0.25 ~ 4`                                                                                                                                                                                           |
-| `preservesPitch`    | `boolean`                                               | `true`   | 变速时是否保持音调                                                                                                                                                                                                        |
-| `preload`           | `"none" \| "metadata" \| "auto"`                        | `"auto"` | 预加载策略；`autoPlay` 为 `true` 时内部自动把 `"none"` 提升为 `"auto"`                                                                                                                                                    |
-| `sourceType`        | `"auto" \| "native" \| "hls"`                           | `"auto"` | 源类型：`auto` 对 `.m3u8` 自动选择 HLS 适配（支持原生 HLS 的浏览器走原生，其余用 hls.js）；`hls` 强制走 HLS 适配器；`native` 直接交给原生元素                                                                             |
-| `sourceAdapter`     | `SourceAdapter`                                         | -        | 自定义源适配器（优先于 `sourceType`）：`(el, src, ctx) => handle \| void \| Promise<handle \| void>`，`ctx` 提供 `setLive` / `emitError`，`handle` 可提供 `destroy` / `isLive` / `getLiveSyncPosition` / `seekToLiveEdge` |
-| `liveEdgeThreshold` | `number`                                                | `5`      | 距直播边缘多少秒内判定 `isAtLiveEdge`                                                                                                                                                                                     |
-| `onError`           | `(code: MediaErrorReason, reason: string) => void`      | -        | 错误回调；`code` 为 `MEDIA_ERR_ABORTED \| MEDIA_ERR_NETWORK \| MEDIA_ERR_DECODE \| MEDIA_ERR_SRC_NOT_SUPPORTED \| unknown`，`reason` 为错误文案                                                                           |
-| `onTimeUpdate`      | `(time: number) => void`                                | -        | 进度回调（秒）；切源 / 拖动期间不会触发                                                                                                                                                                                   |
+| 属性                    | 类型                                                    | 默认值   | 说明                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mediaType`             | `"audio" \| "video"`                                    | -        | **必填**，决定创建的元素类型（audio → `HTMLAudioElement`，video → `HTMLVideoElement`）                                                                                                                                                                                                                                                            |
+| `useH5Tag`              | `boolean`                                               | `false`  | 是否强制用 `document.createElement` 创建并挂载：audio 默认 `new Audio()`，传 `true` 走 H5 `<audio>` 标签；video 恒走 DOM 元素                                                                                                                                                                                                                     |
+| `container`             | `HTMLElement \| null \| RefObject<HTMLElement \| null>` | -        | 元素挂载容器；运行期解析 `ref.current`，容器变化时自动迁移且不重建元素。不传时 audio 的 H5 模式挂 body、其余离屏；video 默认离屏                                                                                                                                                                                                                  |
+| `src`                   | `string`                                                | -        | 初始媒体地址；**后续变化会自动切源**（等同 `setSrc`），置空执行清源停止                                                                                                                                                                                                                                                                           |
+| `crossOrigin`           | `"" \| "anonymous" \| "use-credentials"`                | -        | 跨域模式；**接 Web Audio 频谱分析必须设置**（通常 `anonymous`，且资源服务器支持 CORS）                                                                                                                                                                                                                                                            |
+| `autoPlay`              | `boolean`                                               | `false`  | 首次挂载自动播放（受浏览器策略限制），并接管切源后的自动播放                                                                                                                                                                                                                                                                                      |
+| `loop`                  | `boolean`                                               | `false`  | 循环播放（同步到 `el.loop`）                                                                                                                                                                                                                                                                                                                      |
+| `volume`                | `number`                                                | `1`      | 初始音量，内部钳制到 `0 ~ 1`                                                                                                                                                                                                                                                                                                                      |
+| `muted`                 | `boolean`                                               | `false`  | 初始静音                                                                                                                                                                                                                                                                                                                                          |
+| `playbackRate`          | `number`                                                | `1`      | 初始倍速，内部钳制到 `0.25 ~ 4`                                                                                                                                                                                                                                                                                                                   |
+| `preservesPitch`        | `boolean`                                               | `true`   | 变速时是否保持音调                                                                                                                                                                                                                                                                                                                                |
+| `preload`               | `"none" \| "metadata" \| "auto"`                        | `"auto"` | 预加载策略；`autoPlay` 为 `true` 时内部自动把 `"none"` 提升为 `"auto"`                                                                                                                                                                                                                                                                            |
+| `sourceType`            | `"auto" \| "native" \| "hls"`                           | `"auto"` | 源类型：`auto` 对 `.m3u8` 自动选择 HLS 适配（支持原生 HLS 的浏览器走原生，其余用 hls.js）；`hls` 强制走 HLS 适配器；`native` 直接交给原生元素                                                                                                                                                                                                     |
+| `sourceAdapter`         | `SourceAdapter`                                         | -        | 自定义源适配器（优先于 `sourceType`）：`(el, src, ctx) => handle \| void \| Promise<handle \| void>`，`ctx` 提供 `setLive` / `emitError`，`handle` 可提供 `destroy` / `isLive` / `getLiveSyncPosition` / `seekToLiveEdge`                                                                                                                         |
+| `liveEdgeThreshold`     | `number`                                                | `5`      | 距直播边缘多少秒内判定 `isAtLiveEdge`                                                                                                                                                                                                                                                                                                             |
+| `enableFade`            | `boolean`                                               | `false`  | 是否启用淡入淡出（Web Audio GainNode）；跨域音频需 CORS（见「说明」），不满足时自动降级为直接播放                                                                                                                                                                                                                                                 |
+| `fadeInDuration`        | `number`                                                | `200`    | 播放淡入时长（ms）                                                                                                                                                                                                                                                                                                                                |
+| `fadeOutDuration`       | `number`                                                | `150`    | 暂停淡出时长（ms）                                                                                                                                                                                                                                                                                                                                |
+| `switchFadeOutDuration` | `number`                                                | `80`     | 切歌 / 换源淡出时长（ms）                                                                                                                                                                                                                                                                                                                         |
+| `curve`                 | `"linear" \| "equal-power"`                             | `linear` | 渐变曲线：`linear` 线性插值（gain 匀速变化）；`equal-power` 等功率曲线（sin² 插值，淡入快起缓收、淡出缓起快收，听感更平滑）                                                                                                                                                                                                                       |
+| `eq`                    | `MediaEqConfig`                                         | -        | 均衡器，三种形态按优先级取一：`bands`（任意频段 `{ frequency, gain, q? }[]`）> `preset`（内置摇滚/流行/古典/爵士/人声/重低音，见 `EQ_PRESETS`）> 三段快捷（`bassGain`/`midGain`/`trebleGain`，lowshelf 100Hz / peaking 1kHz / highshelf 10kHz）；增益 dB、建议 ±12（自动截断）；启用时动态插入滤波链（需 CORS，同淡入淡出），未启用不建图原生直通 |
+| `onMediaEvent`          | `(event: MediaEvent) => void`                           | -        | 底层媒体事件回调：`play` / `pause` / `ended` / `waiting` / `playing` / `seeking` / `seeked` / `canplay` / `emptied` / `durationchange` / `volumechange` / `ratechange` / `srcchange` / `error`（不含高频 `timeupdate` / `progress`）                                                                                                              |
+| `onTimeUpdate`          | `(time: number) => void`                                | -        | 进度回调（秒）；切源 / 拖动期间不会触发                                                                                                                                                                                                                                                                                                           |
 
 ### 返回值（`IMediaPlayerReturnProps`）
 
@@ -157,7 +181,7 @@ export type BufferedRange = { start: number; end: number };
 export interface SourceAdapterContext {
   /** 适配器声明当前源是否为直播流 */
   setLive: (live: boolean) => void;
-  /** 适配器错误上报，映射到 useMedia 的 onError */
+  /** 适配器错误上报，映射为 onMediaEvent 的 error 事件 */
   emitError: (code: MediaErrorReason, message?: string) => void;
 }
 
@@ -204,6 +228,7 @@ export interface IUseMediaOptions<
 | `utils/hlsAdapter.ts`        | 内置 HLS 源适配器（hls.js，必要时回退原生 HLS）                                       |
 | `utils/media.ts`             | 数值钳制（音量 0~1、倍速 0.25~4）、媒体错误码映射                                     |
 | `utils/pitch.ts`             | preservesPitch 跨浏览器兼容（webkit / moz 前缀）                                      |
+| `core/fadeController.ts`     | 淡入淡出控制器：共享 Web Audio 链路的 GainNode ramp（与频谱分析共存）                 |
 | `utils/preload.ts`           | `resolvePreload`：preload 与 autoPlay 的统一解析规则（三处共用）                      |
 | `refs/useMounted.ts`         | 挂载状态 ref，异步回调守卫，防卸载后 setState                                         |
 | `constants.ts`               | 错误文案、切源 / 兜底超时、倍速纠偏参数、DVR 判定阈值                                 |
@@ -294,7 +319,7 @@ switchSrc(next, autoPlay?)
 
 - 媒体错误码映射为 `MediaErrorReason`：`1 → MEDIA_ERR_ABORTED`、`2 → MEDIA_ERR_NETWORK`、`3 → MEDIA_ERR_DECODE`、`4 → MEDIA_ERR_SRC_NOT_SUPPORTED`（`NETWORK_NO_SOURCE` 时归为 `MEDIA_ERR_NETWORK`），其他 → `unknown`；
 - 切源 / 销毁产生的瞬时 abort 在宽限窗口（`EXPECT_ABORT_MS` 300 / `DESTROY_ABORT_MS` 500）内被忽略，不打扰用户；
-- 真实错误触发 `onError(code, 中文文案)`；适配器通过 `ctx.emitError` 上报的错误也会转发到 `onError`（如未安装 `hls.js`）；
+- 真实错误统一以 `onMediaEvent({ type: 'error', code, message })` ；适配器通过 `ctx.emitError` 上报的错误同样走该事件（如未安装 `hls.js`）；
 - URL 带 `?debug=true` 时额外打印诊断信息（错误码、`networkState`、`readyState`、src、在线状态等，`isDebug` 见 `src/utils/const.ts`）。
 
 #### 9. 直播 / DVR 与 HLS
@@ -305,7 +330,24 @@ switchSrc(next, autoPlay?)
 - **回到直播边缘**：`seekToLiveEdge(autoPlay?)` 优先取适配器位置，回退 `seekable` / `buffered` 末端并钳制，默认同时恢复播放；
 - **HLS**：`sourceType` 默认 `"auto"`，`.m3u8` 自动启用适配器——支持原生 HLS 的浏览器直接原生播放，其余通过 `hls.js`（peerDependency，动态 import）播放；未安装且不支持原生时触发 `MEDIA_ERR_SRC_NOT_SUPPORTED` 错误；也可通过 `sourceAdapter` 注入自定义实现。
 
-#### 10. 卸载清理
+#### 10. 音量淡入淡出（[core/fadeController.ts](core/fadeController.ts)，`enableFade`）
+
+- **共享音频链路**：淡入淡出与 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 [webAudioGraph](../../utils/webAudioGraph.ts)）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
+- **降级策略**：环境不支持 Web Audio、或元素跨域未配置 CORS 导致无法创建 source 时，淡入淡出静默失效，播放走原生路径（不影响声音）；
+- **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；渐变曲线由 `curve` 决定（`linear` 用 `linearRampToValueAtTime`，`equal-power` 用 `setValueCurveAtTime` 预生成 sin² 曲线）；`abortFade` 只中断淡入淡出不动 gain（暂停/切源链路用，避免去咔哒尾巴爆音），`cancel` 额外恢复 gain=1（play 失败兜底 / 关闭淡入淡出）；
+
+**均衡器**（[core/eqController.ts](core/eqController.ts)，`eq`）：
+
+- **形态**：三级优先级归一为滤波链——`bands`（任意频段，peaking，Q 默认 1.1）> `preset`（`EQ_PRESETS` 六套：摇滚/流行/古典/爵士/人声/重低音，展开为标准 10 段 `EQ_FREQUENCIES` 31Hz~16kHz）> 三段快捷（lowshelf 100Hz / peaking 1kHz Q=0.7 / highshelf 10kHz）；
+- **动态插拔**：启用时在共享图插入 `source → EQ → gain`；未启用不建图、原生直通，不影响降级语义；
+- **无爆音**：增益调整走 `setTargetAtTime` 平滑过渡（无 zipper）；启用时以 0dB 起步再平滑到目标；禁用或频段结构变化（切预设 / 改 bands）时先平滑回 0 再重建（无响度跳变）；
+- **与淡入淡出共存**：EQ 在 gain 之前，fade 照常作用于 EQ 后的信号；频谱分析从 source 分支读取（**EQ 前的原始信号**，视觉不随 EQ 变化）；
+- **AudioContext 自动恢复（统一收口）**：建图发生在用户手势前时 context 处于 suspended（此时所有经图路由的声音整体静音）；恢复由**共享图统一负责**（[webAudioGraph](../../utils/webAudioGraph.ts) 建图时挂 `'play'` 监听 + 立即尝试一次）——fade / EQ / 频谱及未来任何消费者接入图即自动获得，无需各自实现 resume；
+- 启用后元素仍可继续使用 `volume` / `muted`（元素音量在进入 Web Audio 链路前生效）。
+
+**淡入淡出与跨域**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
+
+#### 11. 卸载清理
 
 卸载时：解绑全部事件、清理定时器与 pending Promise、销毁当前源适配器、`pause()`；H5 / DOM 元素已挂载的从 DOM 摘除，虚拟模式 `removeAttribute('src') + load()`（并进入销毁 abort 宽限期），最后显式重置状态并置 `mediaEl = null`。
 
@@ -313,6 +355,7 @@ switchSrc(next, autoPlay?)
 
 - **每个实例一个元素**：每次调用 `useMedia` 都会创建一个独立媒体元素，卸载即销毁；不要在列表项中滥用（必要时提升到父级）。
 - **video 默认离屏**：`mediaType: "video"` 必须传 `container`（或手动挂载 `mediaEl`）才能显示；容器本身不会自动给 video 设定尺寸，需要业务通过样式控制。
+- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
 - **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为；视频有声自动播放通常会被拦截，可先 `muted: true` 或等待用户手势后手动 `play()`。
 - **`preload` 与 `autoPlay` 的协同**：Hook 内部只在「首次挂载自动播放」「切源续播」以及「`autoPlay` prop 为 true 时」通过 `resolvePreload` 把 `none` 提升为 `auto`，其余场景保持用户传入值；手动 `play()` 本身会强制加载。
 - **`crossOrigin` 与 CORS**：不设置时元素默认同源策略，跨域媒体能播但 Web Audio 分析器可能拿到静音数据；设置了则要求资源服务器返回 CORS 头。

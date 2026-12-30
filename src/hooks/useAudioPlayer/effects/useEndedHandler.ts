@@ -5,6 +5,7 @@ import { SWITCH_THROTTLE_MS } from '../constants';
 
 type Deps = {
   ended: boolean;
+  /** 立即暂停（不带淡出） */
   pause: () => void;
   seek: (t: number) => void;
   play: () => void;
@@ -40,7 +41,6 @@ export function useEndedHandler(deps: Deps, store: PlayerStoreApi) {
     if (now - lastEndedSwitchAtRef.current < SWITCH_THROTTLE_MS) return;
     lastEndedSwitchAtRef.current = now;
 
-    // 延迟事件过滤：意图已切走
     if (currentPlayingSongId !== loadedSongIdRef.current) return;
 
     const index = list.findIndex((s) => s.id === loadedSongIdRef.current);
@@ -52,18 +52,21 @@ export function useEndedHandler(deps: Deps, store: PlayerStoreApi) {
       return;
     }
 
-    let nextIndex: number;
     if (mode === 'random') {
-      if (list.length === 1) nextIndex = 0;
-      else {
-        do {
-          nextIndex = Math.floor(Math.random() * list.length);
-        } while (nextIndex === safeIndex);
+      const nextId = store.getState().nextShuffleSongId(1);
+      if (nextId == null) return;
+
+      setIsPlaying(true);
+      if (nextId === loadedSongIdRef.current) {
+        seek(0);
+        play();
+      } else {
+        setCurrentPlayingSongId(nextId);
       }
-    } else {
-      nextIndex = (safeIndex + 1) % list.length;
+      return;
     }
 
+    const nextIndex = (safeIndex + 1) % list.length;
     const nextSong = list[nextIndex];
     if (!nextSong) return;
 

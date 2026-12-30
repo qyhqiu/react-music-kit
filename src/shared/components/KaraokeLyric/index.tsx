@@ -14,12 +14,15 @@ export interface KaraokeLyricProps {
   currentTimeMs: number;
   /** 额外类名 */
   className?: string;
+  /** 行内样式，可传 CSS 变量做尺寸微调 */
+  style?: React.CSSProperties;
 }
 
 export const KaraokeLyric: React.FC<KaraokeLyricProps> = ({
   currentTimeMs = 0,
   lyric = '',
   className = '',
+  style,
 }) => {
   const list = useMemo(() => {
     if (!lyric) return [];
@@ -31,7 +34,6 @@ export const KaraokeLyric: React.FC<KaraokeLyricProps> = ({
     }
   }, [lyric]);
 
-  // 定位当前行
   const currentIndex = useMemo(() => {
     if (list.length === 0) return 0;
     const idx = findLyricIndex(list, currentTimeMs);
@@ -41,21 +43,24 @@ export const KaraokeLyric: React.FC<KaraokeLyricProps> = ({
   const currentLine = list[currentIndex];
   const nextLine = list[currentIndex + 1];
 
-  if (!currentLine)
+  if (!currentLine) {
     return (
       <div
         className={classNames('music-kit-karaoke-lyric-container', className)}
+        style={style}
       />
     );
+  }
 
   return (
-    <div className={classNames('music-kit-karaoke-lyric-container', className)}>
-      {/* 第一槽位：当前行 */}
+    <div
+      className={classNames('music-kit-karaoke-lyric-container', className)}
+      style={style}
+    >
       <div className="slot-item current-slot">
         <CurrentLine line={currentLine} currentTime={currentTimeMs} />
       </div>
 
-      {/* 第二槽位：下一行 */}
       <div className="slot-item next-slot">
         {nextLine ? <NextLine line={nextLine} /> : null}
       </div>

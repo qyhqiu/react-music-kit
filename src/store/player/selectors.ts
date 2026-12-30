@@ -5,6 +5,8 @@ import type { PlayerState } from './types';
 export const selectPlayList = (state: PlayerState) => state.playList;
 export const selectIsPlaying = (state: PlayerState) => state.isPlaying;
 export const selectPlayMode = (state: PlayerState) => state.playMode;
+/** 随机播放洗牌队列（songId 顺序；非 random 模式为空数组）。直接返回 state 引用，仅在洗牌动作时更新 */
+export const selectShuffleOrder = (state: PlayerState) => state.shuffleOrder;
 export const selectCurrentPlayingSongId = (state: PlayerState) =>
   state.currentPlayingSongId;
 export const selectVolume = (state: PlayerState) => state.volume;

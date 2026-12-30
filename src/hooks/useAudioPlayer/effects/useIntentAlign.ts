@@ -12,6 +12,10 @@ type Deps = {
   loadedSongIdRef: RefObject<number | null>;
   loadingSongIdRef: RefObject<number | null>;
   isSwitchingSrcRef: RefObject<boolean>;
+  /** 系统音频打断期间不自动对齐播放 */
+  isInterruptedRef?: RefObject<boolean>;
+
+  isRecoveringRef?: RefObject<boolean>;
 };
 
 export function useIntentAlign(deps: Deps) {
@@ -25,6 +29,8 @@ export function useIntentAlign(deps: Deps) {
     loadedSongIdRef,
     loadingSongIdRef,
     isSwitchingSrcRef,
+    isInterruptedRef,
+    isRecoveringRef,
   } = deps;
 
   useEffect(() => {
@@ -32,6 +38,8 @@ export function useIntentAlign(deps: Deps) {
     // 核心拦截：如果底层正在执行切源并等待自动播放，外部绝对不要干预！
     // 此时 isSwitchingSrcRef.current 是 true，直到 el.play() 执行完毕才会变 false。
     if (isSwitchingSrcRef.current) return;
+    if (isInterruptedRef?.current) return;
+    if (isRecoveringRef?.current) return;
     // 只有当前歌曲确实加载完毕，且无新请求在途时才干预
     if (currentSong?.id !== loadedSongIdRef.current) return;
     if (loadingSongIdRef.current !== null) return;
@@ -54,5 +62,7 @@ export function useIntentAlign(deps: Deps) {
     loadedSongIdRef,
     loadingSongIdRef,
     isSwitchingSrcRef,
+    isInterruptedRef,
+    isRecoveringRef,
   ]);
 }

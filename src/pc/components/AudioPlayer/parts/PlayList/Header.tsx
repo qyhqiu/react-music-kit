@@ -46,16 +46,14 @@ export const PlayListHeader: React.FC<PlayListHeaderProps> = (props) => {
                 <Icon onClick={() => setShowConfirm(false)} type="close" />
               </div>
               <p className="text">确认清空当前播放列表</p>
-              <p>
-                <span
-                  className="sure"
-                  onClick={() => {
-                    onClear();
-                    setShowConfirm(false);
-                  }}
-                >
-                  清空
-                </span>
+              <p
+                className="sure"
+                onClick={() => {
+                  onClear();
+                  setShowConfirm(false);
+                }}
+              >
+                清空
               </p>
             </div>
           )}
