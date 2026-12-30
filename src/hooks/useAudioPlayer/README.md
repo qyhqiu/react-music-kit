@@ -60,7 +60,7 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 ### 播放列表业务操作
 
-`addToPlaylist`、`addSongsAndPlay`、`switchToPlaylistSong`、`removeFromPlaylist`、`clearPlaylist` 等操作与底层 store action 是同一批函数。
+`addToPlaylist`、`addSongsAndPlay`、`switchToPlaylistSong`、`removeFromPlaylist`、`clearPlaylist`、`insertToPlaylist`、`movePlaylistSong`、`replacePlaylist` 等操作与底层 store action 是同一批函数。
 
 <code src="./demo/playlist-actions.tsx"></code>
 
@@ -296,29 +296,32 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 
 `IPlayerActions` 继承 `IPlaylistActions`（来自 [`player-state.ts`](../../types/player/player-state.ts)）并复用底层 `mute` / `unmute`：
 
-| 方法                               | 说明                                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mute` / `unmute`                  | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                                                                           |
-| `onPlay` / `onPause`               | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`）                                                           |
-| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                                                                                  |
-| `onTogglePlay`                     | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                                                                            |
-| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）                                                                         |
-| `onSeek(seconds)`                  | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）                                                                         |
-| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                                                                                |
-| `onVolumeChange(v)`                | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                                                                                |
-| `onRateChange(rate)`               | 设置倍速                                                                                                                                                     |
-| `onToggleMute`                     | 静音 / 取消静音 / 切换                                                                                                                                       |
-| `switchToPlaylistSong(song)`       | 播放单曲：不在列表则加入，切换目标，意图置播放                                                                                                               |
-| `removeFromPlaylist(id)`           | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                                                                             |
-| `clearPlaylist()`                  | 清空列表并停止播放                                                                                                                                           |
-| `addToPlaylist(songs)`             | 合并追加歌曲（按 id 去重，引用不变不更新）                                                                                                                   |
-| `addSongsAndPlay(songs)`           | 合并列表并播放传入列表的第一首                                                                                                                               |
-| `getSnapshot()`                    | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）                                                    |
-| `restoreSnapshot(snapshot, opts?)` | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程，进度等 `isReady` 后自动 seek；`opts.autoPlay` 恢复后自动播放、`opts.restoreTime` 是否恢复进度（默认 true） |
+| 方法                                   | 说明                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mute` / `unmute`                      | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                                                                           |
+| `onPlay` / `onPause`                   | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`）                                                           |
+| `playNext` / `playPrev`                | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                                                                                  |
+| `onTogglePlay`                         | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                                                                            |
+| `onSwitchPlayMode`                     | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）                                                                         |
+| `onSeek(seconds)`                      | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）                                                                         |
+| `onSeekForward` / `onSeekBackward`     | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                                                                                |
+| `onVolumeChange(v)`                    | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                                                                                |
+| `onRateChange(rate)`                   | 设置倍速                                                                                                                                                     |
+| `onToggleMute`                         | 静音 / 取消静音 / 切换                                                                                                                                       |
+| `switchToPlaylistSong(song)`           | 播放单曲：不在列表则加入，切换目标，意图置播放                                                                                                               |
+| `removeFromPlaylist(id)`               | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                                                                             |
+| `clearPlaylist()`                      | 清空列表并停止播放                                                                                                                                           |
+| `addToPlaylist(songs)`                 | 合并追加歌曲（按 id 去重，引用不变不更新）                                                                                                                   |
+| `addSongsAndPlay(songs)`               | 合并列表并播放传入列表的第一首                                                                                                                               |
+| `insertToPlaylist(songs, index)`       | **指定位置插入**（按 id 去重，忽略已存在；index 越界自动 clamp）；不改变播放意图；空列表自动设第一首为当前                                                   |
+| `movePlaylistSong(from, to)`           | **拖拽排序底层原语**：移动列表项位置，不改变当前播放歌曲（拖拽 UI 业务做，kit 给数据操作）                                                                   |
+| `replacePlaylist(songs, keepCurrent?)` | **整体替换**播放列表；`keepCurrent` 默认 true（当前歌曲在新列表则保留，否则回退第一首）；空列表停止并重置意图                                                |
+| `getSnapshot()`                        | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）                                                    |
+| `restoreSnapshot(snapshot, opts?)`     | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程，进度等 `isReady` 后自动 seek；`opts.autoPlay` 恢复后自动播放、`opts.restoreTime` 是否恢复进度（默认 true） |
 
 > 运行时还额外暴露 `ensurePlaying` / `switchByOffset`（类型定义之外，供内部与其他模块使用，不建议业务直接依赖）。
 
-**播放列表操作说明**：这 5 个列表操作的订阅后透传自底层 store action，且**同时注册进控制器**——业务侧可以通过以下任一方式调用，**无需再直接依赖底层 store 方法**：
+**播放列表操作说明**：这 8 个列表操作的订阅后透传自底层 store action，且**同时注册进控制器**——业务侧可以通过以下任一方式调用，**无需再直接依赖底层 store 方法**：
 
 1. `useAudioPlayer` 的返回值（本 Hook 直接使用）；
 2. `usePlayerActions(audioId)`（从 `react-music-kit/hooks` 导入；基于控制器注册中心，可在任意组件中调用，未注册时返回兜底 no-op）；
@@ -334,8 +337,10 @@ import type {
   IAudioActions,
   IAudioConfig,
   IAudioState,
+  PlayerSnapshot,
   PlayMode,
   PlayUrlService,
+  RestoreSnapshotOptions,
   SongItem,
 } from 'react-music-kit';
 
@@ -475,6 +480,12 @@ export interface IPlaylistActions {
   clearPlaylist: () => void;
   addToPlaylist: (songs: SongItem[]) => void;
   addSongsAndPlay: (songs: SongItem[]) => void;
+  /** 在指定位置插入歌曲（按 id 去重，不改变当前播放歌曲；列表空时自动设第一首为当前） */
+  insertToPlaylist: (songs: SongItem[], index: number) => void;
+  /** 拖拽排序原语：移动列表项位置，不改变当前播放歌曲 */
+  movePlaylistSong: (fromIndex: number, toIndex: number) => void;
+  /** 整体替换播放列表；keepCurrent 默认 true，尝试保留当前歌曲 */
+  replacePlaylist: (songs: SongItem[], keepCurrent?: boolean) => void;
 }
 
 export interface IPlayerActions
@@ -496,7 +507,15 @@ export interface IPlayerActions
 }
 
 export interface IPlayerReturnProps
-  extends IPlayerState, IPlayerActions, IPlaylistActions {}
+  extends IPlayerState, IPlayerActions, IPlaylistActions {
+  /** 导出播放状态快照（进度记忆 / 跨端同步用；持久化由业务负责） */
+  getSnapshot: () => PlayerSnapshot;
+  /** 恢复快照（Partial 合并；恢复歌曲走正常加载流程，进度等 isReady 后自动 seek） */
+  restoreSnapshot: (
+    snapshot: Partial<PlayerSnapshot>,
+    opts?: RestoreSnapshotOptions,
+  ) => void;
+}
 ```
 
 > `useAudioPlayer` 从 `react-music-kit/hooks` 导入；以上类型从 `react-music-kit` 导入。
@@ -621,12 +640,12 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 3. 播放结束与播放模式（[useEndedHandler.ts](effects/useEndedHandler.ts)）
 
-| 模式              | 播完行为                                       | 实现                                             |
-| ----------------- | ---------------------------------------------- | ------------------------------------------------ |
-| `single` 单曲循环 | 自动从头循环                                   | 音频层 `loop = true`（`ended` 事件根本不会触发） |
-| `loop` 列表循环   | 接下一首，末首回到第一首                       | `(index + 1) % length`                           |
-| `order` 顺序播放  | 接下一首；**最后一首播完停止**（意图置为暂停） | 末首直接 `pause() + setIsPlaying(false)`         |
-| `random` 随机播放 | 随机下一首（避开当前首；单曲列表则重播）       | `do/while` 随机取索引                            |
+| 模式              | 播完行为                                                                                           | 实现                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `single` 单曲循环 | 自动从头循环                                                                                       | 音频层 `loop = true`（`ended` 事件根本不会触发）                                |
+| `loop` 列表循环   | 接下一首，末首回到第一首                                                                           | `(index + 1) % length`                                                          |
+| `order` 顺序播放  | 接下一首；**最后一首播完停止**（意图置为暂停）                                                     | 末首直接 `pause() + setIsPlaying(false)`                                        |
+| `random` 随机播放 | 洗牌队列推进下一首（**一轮内每首歌各播一次、不重复**；单曲列表则重播；轮末自动重新洗牌开启新一轮） | `nextShuffleSongId` 沿 `shuffleOrder` 前进；轮末 `buildNextRoundOrder` 重新洗牌 |
 
 防御性处理：切歌节流窗口内的延迟 `ended` 事件被忽略；意图已切走（`currentPlayingSongId ≠ 已加载歌曲`）的过期 `ended` 事件被忽略。
 
@@ -652,7 +671,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 8. 控制器注册与全局操作（[useControllerRegister.ts](effects/useControllerRegister.ts)）
 
-挂载时把操作方法通过 **Proxy** 按 `audioId` 注册到控制器 store —— 外部拿到的是稳定引用，但每次调用都会转发到**最新**的方法闭包；卸载自动注销（带本次注册的 proxy 做引用校验，不会误删后挂载实例的新注册）。注册的方法包含：`playNext` / `playPrev` / `onTogglePlay` / `onPlay` / `onPause` / `onSwitchPlayMode` / `onSeek` 系列 / `onVolumeChange` / `onRateChange` / `onToggleMute` / `mute` / `unmute` + 5 个列表操作。业务侧配套 [`usePlayerActions(audioId)`](../player/hooks/usePlayerActions.ts) 取用，`useAudioPlayer` 未挂载时返回**兜底空方法**（不会报错，开发环境对被吞掉的调用输出警告）。
+挂载时把操作方法通过 **Proxy** 按 `audioId` 注册到控制器 store —— 外部拿到的是稳定引用，但每次调用都会转发到**最新**的方法闭包；卸载自动注销（带本次注册的 proxy 做引用校验，不会误删后挂载实例的新注册）。注册的方法包含：`playNext` / `playPrev` / `onTogglePlay` / `onPlay` / `onPause` / `onSwitchPlayMode` / `onSeek` 系列 / `onVolumeChange` / `onRateChange` / `onToggleMute` / `mute` / `unmute` + 8 个列表操作。业务侧配套 [`usePlayerActions(audioId)`](../player/hooks/usePlayerActions.ts) 取用，`useAudioPlayer` 未挂载时返回**兜底空方法**（不会报错，开发环境对被吞掉的调用输出警告）。
 
 #### 9. 空列表边界处理（[useResetOnEmpty.ts](effects/useResetOnEmpty.ts)）
 

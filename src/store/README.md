@@ -99,19 +99,22 @@ React 订阅 Hook 位于 [`hooks/player/hooks/usePlayerStore.ts`](../hooks/playe
 
 `PlayerActions` = `IntentActions` + `IPlaylistActions`（类型定义见 [`player/types.ts`](player/types.ts) 与 [`types/player/player-state.ts`](../types/player/player-state.ts)）：
 
-| 动作                          | 说明                                                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `setIsPlaying(v)`             | 写播放意图                                                                                                         |
-| `setPlayMode(mode)`           | 切换播放模式                                                                                                       |
-| `setCurrentPlayingSongId(id)` | 指定当前歌曲（`useAudioPlayer` 对账后自动加载）                                                                    |
-| `setVolume(v)`                | 写音量（持久化；由 `useAudioPlayer` 的 `useVolumeSync` 在 audio → store 方向调用）                                 |
-| `switchToPlaylistSong(song)`  | 播放单曲：不在列表则加入，切换目标 ID，意图置为播放                                                                |
-| `removeFromPlaylist(id)`      | 移除单曲；移除的是当前歌曲时**自动接位**（原下一首，末尾回绕到第一首；列表空则停止）                               |
-| `clearPlaylist()`             | 清空列表并停止播放                                                                                                 |
-| `addToPlaylist(songs)`        | 合并追加（Map 按 id 去重，全部重复时不更新引用）；无有效当前歌曲时自动选中列表第一首（用于预加载，不改变播放意图） |
-| `addSongsAndPlay(songs)`      | 合并列表并播放传入列表的第一首                                                                                     |
+| 动作                            | 说明                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `setIsPlaying(v)`               | 写播放意图                                                                                                         |
+| `setPlayMode(mode)`             | 切换播放模式                                                                                                       |
+| `setCurrentPlayingSongId(id)`   | 指定当前歌曲（`useAudioPlayer` 对账后自动加载）                                                                    |
+| `setVolume(v)`                  | 写音量（持久化；由 `useAudioPlayer` 的 `useVolumeSync` 在 audio → store 方向调用）                                 |
+| `switchToPlaylistSong(song)`    | 播放单曲：不在列表则加入，切换目标 ID，意图置为播放                                                                |
+| `removeFromPlaylist(id)`        | 移除单曲；移除的是当前歌曲时**自动接位**（原下一首，末尾回绕到第一首；列表空则停止）                               |
+| `clearPlaylist()`               | 清空列表并停止播放                                                                                                 |
+| `addToPlaylist(songs)`          | 合并追加（Map 按 id 去重，全部重复时不更新引用）；无有效当前歌曲时自动选中列表第一首（用于预加载，不改变播放意图） |
+| `addSongsAndPlay(songs)`        | 合并列表并播放传入列表的第一首                                                                                     |
+| `insertToPlaylist(songs, i)`    | 指定位置插入（按 id 去重，不改变当前播放歌曲；列表空时自动设第一首为当前）                                         |
+| `movePlaylistSong(from, to)`    | 拖拽排序原语：移动列表项位置，不改变当前播放歌曲                                                                   |
+| `replacePlaylist(songs, keep?)` | 整体替换播放列表；keepCurrent 默认 true，尝试保留当前歌曲                                                          |
 
-> **业务层推荐出口**：5 个列表操作在 `useAudioPlayer` 返回值、`usePlayerActions(audioId)` 中同样暴露（与 store action 是同一批函数），不必直接依赖底层 store 方法；`usePlayerStore` 的 selector 类型为 `PlayerState`，不含 action，意图 setters 通常通过 `useAudioPlayer` 的 `onPlay` / `onPause` / `onTogglePlay` 等封装间接触发（非 React 场景可用 `getOrCreatePlayerStore().getState()` 直接调用）。
+> **业务层推荐出口**：8 个列表操作在 `useAudioPlayer` 返回值、`usePlayerActions(audioId)` 中同样暴露（与 store action 是同一批函数），不必直接依赖底层 store 方法；`usePlayerStore` 的 selector 类型为 `PlayerState`，不含 action，意图 setters 通常通过 `useAudioPlayer` 的 `onPlay` / `onPause` / `onTogglePlay` 等封装间接触发（非 React 场景可用 `getOrCreatePlayerStore().getState()` 直接调用）。
 
 #### 持久化（[player/persist.ts](player/persist.ts)）
 
