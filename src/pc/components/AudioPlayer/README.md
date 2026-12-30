@@ -65,6 +65,12 @@ mobile: false
 
 > 使用 `renderItem` 时，列表项根元素需添加 `data-song-id={item.id}`，否则切歌自动定位不会生效。
 
+### 全能力示例（主题 / EQ / 可视化 / 歌词 / 历史 / 淡入淡出）
+
+一个 demo 覆盖全部 behaviors 与配套能力：暗色主题切换（data-theme）、EQ 预设、七种频谱形态、三种歌词组件 + manualScroll 手动滚动、播放历史（played 入库 + 最近播放）、淡入淡出开关与曲线切换：
+
+<code src="./demo/behaviors.tsx"></code>
+
 ### 队列操作（拖拽排序 / 插入 / 替换 / 打乱）
 
 `movePlaylistSong`（拖拽排序底层原语）、`insertToPlaylist`、`replacePlaylist` 通过 `usePlayerActions(audioId)` 调用（与 store action 同源）；随机队列展示用 `selectShuffleOrder` selector 订阅；拖拽 UI 业务实现，kit 只给数据操作——此处用「上移 / 下移」按钮简化演示：
