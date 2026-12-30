@@ -73,7 +73,7 @@ mobile: false
 | `offsetY`         | 对齐方式：`true`（默认）居中；`false` 贴顶；数字为相对中心的像素偏移（负值向上）；早期行受顶部钳制，到中线后才真正滚动 | `boolean \| number`             | `true`  |
 | `offsetMs`        | 歌词整体时间偏移校准（毫秒）：显示时间 = 行时间 + `offsetMs`；行定位按 `currentTimeMs - offsetMs` 查找                 | `number`                        | `0`     |
 | `manualScroll`    | 手动滚动定位条：`true` / 配置对象开启，`false` 关闭；`{ enabled, showTime, showPlayButton }` 可逐项开关                | `boolean \| ManualScrollConfig` | `false` |
-| `onSeek`          | 点击定位条播放按钮的回调（毫秒，已含 `offsetMs` 校准），用于 seek 音频                                                 | `(timeMs: number) => void`      | -       |
+| `onSeek`          | 点击定位条播放按钮的回调（**秒**，已含 `offsetMs` 校准），可直接对接 `usePlayerActions` 的 `onSeek`                    | `(timeSeconds: number) => void` | -       |
 | `bscrollOptions`  | BScroll 配置覆盖；注意依赖 `probeType >= 3` 做手动预览与编程滚动判定，覆盖低于 3 会被保底回 3                          | `BScrollOptions`                | -       |
 
 ### 类型定义
@@ -97,7 +97,7 @@ export interface YrcProps {
   /** 手动滚动定位条配置，默认关闭 */
   manualScroll?: boolean | ManualScrollConfig;
   /** 定位条播放按钮 seek 回调 */
-  onSeek?: (timeMs: number) => void;
+  onSeek?: (timeSeconds: number) => void;
   /** BScroll 配置覆盖 */
   bscrollOptions?: BScrollOptions;
 }
@@ -181,7 +181,7 @@ CSS 变量一览：
 - **BScroll 生命周期**：首次有歌词时 rAF 等待 DOM 提交后创建实例（`probeType: 3`、`click: true`；PC 端默认开启 `mouseWheel`，移动端默认 `bounce` 回弹；`bscrollOptions` 可覆盖，但 `probeType < 3` 会被保底回 3）；切歌（`lyric` 变化）时只调 `refresh()` 不销毁重建，滚动位置显式归零；容器尺寸变化由 `ResizeObserver` 自动 refresh；卸载时 destroy 并清理全部计时器
 - **自动滚动**：行号变化且当前行 `>= scrollStartLine` 时，按 `offsetY` 计算目标 y 并 `scrollTo(0, targetY, 300)` 以 300ms 动画滚动；`scrollStartLine` 只控制「触发时机」，偏移位置完全由 `offsetY` 决定
 - **用户滚动 vs 程序滚动**：`programScrolling` 标记区分滚动来源——自动滚动触发的 `scroll` 事件被忽略，用户滚动才进入暂停流程
-- **手动定位条（仅 `manualScroll` 开启）**：用户滚动时二分查找离容器中线最近的行，在中线显示定位条（时间 + 播放按钮，仅行号变化才 setState）；点击播放按钮回调 `onSeek(startTime + offsetMs)` 并立即滚到该行；停止操作 2s（`PREVIEW_HIDE_DELAY`）后定位条隐藏
+- **手动定位条（仅 `manualScroll` 开启）**：用户滚动时二分查找离容器中线最近的行，在中线显示定位条（时间 + 播放按钮，仅行号变化才 setState）；点击播放按钮回调 `onSeek((startTime + offsetMs) / 1000)`（**秒**）并立即滚到该行；停止操作 2s（`PREVIEW_HIDE_DELAY`）后定位条隐藏
 - **恢复自动跟随**：用户滚动时清除恢复计时器；停止操作 **2s**（`RESUME_DELAY`）后恢复自动滚动并滚回当前行
 - **seek 检测**：时间倒退超过 200ms 或跳变超过 1500ms 视为 seek——立即取消用户滚动状态与预览、按新行号定位（无动画）
 - **兜底清除标记**：目标位置与当前位置相同时 BScroll 不触发 `scrollEnd`，用程序滚动时长 + 100ms 兜底清除 `programScrolling`

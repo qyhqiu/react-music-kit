@@ -74,8 +74,8 @@ export interface UseLyricScrollOptions {
    * - 初始从容器顶部开始，当前行到达中线后才开始滚动并居中
    */
   manualScroll?: boolean | ManualScrollConfig;
-  /** 点击定位条播放按钮 seek 回调（音频时间，已含 offsetMs 校准） */
-  onSeek?: (timeMs: number) => void;
+  /** 点击定位条播放按钮 seek 回调（音频时间，**秒**，已含 offsetMs 校准；可直接对接 usePlayerActions 的 onSeek） */
+  onSeek?: (timeSeconds: number) => void;
   /**
    * BScroll 配置覆盖。
    * 注意：hook 依赖 probeType >= 3 的实时 scroll 事件做手动滚动预览与
@@ -204,7 +204,7 @@ export function useLyricScroll({
     if (!manualEnabledRef.current) return 0;
 
     const cached = metricsRef.current.inset;
-    if (cached != null) return cached;
+    if (cached !== null) return cached;
 
     let v = 0;
     const contentEl = lyricLineRef.current?.parentElement;
@@ -768,7 +768,8 @@ export function useLyricScroll({
     setCurrentLineNum(p.lineNum);
     scrollToLineRef.current(p.lineNum, false);
 
-    onSeekRef.current?.(item.startTime + offsetMsRef.current);
+    // 统一口径：对外 onSeek 使用秒（与 usePlayerActions.onSeek 一致）
+    onSeekRef.current?.((item.startTime + offsetMsRef.current) / 1000);
   }, [hidePreview]);
 
   return {

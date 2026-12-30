@@ -42,7 +42,8 @@ export interface YrcProps {
   /** 手动滚动定位条配置，默认关闭 */
   manualScroll?: boolean | ManualScrollConfig;
   /** 定位条播放按钮 seek 回调 */
-  onSeek?: (timeMs: number) => void;
+  /** 点击定位条播放按钮 seek 回调（音频时间，秒，已含 offsetMs 校准） */
+  onSeek?: (timeSeconds: number) => void;
   /** BScroll 配置覆盖 */
   bscrollOptions?: BScrollOptions;
 }
@@ -133,7 +134,7 @@ export const Yrc = ({
   });
 
   const previewItem = previewLineNum >= 0 ? list[previewLineNum] : null;
-  const barVisible = manualEnabled && !!previewItem && previewTop != null;
+  const barVisible = manualEnabled && !!previewItem && previewTop !== null;
 
   if (!list.length) {
     return (
@@ -169,7 +170,7 @@ export const Yrc = ({
         </div>
       </div>
 
-      {barVisible && previewTop != null && (
+      {barVisible && previewTop !== null && (
         <div className="lyric-seek-bar" style={{ top: previewTop }}>
           {showTime && (
             <span className="lyric-seek-time">
