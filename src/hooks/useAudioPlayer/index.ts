@@ -136,6 +136,9 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     clearPlaylist,
     switchToPlaylistSong,
     removeFromPlaylist,
+    insertToPlaylist,
+    movePlaylistSong,
+    replacePlaylist,
   } = playerStore.getState();
 
   const { batchUpdate } = getOrCreatePlayerPhysicalStore(audioId).getState();
@@ -736,6 +739,9 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     clearPlaylist,
     switchToPlaylistSong,
     removeFromPlaylist,
+    insertToPlaylist,
+    movePlaylistSong,
+    replacePlaylist,
   };
 
   useControllerRegister(
@@ -802,5 +808,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     clearPlaylist,
     switchToPlaylistSong,
     removeFromPlaylist,
+    insertToPlaylist,
+    movePlaylistSong,
+    replacePlaylist,
   };
 };

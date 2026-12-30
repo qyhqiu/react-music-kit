@@ -21,7 +21,8 @@ const fallbackActions = new Proxy({} as IPlayerActions, {
       return undefined;
     }
 
-    return (..._args: unknown[]) => {
+    return (...args: unknown[]) => {
+      void args;
       warnIgnored(String(prop));
       return Promise.resolve();
     };
@@ -35,7 +36,8 @@ const fallbackActions = new Proxy({} as IPlayerActions, {
  * - 播放控制: onTogglePlay, playNext, playPrev, onSeek, onSeekForward, onSeekBackward, onSwitchPlayMode
  * - 音量/倍速: onVolumeChange, onRateChange, onToggleMute
  * - 底层方法: mute, unmute
- * - 列表操作: switchToPlaylistSong, removeFromPlaylist, clearPlaylist, addToPlaylist, addSongsAndPlay
+ * - 列表操作: switchToPlaylistSong, removeFromPlaylist, clearPlaylist, addToPlaylist, addSongsAndPlay,
+  insertToPlaylist, movePlaylistSong, replacePlaylist
  *
  * @param audioId 可选，指定播放器实例 ID。不传则自动从 Context 获取。
  *
