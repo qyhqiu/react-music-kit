@@ -19,7 +19,7 @@ mobile: false
 - 需要**播放历史流水**（每次达标播放一条）或**最近播放**（按歌曲去重的视图）时使用；
 - **接播放器事件入库**：`useAudioPlayer` 的 `'played'` 事件（默认达标阈值 min(30s, 时长×30%)，可经 `behaviors.history` 配置）触发后调用 `addRecord` 即可；
 - **账号隔离**：实例按 `namespace + storageKey`（一般 namespace 传 userId、key 按账号拼）隔离——同一账号下不同 storageKey 为相互独立的历史数据；切换账号自动清理旧实例（flush + 取消订阅）并按新 key 重新 hydrate，不串数据；登出传 `namespace: null`；
-- **平台无关持久化**：kit 不内置 localStorage 等平台存储，由业务注入 `HistoryStorage` 适配（Web localStorage / 小程序 wx / RN AsyncStorage），不传则纯内存；
+- **Kit无关持久化**：kit 不内置 localStorage 等平台存储，由业务注入 `HistoryStorage` 适配（Web localStorage / 小程序 wx / RN AsyncStorage），不传则纯内存；
 - **不暴露 store**：业务统一通过本 Hook 的返回值读写，底层 store 实例 / 持久化生命周期为内部实现。
 
 ## 代码演示

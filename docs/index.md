@@ -35,6 +35,15 @@ features:
   - title: 淡入淡出与跨域降级
     emoji: 🎚️
     description: Web Audio GainNode 播放/暂停/切歌淡入淡出，与频谱共存；CORS 不满足自动降级、已建图切坏源自动重建媒体元素，绝不静音
+  - title: 均衡器（EQ）
+    emoji: 🎛️
+    description: 三段快捷 + 任意频段参数式 + 内置六套预设，共享 Web Audio 链路动态插拔，增益平滑无爆音
+  - title: 主题与暗色模式
+    emoji: 🎨
+    description: 三级 CSS 变量体系（调色板/语义层/组件层），内置 data-theme="dark" 暗色主题，业务换肤只覆盖语义层变量
+  - title: 播放历史与进度记忆
+    emoji: 🕘
+    description: useHistory 流水 + 最近播放（次数/累计时长），played 事件自动入库、Kit无关持久化；getSnapshot/restoreSnapshot 进度记忆与跨端同步
   - title: 网络恢复与预加载
     emoji: 📶
     description: 断网自动续播 + 取链指数退避重试；下一首 URL 预取 LRU 缓存与 metadata/range 媒体预取，切歌命中免取链
