@@ -113,9 +113,12 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 ### service 与 AbortSignal（取链服务写法）
 
-`service` 的第二参数 `options: { signal?: AbortSignal }` 用于**切歌 / 卸载时取消进行中的请求**（`useLoadSong` / `usePreloadNext` 内部创建 `AbortController` 并透传）。三种常见写法：
+`service` 的第二参数 `options: { signal?: AbortSignal }` 用于**切歌 / 卸载时取消进行中的请求**（`useLoadSong` / `usePreloadNext` 内部创建 `AbortController` 并透传）。
 
-**方式一：底层请求支持取消（fetch / axios 等）——直接透传 signal**
+**唯一硬约束：取消要 `throw`，不要 `return null`。**
+kit 内部用 `isAbortError` 识别取消（兼容原生 `AbortError`、axios `CanceledError` / `ERR_CANCELED`），取消路径不重试、不报错、不停止播放；若把取消 catch 成 `return null`，会被当成「无播放地址」进入失败路径（停止播放 + `onLoadError`）。
+
+**方式一：底层请求支持取消（fetch 等）——直接透传 signal**
 
 ```ts
 const fetchUrl: PlayUrlService = async (song, options) => {
@@ -125,53 +128,90 @@ const fetchUrl: PlayUrlService = async (song, options) => {
     signal: options?.signal,
   });
 
-  if (!res.ok) return null;
+  if (!res.ok) return null; // 真正无地址：return null（不重试，直接失败）
 
   const data = await res.json();
   return data?.url ?? null;
 };
 ```
 
-**方式二：内部封装支持 `{ signal }`——透传给请求层，AbortError 不要吞掉**
+被取消时 `fetch` 抛 `AbortError`，不用处理，原样冒泡给 kit 即可。
+
+**方式二：内部封装支持 `{ signal }`——透传即可，取消不要吞**
 
 ```ts
 const fetchUrl: PlayUrlService = async (song, options) => {
   if (!song?.id) return null;
 
-  const signal = options?.signal;
-
-  // 切歌/卸载时已经取消，不再发请求
-  if (signal?.aborted) {
-    throw new DOMException('Aborted', 'AbortError');
-  }
-
   try {
     // getSongPlayUrl 支持 { signal } 时直接透传
-    const res = await getSongPlayUrl(song.id, { signal });
+    const res = await getSongPlayUrl(song.id, { signal: options?.signal });
 
     if (typeof res === 'string') return res;
 
     const maybe = res as any;
     return maybe?.data?.url ?? maybe?.url ?? null;
   } catch (error) {
-    // 不要吞掉 AbortError：useLoadSong 据此判定为竞态取消，
-    // 不重试、不报错（重试只针对真正的网络/接口错误）
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw error;
-    }
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
+    // 取消：原样抛出，kit 的 isAbortError 会识别（不重试、不报错）。
+    // 注意：不要 return null——会被当成「无播放地址」进入失败路径。
+    if (options?.signal?.aborted) throw error;
 
-    // 其他网络/接口错误：
-    // - 返回 null：视为「无地址」，不重试，直接失败
-    // - rethrow：进入重试逻辑（默认 3 次、指数退避）
-    return null;
+    // 其他网络/接口错误按业务约定二选一：
+    // - throw error：进入重试逻辑（默认 3 次、指数退避）
+    // - return null：视为「无地址」，不重试，直接失败
+    throw error;
   }
 };
 ```
 
-**方式三：底层 SDK 完全不支持取消——发起前检查 aborted 即可**
+> 不需要手写 `error instanceof DOMException && error.name === 'AbortError'` 判断，也不需要把取消错误转成 `DOMException`——原样 `throw` 即可，axios / fetch / 自定义封装的取消形态 kit 都能识别。
+
+**方式三：axios（v1.x / 0.22+ 原生支持 `signal`）**
+
+```ts
+import axios from 'axios';
+
+const fetchUrl: PlayUrlService = async (song, options) => {
+  if (!song?.id) return null;
+
+  const res = await axios.get<{ url?: string }>(`/api/song/${song.id}/url`, {
+    signal: options?.signal,
+  });
+
+  return res.data?.url ?? null;
+};
+```
+
+axios 取消会抛 `CanceledError`（`code: 'ERR_CANCELED'`），**原样冒泡即可**，kit 会识别为取消。注意两点：
+
+- 不要 `catch (e) { if (axios.isCancel(e)) return null; }` —— 取消被吞成 `null` 会走失败路径；
+- `config.timeout` 触发的是 `ECONNABORTED`（不是取消），按普通网络错误处理（重试或 `return null`）。
+
+若项目使用 axios < 0.22（仅 `CancelToken`），做一次桥接并在 `finally` 移除监听：
+
+```ts
+const fetchUrl: PlayUrlService = async (song, options) => {
+  if (!song?.id) return null;
+
+  const signal = options?.signal;
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+
+  const source = axios.CancelToken.source();
+  const onAbort = () => source.cancel('Aborted');
+  signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    const res = await axios.get(`/api/song/${song.id}/url`, {
+      cancelToken: source.token,
+    });
+    return res.data?.url ?? null;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+  }
+};
+```
+
+**方式四：底层 SDK 完全不支持取消——发起前检查 `aborted` 即可**
 
 ```ts
 const fetchUrl: PlayUrlService = async (song, options) => {
@@ -188,11 +228,16 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 };
 ```
 
-**语义约定**：
+---
 
-- 切歌 / 卸载会 `abort()` 当前请求；抛出 `AbortError`（或 `signal.aborted`）会被识别为**竞态取消**，不重试、不报错、不触发 `onLoadError`；
-- 返回 `null` / `undefined` 视为「无地址」→ 暂停并停止播放意图，不重试；
-- 抛出其他异常 → 进入 `behaviors.network.loadRetry` 重试（默认 3 次、指数退避），耗尽后触发 `onEvent` 的 `error` 事件与 `onLoadError`。
+**小结**
+
+| 场景                    | 写法                                          | 取消时                                   |
+| ----------------------- | --------------------------------------------- | ---------------------------------------- |
+| fetch / axios ≥ 0.22    | 透传 `options.signal`                         | 原样冒泡，不处理                         |
+| 内部封装支持 signal     | 透传，取消 rethrow                            | 不要 `return null`                       |
+| 老 axios（CancelToken） | 桥接 signal → cancelToken，`finally` 移除监听 | 原样冒泡                                 |
+| SDK 不支持取消          | 前置检查 `signal.aborted`                     | 抛 `AbortError`（或交给 token 竞态丢弃） |
 
 ## API
 

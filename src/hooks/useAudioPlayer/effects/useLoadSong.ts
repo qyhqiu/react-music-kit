@@ -71,6 +71,17 @@ export interface UseLoadSongInternalDeps {
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
+/** 结构判断取消错误：兼容原生 AbortError、axios CanceledError / ERR_CANCELED，不依赖 axios */
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { name?: unknown; code?: unknown };
+  return (
+    e.name === 'AbortError' ||
+    e.name === 'CanceledError' ||
+    e.code === 'ERR_CANCELED'
+  );
+}
+
 export function useLoadSong(
   config: UseLoadSongConfig,
   deps: UseLoadSongInternalDeps,
@@ -247,11 +258,8 @@ export function useLoadSong(
             setAudioSrc(url, latestIntent);
             return true;
           } catch (error) {
-            // 主动取消不重试
-            if (
-              isStale() ||
-              (error instanceof DOMException && error.name === 'AbortError')
-            ) {
+            // 主动取消不重试：isStale 兜外部 signal 取消；isAbortError 兜内部取消/跨 realm/axios
+            if (isStale() || isAbortError(error)) {
               return false;
             }
 
