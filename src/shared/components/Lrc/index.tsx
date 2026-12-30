@@ -149,7 +149,7 @@ export const Lrc = ({
         <div className="lyric-seek-bar" style={{ top: previewTop }}>
           {showTime && (
             <span className="lyric-seek-time">
-              {formatSeconds((previewItem.startTime + offsetMs) / 1000)}
+              {formatSeconds(((previewItem.startTime ?? 0) + offsetMs) / 1000)}
             </span>
           )}
 
