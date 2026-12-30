@@ -59,7 +59,7 @@ export const ProgressSlider: React.FC<ProgressSliderProps> = ({
           percent={bufferedPercent}
           className={classNames('progress-slider-buffer')}
           style={{
-            '--fill-color': 'var(---musit-kit-slider-buffer)',
+            '--fill-color': 'var(--music-kit-slider-buffer)',
             '--track-width': '4px',
           }}
         />

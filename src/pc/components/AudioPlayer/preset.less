@@ -7,7 +7,7 @@
   position: relative;
   max-width: 1640px;
   margin: 0 auto;
-  background-color: #fff;
+  background-color: var(--music-kit-bg, #fff);
 
   .flex-c {
     display: flex;
@@ -26,6 +26,10 @@
     margin-bottom: 11px;
   }
 
+  .flex-c.middle {
+    color: var(--music-kit-text, #333);
+  }
+
   .flex-c.middle .play-toggle {
     margin: 0 31px;
     text-align: center;
@@ -34,7 +38,7 @@
 
   .flex-c.right {
     flex-shrink: 0;
-    color: var(--music-kit-color-gray-7, #666);
+    color: var(--music-kit-text, #333);
     max-width: 460px;
 
     .music-kit-play-list-control {

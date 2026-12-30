@@ -27,21 +27,31 @@
 
   --karaoke-text-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
 
+  --karaoke-bg: #0b0c15;
+  --karaoke-glow-primary: rgba(0, 136, 255, 0.15);
+  --karaoke-glow-accent: rgba(168, 85, 247, 0.15);
+  --karaoke-text: #ffffff;
+  --karaoke-text-muted: rgba(255, 255, 255, 0.5);
+  --karaoke-highlight: #00e5ff;
+  --karaoke-fill-from: rgba(0, 229, 255, 0.8);
+  --karaoke-fill-to: rgba(0, 136, 255, 0.9);
+  --karaoke-next-text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+
   margin: 0 auto;
   overflow: hidden;
   position: relative;
   background:
     radial-gradient(
       circle at 20% 50%,
-      rgba(0, 136, 255, 0.15),
+      var(--karaoke-glow-primary),
       transparent 50%
     ),
     radial-gradient(
       circle at 80% 50%,
-      rgba(168, 85, 247, 0.15),
+      var(--karaoke-glow-accent),
       transparent 50%
     ),
-    #0b0c15;
+    var(--karaoke-bg);
   padding: var(--karaoke-padding-y) var(--karaoke-padding-x);
   display: flex;
   flex-direction: column;
@@ -128,8 +138,8 @@
 
     background: linear-gradient(
       90deg,
-      rgba(0, 229, 255, 0.8),
-      rgba(0, 136, 255, 0.9)
+      var(--karaoke-fill-from),
+      var(--karaoke-fill-to)
     );
     box-shadow: var(--karaoke-fill-glow);
     transition: transform 0.05s linear;
@@ -139,7 +149,7 @@
     position: relative;
     font-size: var(--karaoke-current-font-size);
     font-weight: 900;
-    color: #ffffff;
+    color: var(--karaoke-text);
     letter-spacing: var(--karaoke-letter-spacing);
     text-shadow: var(--karaoke-text-shadow);
 
@@ -148,7 +158,7 @@
       position: absolute;
       top: 0;
       left: 0;
-      color: #00e5ff;
+      color: var(--karaoke-highlight);
       clip-path: inset(0 calc(100% - var(--progress, 0) * 100%) 0 0);
       will-change: clip-path;
       pointer-events: none;
@@ -159,9 +169,9 @@
   .next-text {
     font-size: var(--karaoke-next-font-size);
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--karaoke-text-muted);
     letter-spacing: var(--karaoke-letter-spacing);
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    text-shadow: var(--karaoke-next-text-shadow);
   }
 
   /* 进度条火苗 */
@@ -212,7 +222,7 @@
     --karaoke-bar-margin-bottom: 8px;
 
     --karaoke-current-font-size: 13px;
-    --karaoke-next-font-size: 12px;
+    --karaoke-next-font-size: var(--music-kit-font-size-sm, 12px);
     --karaoke-letter-spacing: 0.5px;
 
     --karaoke-spark-scale: 0.55;

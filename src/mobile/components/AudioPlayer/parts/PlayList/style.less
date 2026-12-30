@@ -42,7 +42,7 @@
   }
 
   .no-list {
-    color: var(--music-kit-color-gray-7, #666);
+    color: var(--music-kit-text-secondary, #666);
   }
 
   &-scroll {
@@ -94,7 +94,7 @@
           display: flex;
 
           &.active {
-            background-color: rgba(0, 0, 0, 0.35);
+            background-color: var(--music-kit-mask, rgba(0, 0, 0, 0.35));
           }
         }
       }
@@ -111,7 +111,7 @@
           white-space: nowrap;
           text-overflow: ellipsis;
           font-size: 14px;
-          color: var(--music-kit-color-gray-10, #333);
+          color: var(--music-kit-text, #333);
 
           span {
             cursor: pointer;
@@ -127,16 +127,16 @@
           white-space: nowrap;
           text-overflow: ellipsis;
           font-size: 12px;
-          color: var(--music-kit-color-gray-7, #666);
+          color: var(--music-kit-text-secondary, #666);
 
           a {
-            color: var(--music-kit-color-gray-7, #666);
+            color: var(--music-kit-text-secondary, #666);
           }
         }
       }
 
       &.active-cur {
-        background-color: var(--music-kit-color-gray-2, #fafafa);
+        background-color: var(--music-kit-bg-secondary, #fafafa);
       }
     }
 
@@ -150,10 +150,10 @@
     text-align: center;
 
     p {
-      color: var(--music-kit-color-gray-7, #666);
+      color: var(--music-kit-text-secondary, #666);
       line-height: 24px;
       .link-text {
-        color: #296294;
+        color: var(--music-kit-link, #296294);
       }
     }
   }
@@ -175,7 +175,7 @@
 
   .text {
     margin-top: 31px;
-    color: var(--music-kit-color-gray-7, #666);
+    color: var(--music-kit-text-secondary, #666);
     font-weight: 300;
     font-size: 16px;
     line-height: 22px;
@@ -195,6 +195,6 @@
     background: var(--music-kit-button-primary, #e61723);
     border-radius: 23px;
     cursor: pointer;
-    color: var(--music-kit-color-gray-4, #f0f0f0);
+    color: var(--music-kit-border, #f0f0f0);
   }
 }

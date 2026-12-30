@@ -1,19 +1,29 @@
 .music-kit-lyric-lrc-container {
-  --music-kit-lyric-height: 429px;
-  --music-kit-lyric-width: 100%;
-  --music-kit-lyric-line-height: 24px;
-  --music-kit-lyric-font-size: 16px;
+  --lyric-height: 429px;
+  --lyric-width: 100%;
+  --lyric-line-height: 24px;
+  --lyric-font-size: var(--music-kit-font-size-lg, 16px);
+
+  /* 当前行/已唱部分高亮色：默认跟随全局语义层 --music-kit-text（暗色主题自动适配） */
+  --lyric-active-color: var(--music-kit-text);
+
+  /* 未高亮行文字颜色：默认跟随语义层 --music-kit-text-secondary */
+  --lyric-text-color: var(--music-kit-text-secondary);
+
+  /* 定位条时间颜色：默认跟随语义层 --music-kit-text-tertiary */
+  --lyric-seek-time-color: var(--music-kit-text-tertiary);
+
+  /* 定位条分隔线颜色：默认跟随语义层 --music-kit-border */
+  --lyric-seek-divider-color: var(--music-kit-border);
 
   /* 前后占位 = (容器高 - 行高) / 2，保证首行/末行都能滚到容器中心 */
-  --music-kit-lyric-inset: calc(
-    (var(--music-kit-lyric-height) - var(--music-kit-lyric-line-height)) / 2
-  );
+  --lyric-inset: calc((var(--lyric-height) - var(--lyric-line-height)) / 2);
 
   position: relative;
-  height: var(--music-kit-lyric-height);
-  width: var(--music-kit-lyric-width);
-  color: var(--music-kit-color-gray-7, #666);
-  line-height: var(--music-kit-lyric-line-height);
+  height: var(--lyric-height);
+  width: var(--lyric-width);
+  color: var(--lyric-text-color);
+  line-height: var(--lyric-line-height);
 
   .music-kit-lyric-scroll {
     position: absolute;
@@ -39,7 +49,7 @@
     &::before,
     &::after {
       display: block;
-      height: var(--music-kit-lyric-inset);
+      height: var(--lyric-inset);
       content: '';
       pointer-events: none;
     }
@@ -51,11 +61,12 @@
 
   .lyric-line {
     margin: 0;
-    font-size: var(--music-kit-lyric-font-size, 16px);
+    font-size: var(--lyric-font-size);
     white-space: pre-wrap;
+    color: var(--lyric-text-color);
 
     &.active {
-      color: var(--music-kit-lyric-active-color, #333);
+      color: var(--lyric-active-color);
       font-weight: bolder;
     }
   }
@@ -80,8 +91,8 @@
       position: relative;
       flex-shrink: 0;
       width: 44px;
-      font-size: 14px;
-      color: var(--music-kit-color-gray-6, #999);
+      font-size: var(--music-kit-font-size-md, 14px);
+      color: var(--lyric-seek-time-color);
       font-variant-numeric: tabular-nums;
       user-select: none;
 
@@ -92,7 +103,7 @@
         content: '';
         height: 1px;
         width: 20px;
-        background-color: var(--music-kit-color-gray-4, #f0f0f0);
+        background-color: var(--lyric-seek-divider-color);
       }
     }
 
@@ -116,7 +127,7 @@
         content: '';
         height: 1px;
         width: 20px;
-        background-color: var(--music-kit-color-gray-4, #f0f0f0);
+        background-color: var(--lyric-seek-divider-color);
       }
     }
   }
@@ -127,7 +138,7 @@
     align-items: center;
 
     .empty-lyric__text {
-      font-size: 14px;
+      font-size: var(--music-kit-font-size-md, 14px);
       opacity: 0.8;
     }
     .empty-lyric__subtitle {

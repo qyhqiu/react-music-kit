@@ -68,7 +68,7 @@ mobile: false
 | `lyric`           | YRC 歌词原文（须带逐字时间轴）；变化时重置高亮与滚动状态（切歌场景直接换值即可）                                       | `string \| undefined`           | `""`    |
 | `currentTimeMs`   | 高精度播放时间（毫秒），用于定位当前行与逐字进度；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入         | `number`                        | `0`     |
 | `className`       | 追加到滚动容器的类名；可通过类选择器覆盖 CSS 变量做样式定制（见「样式定制」）                                          | `string`                        | `""`    |
-| `style`           | 行内样式，可传 CSS 变量做尺寸 / 颜色微调（如 `--music-kit-lyric-height`，见「样式定制」）                              | `React.CSSProperties`           | -       |
+| `style`           | 行内样式，可传 CSS 变量做尺寸 / 颜色微调（如 `--lyric-height`，见「样式定制」）                                        | `React.CSSProperties`           | -       |
 | `scrollStartLine` | 从第几行（0-based）开始触发自动滚动。**只控制触发时机**，不控制目标行在屏幕上的偏移位置（偏移交给 `offsetY`）          | `number`                        | `0`     |
 | `offsetY`         | 对齐方式：`true`（默认）居中；`false` 贴顶；数字为相对中心的像素偏移（负值向上）；早期行受顶部钳制，到中线后才真正滚动 | `boolean \| number`             | `true`  |
 | `offsetMs`        | 歌词整体时间偏移校准（毫秒）：显示时间 = 行时间 + `offsetMs`；行定位按 `currentTimeMs - offsetMs` 查找                 | `number`                        | `0`     |
@@ -121,10 +121,10 @@ export interface ManualScrollConfig {
 
 ```css | pure
 .my-yrc {
-  --music-kit-lyric-height: 320px;
-  --music-kit-lyric-line-height: 20px;
-  --music-kit-lyric-active-color: #1677ff;
-  --music-kit-lyric-font-size: 16px;
+  --lyric-height: 320px;
+  --lyric-line-height: 20px;
+  --lyric-active-color: #1677ff;
+  --lyric-font-size: 16px;
 }
 ```
 
@@ -136,8 +136,8 @@ export interface ManualScrollConfig {
   currentTimeMs={currentTimeMs}
   style={
     {
-      '--music-kit-lyric-height': '320px',
-      '--music-kit-lyric-active-color': '#1677ff',
+      '--lyric-height': '320px',
+      '--lyric-active-color': '#1677ff',
     } as React.CSSProperties
   }
 />
@@ -145,20 +145,22 @@ export interface ManualScrollConfig {
 
 CSS 变量一览：
 
-| 变量                             | 默认值         | 说明                                                        |
-| -------------------------------- | -------------- | ----------------------------------------------------------- |
-| `--music-kit-lyric-height`       | `429px`        | 歌词容器高度（滚动可视区高度）                              |
-| `--music-kit-lyric-font-size`    | `16px`         | 歌词字号                                                    |
-| `--music-kit-lyric-width`        | `100%`         | 歌词容器宽度                                                |
-| `--music-kit-lyric-line-height`  | `24px`         | 歌词行高（`--music-kit-lyric-inset` 随之推导）              |
-| `--music-kit-lyric-inset`        | 自动推导       | 前后占位高度（只读，由容器高与行高计算）                    |
-| `--music-kit-lyric-active-color` | `#333`         | 已唱部分的扫光颜色（`::after` 叠层文字色）                  |
-| `--music-kit-color-gray-7`       | `#666`         | 未唱部分的歌词文字颜色                                      |
-| `--music-kit-color-gray-6`       | `#999`         | 定位条行时间颜色                                            |
-| `--music-kit-color-gray-4`       | `#f0f0f0`      | 定位条分隔线颜色                                            |
-| `--progress`（内部）             | 组件按进度写入 | 每个字的扫光进度 0~1，驱动 `clip-path` 裁切；不建议手工覆盖 |
+| 变量                         | 默认值                                | 说明                                                        |
+| ---------------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| `--lyric-height`             | `429px`                               | 歌词容器高度（滚动可视区高度）                              |
+| `--lyric-font-size`          | `var(--music-kit-font-size-lg, 16px)` | 歌词字号                                                    |
+| `--lyric-width`              | `100%`                                | 歌词容器宽度                                                |
+| `--lyric-line-height`        | `24px`                                | 歌词行高（`--lyric-inset` 随之推导）                        |
+| `--lyric-inset`              | 自动推导                              | 前后占位高度（只读，由容器高与行高计算）                    |
+| `--lyric-active-color`       | `var(--music-kit-text)`               | 已唱部分的扫光颜色（`::after` 叠层文字色）                  |
+| `--lyric-text-color`         | `var(--music-kit-text-secondary)`     | 未唱部分的歌词文字颜色                                      |
+| `--lyric-seek-time-color`    | `var(--music-kit-text-tertiary)`      | 定位条行时间颜色                                            |
+| `--lyric-seek-divider-color` | `var(--music-kit-border)`             | 定位条分隔线颜色                                            |
+| `--progress`（内部）         | 组件按进度写入                        | 每个字的扫光进度 0~1，驱动 `clip-path` 裁切；不建议手工覆盖 |
 
-> `manualScroll` 关闭时容器顶部无占位空档（首行贴顶、到中线后居中跟随）；开启时启用 contentInset 占位模型（首 / 末行也能滚到容器中心、初始滚动无空档），两种模式下 `--music-kit-lyric-inset` 的消费行为不同。逐字扫光通过 `::after` 叠层（`data-text` 原文）+ `clip-path` 裁切实现，过渡 0.08s 线性。
+> **全局主题联动**：颜色变量默认引用全局语义层（[variables.less](../../styles/variables.less) 的 `--music-kit-text` / `--music-kit-text-secondary` / `--music-kit-text-tertiary` / `--music-kit-border` / `--music-kit-font-size-*`）——全局换肤（含内置暗色主题 `[data-theme="dark"]`）只需覆盖语义层，歌词组件自动跟随；组件级颜色变量（`--lyric-active-color` / `--lyric-text-color` / `--lyric-seek-time-color` / `--lyric-seek-divider-color`）仍可单独覆盖做单组件微调。
+
+> `manualScroll` 关闭时容器顶部无占位空档（首行贴顶、到中线后居中跟随）；开启时启用 contentInset 占位模型（首 / 末行也能滚到容器中心、初始滚动无空档），两种模式下 `--lyric-inset` 的消费行为不同。逐字扫光通过 `::after` 叠层（`data-text` 原文）+ `clip-path` 裁切实现，过渡 0.08s 线性。
 
 ## 说明
 

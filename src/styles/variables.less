@@ -1,5 +1,13 @@
+/* ==========================================================================
+ * 主题变量体系（三级）：
+ * 1. 调色板层 `--music-kit-color-*`：基础色，业务一般不需要直接改；
+ * 2. 语义层 `--music-kit-*`：业务主题定制入口——换肤只覆盖这一层
+ *    （或挂 `data-theme="dark"` 使用内置暗色主题，见文末）；
+ * 3. 组件层（如 `--lyric-*` / `--karaoke-*`）：单个组件微调。
+ * ========================================================================== */
 :root {
-  --music-kit-color-gray-1: #ffffff;
+  /* ===== 调色板：灰阶 ===== */
+  --music-kit-color-gray-1: #fff;
   --music-kit-color-gray-2: #fafafa;
   --music-kit-color-gray-3: #f5f5f5;
   --music-kit-color-gray-4: #f0f0f0;
@@ -10,6 +18,7 @@
   --music-kit-color-gray-9: #434343;
   --music-kit-color-gray-10: #333;
 
+  /* ===== 调色板：主色（红） ===== */
   --music-kit-color-red-1: #fff1f0;
   --music-kit-color-red-2: #ffccc7;
   --music-kit-color-red-3: #ffa39e;
@@ -17,18 +26,77 @@
   --music-kit-color-red-5: #ff4d4f;
   --music-kit-color-red-6: #f5222d;
   --music-kit-color-red-7: #cf1322;
-  --music-ki-colort-red-8: #a8071a;
+  --music-kit-color-red-8: #a8071a;
   --music-kit-color-red-9: #820014;
   --music-kit-color-red-10: #5c0011;
 
+  /* ===== 语义层：颜色 ===== */
+  --music-kit-primary: var(--music-kit-color-red-6);
+  --music-kit-primary-hover: var(--music-kit-color-red-5);
+
+  /* 面板 / 容器背景 */
+  --music-kit-bg: #fff;
+
+  /* 次级背景（hover 行、斑马纹等） */
+  --music-kit-bg-secondary: var(--music-kit-color-gray-2);
+
+  /* 主文本（歌名、标题） */
+  --music-kit-text: var(--music-kit-color-gray-10);
+
+  /* 次要文本（歌手、时长） */
+  --music-kit-text-secondary: var(--music-kit-color-gray-7);
+
+  /* 弱文本（占位、辅助） */
+  --music-kit-text-tertiary: var(--music-kit-color-gray-6);
+
+  /* 边框 / 分割线 */
+  --music-kit-border: var(--music-kit-color-gray-4);
+
+  /* 链接色（歌单出处等） */
+  --music-kit-link: #296294;
+
+  /* 遮罩（拖拽置灰等） */
+  --music-kit-mask: rgba(0, 0, 0, 20%);
+
+  /* 浮层面板阴影（播放列表弹层等） */
+  --music-kit-shadow-panel: 0 4px 20px 0 rgb(65 67 70 / 8%);
+
+  /* ===== 语义层：圆角 ===== */
+  --music-kit-radius-sm: 4px;
+  --music-kit-radius-md: 8px;
+  --music-kit-radius-lg: 23px;
+
+  /* ===== 语义层：字号 ===== */
+  --music-kit-font-size-sm: 12px;
+  --music-kit-font-size-md: 14px;
+  --music-kit-font-size-lg: 16px;
+
+  /* ===== 控件 / 组件语义（沿用既有定义，统一归口语义层） ===== */
   --music-kit-slider-handle: var(--music-kit-color-red-7);
   --music-kit-slider-track: var(--music-kit-color-red-7);
-  --music-kit-slider-handle-hover: rgba(255, 87, 31, 0.218);
-  ---musit-kit-slider-buffer: rgba(0, 0, 0, 0.09);
+  --music-kit-slider-handle-hover: rgba(255, 87, 31, 21.8%);
+  --music-kit-slider-buffer: rgba(0, 0, 0, 9%);
+  --music-kit-slider-rail: rgba(0, 0, 0, 0.04);
+  --music-kit-button-primary: var(--music-kit-primary);
+  --music-kit-button-primary-hover: var(--music-kit-primary-hover);
+  --music-kit-wave-background: var(--music-kit-primary);
+}
 
-  --music-kit-button-primary: var(--music-kit-color-red-6);
-  --music-kit-wave-background: var(--music-kit-color-red-6);
-  --music-kit-button-primary-hover: var(--music-kit-color-red-5);
-
-  --music-kit-lyric-active-color: var(--music-kit-color-gray-10);
+/* ==========================================================================
+ * 暗色主题：在容器（html / body / 任意根节点）上挂 data-theme="dark" 即可；
+ * 业务自定义主题同理——覆盖下面任意变量即可（优先级按 CSS 选择器自然决定）。
+ * ========================================================================== */
+[data-theme='dark'] {
+  --music-kit-bg: #1f1f1f;
+  --music-kit-bg-secondary: #2a2a2a;
+  --music-kit-text: #e8e8e8;
+  --music-kit-text-secondary: #b3b3b3;
+  --music-kit-text-tertiary: #8a8a8a;
+  --music-kit-border: #3a3a3a;
+  --music-kit-link: #6cb2ff;
+  --music-kit-mask: rgba(0, 0, 0, 40%);
+  --music-kit-shadow-panel: 0 4px 20px 0 rgb(0 0 0 / 40%);
+  --music-kit-slider-handle-hover: rgba(255, 87, 31, 32%);
+  --music-kit-slider-buffer: rgba(255, 255, 255, 12%);
+  --music-kit-slider-rail: rgba(255, 255, 255, 0.08);
 }

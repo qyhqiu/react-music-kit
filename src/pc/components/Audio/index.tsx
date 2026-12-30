@@ -161,7 +161,7 @@ const AudioRoot: React.FC<AudioProps> = ({
     return (
       <AudioContext.Provider value={ctxValue}>
         <div
-          className={classNames('audio-preset-container', className)}
+          className={classNames('music-kit-audio-preset-container', className)}
           style={style}
         >
           {children}
@@ -185,7 +185,7 @@ const AudioRoot: React.FC<AudioProps> = ({
   return (
     <AudioContext.Provider value={ctxValue}>
       <div
-        className={classNames('audio-preset-container', className)}
+        className={classNames('music-kit-audio-preset-container', className)}
         style={style}
       >
         {renderPreset(type)}

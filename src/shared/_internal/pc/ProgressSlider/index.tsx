@@ -54,7 +54,7 @@ export const ProgressSlider: React.FC<ProgressSliderProps> = ({
           percent={bufferedPercent}
           showInfo={false}
           size={['100%', 3]}
-          strokeColor="var(---musit-kit-slider-buffer)"
+          strokeColor="var(--music-kit-slider-buffer)"
           railColor="rgba(0, 0, 0, 0.04)"
           className={classNames('progress-slider-buffer')}
         />

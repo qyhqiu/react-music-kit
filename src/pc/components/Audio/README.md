@@ -337,6 +337,20 @@ AudioContext.Provider value = {
 5. **与底层能力衔接**：`AudioVisualizer` 可消费 `useAudioContext().audioEl` 做频谱；需要播放列表 / 播放模式 / 取播放地址能力的场景请用 [AudioPlayer](../AudioPlayer/README.md)。
 6. **低频 UI 或回调式集成**：通过 `onTimeUpdate` 回调与外部系统联动；
 
+### 样式定制（CSS 变量 / 主题联动）
+
+颜色、圆角、字号已收拢到全局 CSS 变量（[variables.less](../../styles/variables.less)），三级体系：
+
+| 层级       | 前缀                        | 用途                                                                     |
+| ---------- | --------------------------- | ------------------------------------------------------------------------ |
+| 调色板     | `--music-kit-color-*`       | 基础色，业务一般不需要直接改                                             |
+| **语义层** | `--music-kit-*`             | **主题定制入口**（primary / bg / text / border / radius / font-size 等） |
+| 组件层     | `--lyric-*` / `--karaoke-*` | 歌词类组件微调                                                           |
+
+- **内置暗色主题**：根节点挂 `data-theme="dark"` 即生效（如 `<html data-theme="dark">`）；
+- **业务换肤**：覆盖语义层变量即可，本组件（如禁用态颜色引用 `--music-kit-text-secondary`）自动跟随；
+- 完整说明见 [AudioPlayer 主题定制](../../pc/components/AudioPlayer/README.md)（`Audio` 与 `AudioPlayer` 共用同一套变量体系）。
+
 ### 注意事项
 
 - **每个 `Audio` 实例一个音频元素**：内部调用 `useAudio`，每次挂载都会创建一个独立的 `<audio>`；卸载即销毁，不要在高频挂载的列表项中滥用。

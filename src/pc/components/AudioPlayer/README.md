@@ -457,6 +457,39 @@ AudioPlayerContext value = { audioId: "sidebar" }
 5. **全局控制**：在任意组件用 `usePlayerActions("audioId")` 控制指定实例，无需依赖组件树。
 6. **歌词 / 频谱联动**：把 `usePlayerPhysicalStore((s) => s.audioEl)` 交给 [AudioVisualizer](../../shared/components/AudioVisualizer/README.md)，或把 `usePlaybackTimeStore` 的时间传给 [Lrc](../../shared/components/Lrc/README.md) / [Yrc](../../shared/components/Yrc/README.md) / [KaraokeLyric](../../shared/components/KaraokeLyric/README.md)。
 
+### 主题定制（CSS 变量 / 暗色模式）
+
+所有颜色、圆角、字号均已收拢到 CSS 变量（[variables.less](../../../styles/variables.less)），分三级：
+
+| 层级       | 前缀                        | 用途                                                                   |
+| ---------- | --------------------------- | ---------------------------------------------------------------------- |
+| 调色板     | `--music-kit-color-*`       | 基础色（灰阶 / 主色），业务一般不需要直接改                            |
+| **语义层** | `--music-kit-*`             | **主题定制入口**：primary / bg / text / border / radius / font-size 等 |
+| 组件层     | `--lyric-*` / `--karaoke-*` | 单个组件微调（Lrc / Yrc / KaraokeLyric）                               |
+
+**内置暗色主题**：在任意根节点挂 `data-theme="dark"` 即生效（`<html data-theme="dark">` 或局部容器均可）：
+
+```tsx | pure
+<html data-theme="dark">
+  <AudioPlayer ... />
+</html>
+```
+
+**业务自定义主题**：只需覆盖语义层变量（挂在自己的类 / `:root` 上均可，CSS 优先级自然决定）：
+
+```css
+.my-theme {
+  --music-kit-primary: #1677ff;
+  --music-kit-bg: #ffffff;
+  --music-kit-text: #1f2329;
+  --music-kit-text-secondary: #646a73;
+  --music-kit-radius-lg: 12px;
+  --music-kit-font-size-lg: 18px;
+}
+```
+
+KTV 歌词（`KaraokeLyric`）自成一系（深色舞台风），覆盖 `--karaoke-bg` / `--karaoke-text` / `--karaoke-highlight` 等组件变量换色；Lrc / Yrc 通过 `--lyric-active-color` 等变量定制。
+
 ### 注意事项
 
 - **`service` 必填**：未提供时无法取到播放地址，`useAudioPlayer` 会暂停并停止播放意图。
