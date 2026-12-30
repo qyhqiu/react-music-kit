@@ -62,6 +62,7 @@ export const PlayListControlRoot: React.FC<PlayListButtonProps> = ({
           borderTopLeftRadius: '8px',
           borderTopRightRadius: '8px',
           minHeight: '40vh',
+          background: 'var(--music-kit-bg, #fff)',
         }}
       >
         {injectedContent}

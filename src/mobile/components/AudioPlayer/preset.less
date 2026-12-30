@@ -8,10 +8,12 @@
   left: 0;
   right: 0;
   width: 100%;
-  padding: 0 24px;
   box-sizing: border-box;
+  background-color: var(--music-kit-bg, #fff);
+  color: var(--music-kit-text, #333);
 }
 .music-kit-mobile-audio-player-preset-container.m-default-preset-container {
+  padding: 12px 24px 0;
   .flex-c {
     display: flex;
     align-items: center;
@@ -74,7 +76,9 @@
     display: flex;
     justify-content: space-between;
     flex-direction: row;
-    border-radius: 4px;
+    border-radius: var(--music-kit-radius-sm, 4px);
+    padding: 8px 12px;
+    background-color: var(--music-kit-bg-secondary, #fafafa);
     box-sizing: border-box;
 
     .flex-c {

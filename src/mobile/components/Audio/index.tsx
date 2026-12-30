@@ -17,7 +17,6 @@ import { AudioProgressPreset } from './presets/ProgressPreset';
 
 import '../../../styles/variables.less';
 import './index.less';
-import './preset.less';
 
 const AudioRoot: React.FC<AudioProps> = ({
   src,
@@ -160,10 +159,7 @@ const AudioRoot: React.FC<AudioProps> = ({
     return (
       <AudioContext.Provider value={ctxValue}>
         <div
-          className={classNames(
-            'music-kit-mobile-audio-preset-container',
-            className,
-          )}
+          className={classNames('music-kit-mobile-audio-root', className)}
           style={style}
         >
           {children}
@@ -185,10 +181,7 @@ const AudioRoot: React.FC<AudioProps> = ({
   return (
     <AudioContext.Provider value={ctxValue}>
       <div
-        className={classNames(
-          'music-kit-mobile-audio-preset-container',
-          className,
-        )}
+        className={classNames('music-kit-mobile-audio-root', className)}
         style={style}
       >
         {renderPreset(type)}
