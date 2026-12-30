@@ -1,4 +1,7 @@
-import type { FadeController, FadeCurve } from '../../../types';
+import type {
+  FadeController,
+  FadeCurve,
+} from '../../../types/media/media-fade';
 import {
   getAudioContext,
   getOrCreateGraph,

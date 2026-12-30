@@ -2,13 +2,13 @@ import { type Dispatch, type SetStateAction } from 'react';
 
 import type {
   BufferedRange,
-  FadeController,
   MediaErrorReason,
   SourceAdapter,
   SourceAdapterContext,
   SourceAdapterHandle,
   SourceType,
 } from '../../../types';
+import type { FadeController } from '../../../types/media/media-fade';
 import { isDebug } from '../../../utils/const';
 import {
   hasWebAudioGraph,

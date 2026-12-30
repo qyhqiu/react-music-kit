@@ -69,10 +69,8 @@ export default function Demo() {
         <Yrc
           lyric={lyric}
           currentTimeMs={currentTimeMs}
-          onSeek={(time) => {
-            console.log('time-', time / 1000);
-            onSeek(time / 1000);
-          }}
+          // onSeek 统一秒口径：可直接透传 usePlayerActions 的 onSeek
+          onSeek={onSeek}
           manualScroll
         />
       </div>

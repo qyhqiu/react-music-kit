@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useRef } from 'react';
-import type { FadeController, SourceAdapterHandle } from '../../../types';
+import type { SourceAdapterHandle } from '../../../types';
+import type { FadeController } from '../../../types/media/media-fade';
 import { LIVE_SEEKABLE_MIN_SPAN_S } from '../constants';
 import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
 import { clamp01, normalizeRate } from '../utils/media';

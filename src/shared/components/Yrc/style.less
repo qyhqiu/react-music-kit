@@ -13,8 +13,8 @@
   /* 定位条时间颜色：默认跟随语义层 --music-kit-text-tertiary */
   --lyric-seek-time-color: var(--music-kit-text-tertiary);
 
-  /* 定位条分隔线颜色：默认跟随语义层 --music-kit-border */
-  --lyric-seek-divider-color: var(--music-kit-border);
+  /* 定位条分隔线颜色：默认跟随语义层 --music-kit-text-tertiary */
+  --lyric-seek-divider-color: var(--music-kit-text-tertiary);
 
   /* 前后占位 = (容器高 - 行高) / 2，让首行/末行也能滚到容器中心 */
   --lyric-inset: calc((var(--lyric-height) - var(--lyric-line-height)) / 2);
@@ -129,8 +129,13 @@
         left: 100%;
         content: '';
         height: 1px;
-        width: 20px;
-        background-color: var(--lyric-seek-divider-color);
+        width: 26px;
+        background: linear-gradient(
+          90deg,
+          var(--lyric-seek-divider-color) 0%,
+          transparent 100%
+        );
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 4%);
       }
     }
 
@@ -153,8 +158,13 @@
         position: absolute;
         content: '';
         height: 1px;
-        width: 20px;
-        background-color: var(--lyric-seek-divider-color);
+        width: 26px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          var(--lyric-seek-divider-color) 100%
+        );
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 4%);
       }
     }
   }
