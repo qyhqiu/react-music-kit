@@ -35,6 +35,8 @@ import type {
   IPlayerProps,
   IPlayerReturnProps,
   MediaEvent,
+  PlayerSnapshot,
+  RestoreSnapshotOptions,
   SongItem,
 } from '../../types';
 import { useAudio } from '../useAudio';
@@ -305,6 +307,93 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   const pendingResumeRef = useRef<{ songId: number; time: number } | null>(
     null,
+  );
+
+  // ===== 快照读写（进度记忆 / 恢复上次播放 / 跨端同步；持久化由业务负责） =====
+  const getSnapshot = useCallback((): PlayerSnapshot => {
+    const state = playerStore.getState();
+    return {
+      playList: state.playList,
+      currentSongId: state.currentPlayingSongId,
+      playMode: state.playMode,
+      currentTime: audioEl?.currentTime ?? 0,
+      volume,
+      muted,
+      playbackRate,
+      shuffleOrder: state.shuffleOrder,
+      shuffleIndex: state.shuffleIndex,
+    };
+  }, [playerStore, audioEl, volume, muted, playbackRate]);
+
+  const restoreSnapshot = useCallback(
+    (snapshot: Partial<PlayerSnapshot>, opts?: RestoreSnapshotOptions) => {
+      const { autoPlay = false, restoreTime = true } = opts ?? {};
+
+      // 1. 列表替换（addToPlaylist 在无有效当前歌曲时自动选中第一首）
+      if (snapshot.playList) {
+        clearPlaylist();
+        addToPlaylist(snapshot.playList);
+      }
+
+      // 2. 定位歌曲：currentSong 变化 → 走正常 loadSong 流程（fade/切源/预加载自动）
+      if (snapshot.currentSongId !== undefined) {
+        setCurrentPlayingSongId(snapshot.currentSongId);
+      }
+
+      // 3. 播放模式 + 洗牌恢复（随机模式完整恢复播放顺序）
+      if (snapshot.playMode !== undefined) {
+        const state = playerStore.getState();
+        state.setPlayMode(snapshot.playMode);
+        if (snapshot.playMode === 'random' && snapshot.shuffleOrder) {
+          state.restoreShuffle(
+            snapshot.shuffleOrder,
+            snapshot.shuffleIndex ?? -1,
+          );
+        }
+      }
+
+      // 4. 进度：挂 pending，isReady 后由现有 effect 自动 seek（网络慢也正确恢复）
+      if (
+        restoreTime &&
+        snapshot.currentTime !== undefined &&
+        snapshot.currentTime > 0 &&
+        snapshot.currentSongId !== undefined &&
+        snapshot.currentSongId !== null
+      ) {
+        pendingResumeRef.current = {
+          songId: snapshot.currentSongId,
+          time: snapshot.currentTime,
+        };
+      }
+
+      // 5. 音量 / 静音 / 倍速
+      if (snapshot.volume !== undefined) {
+        setVolume(snapshot.volume);
+      }
+      if (snapshot.muted !== undefined) {
+        if (snapshot.muted) mute();
+        else unmute();
+      }
+      if (snapshot.playbackRate !== undefined) {
+        setPlaybackRate(snapshot.playbackRate);
+      }
+
+      // 6. 自动播放（useIntentAlign 接管意图对齐）
+      if (autoPlay) {
+        setIsPlaying(true);
+      }
+    },
+    [
+      clearPlaylist,
+      addToPlaylist,
+      setCurrentPlayingSongId,
+      playerStore,
+      setVolume,
+      mute,
+      unmute,
+      setPlaybackRate,
+      setIsPlaying,
+    ],
   );
 
   const handleLoadError = useCallback(
@@ -681,6 +770,8 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
 
   return {
     audioEl,
+    getSnapshot,
+    restoreSnapshot,
     playList,
     duration,
     playing,

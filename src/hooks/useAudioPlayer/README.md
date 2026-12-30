@@ -105,6 +105,12 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 <code src="./demo/interruption.tsx"></code>
 
+### 快照：进度记忆 / 恢复上次播放
+
+`getSnapshot` / `restoreSnapshot` 提供原子读写；持久化（存储 key、介质、保存时机、账号隔离）全在业务侧——此处用 localStorage 演示：卸载时保存、挂载时恢复（`restoreTime` 默认恢复进度，`autoPlay` 默认不自动播放）：
+
+<code src="./demo/snapshot.tsx"></code>
+
 ### service 与 AbortSignal（取链服务写法）
 
 `service` 的第二参数 `options: { signal?: AbortSignal }` 用于**切歌 / 卸载时取消进行中的请求**（`useLoadSong` / `usePreloadNext` 内部创建 `AbortController` 并透传）。三种常见写法：
@@ -245,23 +251,25 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 
 `IPlayerActions` 继承 `IPlaylistActions`（来自 [`player-state.ts`](../../types/player/player-state.ts)）并复用底层 `mute` / `unmute`：
 
-| 方法                               | 说明                                                                                               |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `mute` / `unmute`                  | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                 |
-| `onPlay` / `onPause`               | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`） |
-| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                        |
-| `onTogglePlay`                     | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                  |
-| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）               |
-| `onSeek(seconds)`                  | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）               |
-| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                      |
-| `onVolumeChange(v)`                | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                      |
-| `onRateChange(rate)`               | 设置倍速                                                                                           |
-| `onToggleMute`                     | 静音 / 取消静音 / 切换                                                                             |
-| `switchToPlaylistSong(song)`       | 播放单曲：不在列表则加入，切换目标，意图置播放                                                     |
-| `removeFromPlaylist(id)`           | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                   |
-| `clearPlaylist()`                  | 清空列表并停止播放                                                                                 |
-| `addToPlaylist(songs)`             | 合并追加歌曲（按 id 去重，引用不变不更新）                                                         |
-| `addSongsAndPlay(songs)`           | 合并列表并播放传入列表的第一首                                                                     |
+| 方法                               | 说明                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mute` / `unmute`                  | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                                                                           |
+| `onPlay` / `onPause`               | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`）                                                           |
+| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                                                                                  |
+| `onTogglePlay`                     | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                                                                            |
+| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）                                                                         |
+| `onSeek(seconds)`                  | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）                                                                         |
+| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                                                                                |
+| `onVolumeChange(v)`                | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                                                                                |
+| `onRateChange(rate)`               | 设置倍速                                                                                                                                                     |
+| `onToggleMute`                     | 静音 / 取消静音 / 切换                                                                                                                                       |
+| `switchToPlaylistSong(song)`       | 播放单曲：不在列表则加入，切换目标，意图置播放                                                                                                               |
+| `removeFromPlaylist(id)`           | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                                                                             |
+| `clearPlaylist()`                  | 清空列表并停止播放                                                                                                                                           |
+| `addToPlaylist(songs)`             | 合并追加歌曲（按 id 去重，引用不变不更新）                                                                                                                   |
+| `addSongsAndPlay(songs)`           | 合并列表并播放传入列表的第一首                                                                                                                               |
+| `getSnapshot()`                    | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）                                                    |
+| `restoreSnapshot(snapshot, opts?)` | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程，进度等 `isReady` 后自动 seek；`opts.autoPlay` 恢复后自动播放、`opts.restoreTime` 是否恢复进度（默认 true） |
 
 > 运行时还额外暴露 `ensurePlaying` / `switchByOffset`（类型定义之外，供内部与其他模块使用，不建议业务直接依赖）。
 
@@ -474,6 +482,13 @@ export interface IPlayerReturnProps
 | [effects/useControllerRegister.ts](effects/useControllerRegister.ts) | 用 Proxy 把最新操作方法按 audioId 注册到控制器 store                                                                                     |
 | [refs/useLoadRefs.ts](refs/useLoadRefs.ts)                           | 加载竞态 / 节流相关的 ref 集合（token、已加载 / 加载中歌曲 id、切歌时间戳）                                                              |
 | [constants.ts](constants.ts)                                         | 切歌节流窗口、音量同步容差                                                                                                               |
+
+## 说明
+
+### 快照与进度记忆
+
+- **原子读写**：`getSnapshot()` 导出列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序；`restoreSnapshot(snapshot, { autoPlay?, restoreTime? })` Partial 合并恢复——恢复歌曲走正常加载流程（fade/切源/预加载自动），进度挂 `pendingResumeRef` 等 `isReady` 后自动 seek（网络慢也正确恢复），随机模式可完整恢复洗牌顺序；
+- **持久化边界**：存储 key、介质（localStorage/IndexedDB/服务端）、保存时机（卸载/定时/暂停时）、账号隔离全部由业务负责——kit 不内置任何快照持久化，跨端同步即「一端 getSnapshot → 序列化 → 另一端 restoreSnapshot」；
 
 ## 说明
 

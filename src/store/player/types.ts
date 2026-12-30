@@ -52,6 +52,12 @@ export interface IntentActions {
    */
   nextShuffleSongId: (offset: 1 | -1) => number | null;
 
+  /**
+   * 恢复洗牌队列（快照恢复用；order 需完整覆盖当前列表，否则忽略——
+   * 此时 setPlayMode 已生成合法队列）。
+   */
+  restoreShuffle: (order: number[], index: number) => void;
+
   /** 重新生成洗牌队列 */
   regenerateShuffleOrder: (currentSongId?: number | null) => void;
 

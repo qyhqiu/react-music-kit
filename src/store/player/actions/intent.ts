@@ -11,7 +11,7 @@ function isValidPendingOrder(
 ): order is number[] {
   if (!order) return false;
   if (order.length !== list.length) return false;
-  if (currentId != null && order[order.length - 1] !== currentId) {
+  if (currentId !== null && order[order.length - 1] !== currentId) {
     return false;
   }
   const ids = new Set(list.map((s) => s.id));
@@ -20,7 +20,7 @@ function isValidPendingOrder(
 /** 生成下一轮洗牌顺序：把当前曲放到队尾，避免下一轮第一首立即重复当前曲 */
 function buildNextRoundOrder(list: SongItem[], currentId: number | null) {
   const newOrder = shuffleIds(list.map((s) => s.id));
-  if (currentId != null) {
+  if (currentId !== null) {
     const curPos = newOrder.indexOf(currentId);
     if (curPos >= 0 && curPos !== newOrder.length - 1) {
       [newOrder[curPos], newOrder[newOrder.length - 1]] = [
@@ -74,6 +74,20 @@ export const createIntentActions: StateCreator<
   setCurrentPlayingSongId: (currentPlayingSongId) =>
     set({ currentPlayingSongId }),
 
+  /**
+   * 恢复洗牌队列（快照恢复用）：order 需完整覆盖当前列表，否则忽略
+   * （此时 setPlayMode 已生成合法队列）。
+   */
+  restoreShuffle: (order, index) =>
+    set((state) => {
+      if (!isValidShuffleOrder(order, state.playList)) return state;
+      return {
+        shuffleOrder: [...order],
+        shuffleIndex: Math.min(Math.max(index, -1), order.length - 1),
+        pendingNextShuffleOrder: null,
+      };
+    }),
+
   regenerateShuffleOrder: (currentSongId) =>
     set((state) => {
       const targetId = currentSongId ?? state.currentPlayingSongId;
@@ -108,7 +122,7 @@ export const createIntentActions: StateCreator<
     } else {
       order = state.shuffleOrder;
       index = state.shuffleIndex;
-      if (currentId != null) {
+      if (currentId !== null) {
         const curPos = order.indexOf(currentId);
         if (curPos >= 0) index = curPos;
       }
@@ -142,7 +156,7 @@ export const createIntentActions: StateCreator<
     }
 
     const nextId = order[nextIndex];
-    if (nextId == null) return null;
+    if (nextId === undefined) return null;
 
     // 正常推进：清掉可能残留的队尾预测，避免跨状态复用
     set({
@@ -177,7 +191,7 @@ export const createIntentActions: StateCreator<
     } else {
       order = state.shuffleOrder;
       index = state.shuffleIndex;
-      if (currentId != null) {
+      if (currentId !== null) {
         const curPos = order.indexOf(currentId);
         if (curPos >= 0) index = curPos;
       }
