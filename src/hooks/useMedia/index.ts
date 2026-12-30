@@ -9,8 +9,6 @@ import {
 
 import type {
   BufferedRange,
-  EqController,
-  FadeController,
   IMediaPlayerReturnProps,
   IUseMediaOptions,
   MediaElementOf,
@@ -21,6 +19,8 @@ import type {
   SourceType,
 } from '../../types';
 import { EQ_FREQUENCIES, EQ_PRESETS } from '../../types';
+import type { EqController } from '../../types/media/media-eq';
+import type { FadeController } from '../../types/media/media-fade';
 
 import { useControls } from './api/useControls';
 import { usePropSync } from './api/usePropSync';

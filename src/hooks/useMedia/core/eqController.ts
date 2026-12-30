@@ -1,4 +1,4 @@
-import type { EqController } from '../../../types';
+import type { EqController } from '../../../types/media/media-eq';
 import {
   getAudioContext,
   getOrCreateGraph,
