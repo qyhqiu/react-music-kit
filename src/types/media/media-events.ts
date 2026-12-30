@@ -1,4 +1,4 @@
-import type { MediaErrorReason } from './media-basic';
+import type { MediaErrorCategory, MediaErrorReason } from './media-basic';
 
 /** 底层媒体离散生命周期事件（不含高频 timeupdate / progress） */
 export type MediaEvent =
@@ -33,5 +33,9 @@ export type MediaEvent =
   | {
       type: 'error';
       code: MediaErrorReason;
+      /** 错误分类（按类别分支处理，无需解析具体 code） */
+      category: MediaErrorCategory;
+      /** 是否可通过重试 / 换源恢复 */
+      recoverable: boolean;
       message: string;
     };

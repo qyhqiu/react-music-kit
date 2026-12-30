@@ -16,9 +16,21 @@ import {
   registerController,
   unregisterController,
 } from '../../store/controller/core';
-import { getOrCreatePlayerPhysicalStore } from '../../store/physical/core';
-import { getOrCreatePlayerStore } from '../../store/player/core';
-import { getOrCreatePlaybackTimeStore } from '../../store/time/core';
+import {
+  acquirePlayerPhysicalStore,
+  getOrCreatePlayerPhysicalStore,
+  releasePlayerPhysicalStore,
+} from '../../store/physical/core';
+import {
+  acquirePlayerStore,
+  getOrCreatePlayerStore,
+  releasePlayerStore,
+} from '../../store/player/core';
+import {
+  acquirePlaybackTimeStore,
+  getOrCreatePlaybackTimeStore,
+  releasePlaybackTimeStore,
+} from '../../store/time/core';
 import type {
   IPlayerProps,
   IPlayerReturnProps,
@@ -27,6 +39,7 @@ import type {
 } from '../../types';
 import { useAudio } from '../useAudio';
 
+import { classifyMediaError } from '../useMedia/utils/media';
 import { usePlayerActions } from './actions/usePlayerActions';
 import {
   removePreloadCache,
@@ -166,26 +179,19 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
       if (event.type === 'error') {
         console.error(event.message ?? '播放失败，请稍后重试');
 
-        // 仅当确认 URL 本身坏掉（格式 / 内容问题）才清理预加载缓存；
-        // 网络类错误（MEDIA_ERR_NETWORK）保留缓存——离线恢复依赖复用缓存 URL
-        if (
-          event.code === 'MEDIA_ERR_SRC_NOT_SUPPORTED' ||
-          event.code === 'MEDIA_ERR_DECODE'
-        ) {
+        // 仅当 URL 本身坏掉（格式 / 内容）才清理预加载缓存；
+        // 网络类错误保留缓存——离线恢复依赖复用缓存 URL
+        if (event.category === 'source' || event.category === 'decode') {
           const song = currentSongRef.current;
           if (song) {
             removePreloadCache(preloadCacheRef.current, song.id);
           }
         }
 
-        const recoverable =
-          event.code === 'MEDIA_ERR_NETWORK' ||
-          event.code === 'MEDIA_ERR_SRC_NOT_SUPPORTED';
-
         // 错误时立即暂停，不走淡出
         audio.pauseImmediate?.();
 
-        if (recoverable && enableNetworkRecovery) {
+        if (event.recoverable && enableNetworkRecovery) {
           recoveringRef.current = true;
         } else {
           recoveringRef.current = false;
@@ -311,10 +317,13 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
         message === '无播放地址'
           ? 'MEDIA_ERR_SRC_NOT_SUPPORTED'
           : 'MEDIA_ERR_NETWORK';
+      const { category, recoverable } = classifyMediaError(code);
 
       emit({
         type: 'error',
         code,
+        category,
+        recoverable,
         message,
         song,
       });
@@ -647,13 +656,26 @@ export const useAudioPlayer = (props: IPlayerProps): IPlayerReturnProps => {
     unregisterController,
   );
 
+  // 实例生命周期：挂载 acquire（引用计数 +1），卸载先复位内容再 release
+  // ——计数归零时从模块级 Map 删除实例，避免长生命周期页面反复挂载不同
+  // audioId 造成 store 实例泄漏（订阅方 hooks 走 getOrCreate，不计入计数，
+  // 播放器重新挂载会创建新实例，订阅方随渲染自动切换）
   useEffect(() => {
+    acquirePlayerStore(audioId);
+    acquirePlayerPhysicalStore(audioId);
+    acquirePlaybackTimeStore(audioId);
+
     return () => {
+      // 先复位非持久化内容，再释放引用
       getOrCreatePlayerPhysicalStore(audioId).getState().reset();
       getOrCreatePlaybackTimeStore(audioId).getState().reset();
       pendingResumeRef.current = null;
       preloadCacheRef.current.clear();
       preloadingPromisesRef.current.clear();
+
+      releasePlaybackTimeStore(audioId);
+      releasePlayerPhysicalStore(audioId);
+      releasePlayerStore(audioId);
     };
   }, [audioId]);
 

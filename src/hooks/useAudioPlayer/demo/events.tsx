@@ -54,6 +54,20 @@ function formatEvent(event: { type: string; [key: string]: unknown }): string {
       return `${event.type} · ${(event.song as SongItem | null)?.name ?? '-'}`;
     case 'seek':
       return `seek · ${event.time}s · ${(event.song as SongItem | null)?.name ?? '-'}`;
+    case 'buffering':
+      return 'buffering · 缓冲中';
+    case 'bufferingEnd':
+      return 'bufferingEnd · 缓冲结束';
+    case 'ready':
+      return 'ready · 可播放';
+    case 'seeked':
+      return `seeked · ${event.currentTime}s`;
+    case 'rateChange':
+      return `rateChange · ${event.playbackRate}x`;
+    case 'volumeChange':
+      return `volumeChange · ${event.volume}`;
+    case 'durationChange':
+      return `durationChange · ${event.duration}s`;
     case 'error':
       return `error · ${event.code} · ${event.message}`;
     case 'songChange':

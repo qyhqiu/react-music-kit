@@ -88,6 +88,8 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
         emit({
           type: 'error',
           code: event.code,
+          category: event.category,
+          recoverable: event.recoverable,
           message: event.message,
           song: h.currentSong,
         });
@@ -102,11 +104,57 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
         return;
       }
 
-      emit({
-        type: 'media',
-        event,
-        song: h.currentSong,
-      });
+      // 语义化事件：常见媒体状态提升为顶层事件，业务无需解析 media 包装；
+      // emptied / srcchange 等低频内部事件保留在 media 兜底中
+      switch (event.type) {
+        case 'waiting':
+          emit({ type: 'buffering', song: h.currentSong });
+          return;
+        case 'playing':
+          emit({ type: 'bufferingEnd', song: h.currentSong });
+          return;
+        case 'canplay':
+          emit({ type: 'ready', song: h.currentSong });
+          return;
+        case 'seeking':
+          emit({ type: 'seeking', song: h.currentSong });
+          return;
+        case 'seeked':
+          emit({
+            type: 'seeked',
+            currentTime: event.currentTime,
+            song: h.currentSong,
+          });
+          return;
+        case 'ratechange':
+          emit({
+            type: 'rateChange',
+            playbackRate: event.playbackRate,
+            song: h.currentSong,
+          });
+          return;
+        case 'volumechange':
+          emit({
+            type: 'volumeChange',
+            volume: event.volume,
+            muted: event.muted,
+            song: h.currentSong,
+          });
+          return;
+        case 'durationchange':
+          emit({
+            type: 'durationChange',
+            duration: event.duration,
+            isLive: event.isLive,
+            song: h.currentSong,
+          });
+          return;
+        case 'emptied':
+        case 'srcchange':
+        default:
+          emit({ type: 'media', event, song: h.currentSong });
+          return;
+      }
     },
     [emit],
   );

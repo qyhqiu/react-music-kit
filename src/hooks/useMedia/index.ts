@@ -38,7 +38,7 @@ import { createSwitcher } from './core/switchSrc';
 import { useMountedRef } from './refs/useMounted';
 import { applyLatestProps, type LatestMediaProps } from './utils/applyProps';
 import { resolveContainer } from './utils/container';
-import { clamp01, normalizeRate } from './utils/media';
+import { clamp01, classifyMediaError, normalizeRate } from './utils/media';
 import { resolvePreload } from './utils/preload';
 
 /** 三段快捷频段（缺省形态：低音 / 中音 / 高音） */
@@ -213,9 +213,12 @@ export function useMedia<T extends MediaType>({
   // 统一错误出口：原生元素错误与 adapter 错误都走这里
   useEffect(() => {
     onErrorRef.current = (reason, message) => {
+      const { category, recoverable } = classifyMediaError(reason);
       onMediaEventRef.current?.({
         type: 'error',
         code: reason,
+        category,
+        recoverable,
         message,
       });
     };

@@ -191,7 +191,8 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 
 ### 事件
 
-- **`onEvent` 的 `error` 事件**：底层加载 / 解码 / HLS 适配器错误统一通过 `onEvent({ type: "error", code, message, song })` 获取；内部会先打印 + 暂停 + 重置播放意图（可恢复错误且开启网络恢复时保持意图续播），随后触发事件。
+- **`onEvent` 的 `error` 事件**：底层加载 / 解码 / HLS 适配器错误统一通过 `onEvent({ type: "error", code, category, recoverable, message, song })` 获取——`category`（network/source/decode/aborted/unknown）供业务按类别分支，`recoverable` 标记是否可重试/换源恢复；内部会先打印 + 暂停 + 重置播放意图（可恢复错误且开启网络恢复时保持意图续播），随后触发事件。
+- **语义化媒体事件**：`buffering` / `bufferingEnd` / `ready` / `seeking` / `seeked` / `rateChange` / `volumeChange` / `durationChange` 已提升为顶层事件，业务无需解析 `media` 包装（`media` 仅兜底 emptied / srcchange 等低频原始事件）。
 - **`onTimeUpdate(time)`**：底层 `timeupdate` 映射的秒级进度回调。
 - **原生媒体事件**：通过 `usePlayerPhysicalStore(selectAudioEl, audioId)` 或 `usePlayerPhysicalStore((s) => s.audioEl, audioId)` 获取真实 `audioEl` 后，在 `useEffect` 中 `addEventListener`（`play` / `pause` / `ended` / `waiting` / `canplay` / `seeked` 等），并在清理函数里 `removeEventListener`；完整示例见上「结合 Hooks 自定义 UI 与事件」。
 

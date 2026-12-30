@@ -1,4 +1,8 @@
-import type { MediaErrorReason, MediaEvent } from '../media';
+import type {
+  MediaErrorCategory,
+  MediaErrorReason,
+  MediaEvent,
+} from '../media';
 import type { PlayModeConfig } from '../playMode';
 import type { SongItem } from '../song';
 
@@ -14,6 +18,10 @@ export type PlayerEvent =
   | {
       type: 'error';
       code: MediaErrorReason;
+      /** 错误分类（network/source/decode/aborted/unknown，按类别分支处理，无需解析具体 code） */
+      category: MediaErrorCategory;
+      /** 是否可通过重试 / 换源恢复 */
+      recoverable: boolean;
       message: string;
       song: SongItem | null;
     }
@@ -30,11 +38,59 @@ export type PlayerEvent =
     }
   | {
       /**
-       * 底层媒体离散事件（不含高频 timeupdate/progress）。
-       * 不包含 play/pause/ended（已由上层状态生成），error 会映射为顶层 error。
+       * 底层媒体离散事件兜底（语义事件之外的原始事件，如 emptied / srcchange）。
+       * 常见媒体状态已提升为顶层语义事件（buffering / bufferingEnd / ready /
+       * seeking / seeked / rateChange / volumeChange / durationChange），
+       * 业务一般无需解析此包装。
        */
       type: 'media';
       event: MediaEvent;
+      song: SongItem | null;
+    }
+  | {
+      /** 开始缓冲（底层 waiting） */
+      type: 'buffering';
+      song: SongItem | null;
+    }
+  | {
+      /** 缓冲结束、真实出声（底层 playing） */
+      type: 'bufferingEnd';
+      song: SongItem | null;
+    }
+  | {
+      /** 首帧可播（底层 canplay） */
+      type: 'ready';
+      song: SongItem | null;
+    }
+  | {
+      /** 开始 seek（底层 seeking） */
+      type: 'seeking';
+      song: SongItem | null;
+    }
+  | {
+      /** seek 完成（底层 seeked） */
+      type: 'seeked';
+      currentTime: number;
+      song: SongItem | null;
+    }
+  | {
+      /** 倍速变化（底层 ratechange） */
+      type: 'rateChange';
+      playbackRate: number;
+      song: SongItem | null;
+    }
+  | {
+      /** 音量 / 静音变化（底层 volumechange） */
+      type: 'volumeChange';
+      volume: number;
+      muted: boolean;
+      song: SongItem | null;
+    }
+  | {
+      /** 时长 / 直播状态变化（底层 durationchange） */
+      type: 'durationChange';
+      duration: number;
+      isLive: boolean;
       song: SongItem | null;
     }
   | {
