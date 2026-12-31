@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useRef } from 'react';
-import type { SourceAdapterHandle } from '../../../types';
+import type { MediaEvent, SourceAdapterHandle } from '../../../types';
 import type { FadeController } from '../../../types/media/media-fade';
 import { LIVE_SEEKABLE_MIN_SPAN_S } from '../constants';
 import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
@@ -26,6 +26,8 @@ export type ControlsDeps = {
   hasSourceRef: React.RefObject<boolean>;
   currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
   fadeController?: FadeController;
+  /** 媒体事件出口（与 bindEvents 同源）：autoplayBlocked 等内部事件经此上报 */
+  emitMediaEvent: (event: MediaEvent) => void;
   setPlaying: Dispatch<SetStateAction<boolean>>;
   setCurrentTime: Dispatch<SetStateAction<number>>;
   setPlaybackRateState: Dispatch<SetStateAction<number>>;
@@ -43,6 +45,7 @@ export function useControls(deps: ControlsDeps) {
     hasSourceRef,
     currentSourceHandleRef,
     fadeController,
+    emitMediaEvent,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
@@ -97,6 +100,8 @@ export function useControls(deps: ControlsDeps) {
         if (!mountedRef.current) return;
         if (e.name === 'NotAllowedError') {
           console.warn('[Media] 浏览器策略拦截了播放');
+          // 上报给上层：回退播放意图 + 转发业务事件 autoPlayBlocked
+          emitMediaEvent({ type: 'autoPlayBlocked' });
         } else if (e.name !== 'AbortError') {
           console.warn('播放失败', e);
         }

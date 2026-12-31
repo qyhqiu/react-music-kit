@@ -27,6 +27,15 @@ export type PlayerEvent =
     }
   | { type: 'seek'; time: number; song: SongItem | null }
   | {
+      /**
+       * 自动续播被浏览器自动播放策略拦截（无用户手势的 play() 被拒）：
+       * 意图已回退为暂停、进度已恢复——业务可提示用户「点击播放继续」
+       * （埋点/提示统一经 onEvent 监听本事件，restoreSnapshot 无额外回调）。
+       */
+      type: 'autoPlayBlocked';
+      song: SongItem | null;
+    }
+  | {
       type: 'songChange';
       song: SongItem | null;
       prevSong: SongItem | null;

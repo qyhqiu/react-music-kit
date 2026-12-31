@@ -113,6 +113,9 @@ export function usePlayerEvents(deps: UsePlayerEventsDeps) {
         case 'playing':
           emit({ type: 'bufferingEnd', song: h.currentSong });
           return;
+        case 'autoPlayBlocked':
+          emit({ type: 'autoPlayBlocked', song: h.currentSong });
+          return;
         case 'canplay':
           emit({ type: 'ready', song: h.currentSong });
           return;

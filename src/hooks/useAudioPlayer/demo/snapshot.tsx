@@ -112,6 +112,7 @@ export default () => {
         当前：{currentSong?.name ?? '未播放'} · 列表 {playList.length} 首 ·
         {playing ? ' 播放中' : ' 已暂停'}（刷新页面验证进度记忆）
       </div>
+      <div>{JSON.stringify(getSnapshot())}</div>
     </div>
   );
 };

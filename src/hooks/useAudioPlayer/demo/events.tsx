@@ -51,6 +51,7 @@ function formatEvent(event: { type: string; [key: string]: unknown }): string {
     case 'play':
     case 'pause':
     case 'ended':
+    case 'autoPlayBlocked':
       return `${event.type} · ${(event.song as SongItem | null)?.name ?? '-'}`;
     case 'seek':
       return `seek · ${event.time}s · ${(event.song as SongItem | null)?.name ?? '-'}`;

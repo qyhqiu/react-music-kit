@@ -7,6 +7,11 @@ export type MediaEvent =
   | { type: 'ended' }
   | { type: 'waiting' }
   | { type: 'playing' }
+  /**
+   * 浏览器自动播放策略拒绝了无用户手势的 play()（NotAllowedError）。
+   * 上层（useAudioPlayer）收到后回退播放意图并转发业务事件 autoPlayBlocked。
+   */
+  | { type: 'autoPlayBlocked' }
   | { type: 'seeking' }
   | { type: 'seeked'; currentTime: number }
   | { type: 'canplay' }

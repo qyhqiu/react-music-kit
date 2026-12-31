@@ -663,6 +663,7 @@ export function useMedia<T extends MediaType>({
     hasSourceRef,
     currentSourceHandleRef,
     fadeController: fadeControllerRef.current ?? undefined,
+    emitMediaEvent: (event) => onMediaEventRef.current?.(event),
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
