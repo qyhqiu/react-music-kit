@@ -358,7 +358,7 @@ export default () => {
             currentTimeMs={currentTimeMs}
             offsetY={true}
             manualScroll={manualScroll}
-            onSeek={(times) => onSeek(times / 1000)}
+            onSeek={onSeek}
           />
         )}
         {type === 'yrc' && (
@@ -366,7 +366,7 @@ export default () => {
             lyric={yrc}
             currentTimeMs={currentTimeMs}
             offsetY={true}
-            onSeek={(times) => onSeek(times / 1000)}
+            onSeek={onSeek}
             manualScroll={manualScroll}
           />
         )}

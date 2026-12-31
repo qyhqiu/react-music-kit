@@ -122,10 +122,7 @@ export default function Demo() {
         <Lrc
           lyric={lyric}
           currentTimeMs={currentTimeMs}
-          onSeek={(time) => {
-            console.log('time-', time / 1000);
-            onSeek(time / 1000);
-          }}
+          onSeek={onSeek}
           manualScroll
         />
       </div>
