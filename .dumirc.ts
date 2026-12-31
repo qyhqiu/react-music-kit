@@ -1,8 +1,11 @@
 import { defineConfig } from 'dumi';
 import path from 'path';
 
+const base = '/react-music-kit/';
+
 export default defineConfig({
-  publicPath: '/react-music-kit/',
+  base,
+  publicPath: base,
   // 1. 修改输出目录，避免覆盖源码的 docs 文件夹
   outputPath: 'docs-dist',
 
