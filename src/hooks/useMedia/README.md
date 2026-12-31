@@ -246,22 +246,22 @@ export interface IUseMediaOptions<
 
 #### 2. 事件 → 状态映射（`core/bindEvents.ts`）
 
-| 事件                                | 状态更新                                                                                                                                               |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `play`                              | `playing = true`，`ended = false`                                                                                                                      |
-| `pause`                             | `playing = false`，`buffering = false`                                                                                                                 |
-| `ended`                             | `playing = false`，`ended = true`，`buffering = false`                                                                                                 |
-| `timeupdate`                        | 非拖动、非切源中才同步 `currentTime` 并触发 `onTimeUpdate`，同时刷新直播边缘状态                                                                       |
-| `loadedmetadata` / `durationchange` | 计算 `duration` 与 `isLive`（适配器声明优先，其次有限时长 / `Infinity`），并刷新可跳转区间                                                             |
-| `progress`                          | 更新 `buffered`（与上一次相等则不 setState，避免无谓渲染）并刷新直播状态                                                                               |
-| `volumechange`                      | 同步 `volume` / `muted`                                                                                                                                |
-| `ratechange`                        | 纠偏 `playbackRate` 并同步状态                                                                                                                         |
-| `waiting` / `playing`               | `buffering = true` / `false`                                                                                                                           |
-| `seeking` / `seeked`                | `seeking = true` / `false`（`seeked` 时刷新直播状态）                                                                                                  |
-| `canplay`                           | `isReady = true`，`buffering = false`                                                                                                                  |
-| `error`                             | 见「错误处理」                                                                                                                                         |
-| `autoPlayBlocked`（非元素事件）     | 浏览器自动播放策略拒绝无手势 `play()`（`NotAllowedError`）——经 `onMediaEvent` 上报，上层 `useAudioPlayer` 回退播放意图并转发业务事件 `autoPlayBlocked` |
-| `emptied`                           | 重置进度类状态（时长 / 缓冲 / 当前时间 / 结束标记 / 直播标记等）                                                                                       |
+| 事件                                | 状态更新                                                                                                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play`                              | `playing = true`，`ended = false`                                                                                                                                                                                                     |
+| `pause`                             | `playing = false`，`buffering = false`                                                                                                                                                                                                |
+| `ended`                             | `playing = false`，`ended = true`，`buffering = false`                                                                                                                                                                                |
+| `timeupdate`                        | 非拖动、非切源中才同步 `currentTime` 并触发 `onTimeUpdate`，同时刷新直播边缘状态                                                                                                                                                      |
+| `loadedmetadata` / `durationchange` | 计算 `duration` 与 `isLive`（适配器声明优先，其次有限时长 / `Infinity`），并刷新可跳转区间                                                                                                                                            |
+| `progress`                          | 更新 `buffered`（与上一次相等则不 setState，避免无谓渲染）并刷新直播状态                                                                                                                                                              |
+| `volumechange`                      | 同步 `volume` / `muted`                                                                                                                                                                                                               |
+| `ratechange`                        | 纠偏 `playbackRate` 并同步状态                                                                                                                                                                                                        |
+| `waiting` / `playing`               | `buffering = true` / `false`                                                                                                                                                                                                          |
+| `seeking` / `seeked`                | `seeking = true` / `false`（`seeked` 时刷新直播状态）                                                                                                                                                                                 |
+| `canplay`                           | `isReady = true`，`buffering = false`                                                                                                                                                                                                 |
+| `error`                             | 见「错误处理」                                                                                                                                                                                                                        |
+| `autoPlayBlocked`（非元素事件）     | 浏览器自动播放策略拒绝无手势 `play()`（`NotAllowedError`）——经 `onMediaEvent` 上报，上层 `useAudioPlayer` 回退播放意图并转发业务事件 `autoPlayBlocked`；**同一播放周期只报一次**（真实出声后复位，避免意图对账重试造成重复提示/埋点） |
+| `emptied`                           | 重置进度类状态（时长 / 缓冲 / 当前时间 / 结束标记 / 直播标记等）                                                                                                                                                                      |
 
 所有 setState 前都检查挂载状态（`refs/useMounted.ts`），防止卸载后异步事件泄漏。
 
