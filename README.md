@@ -1,8 +1,16 @@
-# react-music-kit
+<div align="center">
+  <h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.5px; background: linear-gradient(90deg, #1677ff 0%, #722ed1 50%, #13c2c2 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">react-music-kit</h1>
+  <p style="margin: 12px auto 28px; max-width: 640px; font-size: 16px; line-height: 1.7; color: #6a737d;">基于 <b>React 19 + Zustand 5</b> 的网页音视频播放器组件库，PC / 移动端双端适配，共享同一套 Hooks 与 Store。分层提供 <code>useMedia</code> / <code>useAudio</code> / <code>useAudioPlayer</code> 与 <code>Audio</code> / <code>AudioPlayer</code>，支持直播流、频谱可视化、逐字歌词与多实例隔离。</p>
+  <p>
+    <a href="https://qyhqiu.github.io/react-music-kit/guide" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #1677ff; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">🚀 快速上手</a>
+    <a href="https://qyhqiu.github.io/react-music-kit/components/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #722ed1; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">💻 PC 组件文档</a>
+    <a href="https://qyhqiu.github.io/react-music-kit/mobiles/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #13c2c2; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">📱 移动端组件文档</a>
+  </p>
+</div>
 
-基于 **React 19 + Zustand 5** 的网页音视频播放器组件库，PC / 移动端双端适配，共享同一套 Hooks 与 Store。分层提供 `useMedia` / `useAudio` / `useAudioPlayer` 与 `Audio` / `AudioPlayer`，支持直播流、频谱可视化、逐字歌词与多实例隔离。
+---
 
-> 📚 完整文档（全部使用 Demo、API 与实现原理）见 [GitHub 仓库](https://github.com/qyhqiu/react-music-kit)，文档入口见文末 [文档](#-文档) 一节。
+> 📚 完整文档（全部使用 Demo、API 与实现原理）见 [GitHub Pages 文档站](https://qyhqiu.github.io/react-music-kit/)
 
 ## ✨ 特性
 
@@ -16,13 +24,13 @@
 - 🎤 **三种歌词展示**：`Lrc` 逐行、`Yrc` 逐字扫光、`KaraokeLyric` 双行 KTV 跟唱；支持手动滚动预览定位（点按 seek）、`offsetMs` 时间校准与 CSS 变量样式定制
 - 🎚️ **淡入淡出**：Web Audio GainNode 播放 / 暂停 / 切歌淡入淡出（`linear` / `equal-power` 曲线），与频谱分析共存于共享音频链路；跨域不满足 CORS 时自动降级，已建图切到坏源自动重建媒体元素兜底
 - 🎛️ **均衡器（EQ）**：三段快捷（低音 / 中音 / 高音）+ 任意频段参数式（可搭 5 / 6 / 10 段图形均衡器）+ 内置六套预设；挂在共享 Web Audio 链路动态插拔，增益平滑过渡无爆音
-- 📡 **统一事件系统**：媒体层 `onMediaEvent`（16 种事件）→ 播放器层 `onEvent`（play / pause / ended / error / seek / songChange / modeChange / media），错误 / 结束 / 事件全部收敛为单一入口
+- 📡 **统一事件系统**：媒体层 `onMediaEvent`（15 种事件）→ 播放器层 `onEvent`（21 种语义事件：play / pause / ended / error / seek / songChange / modeChange / buffering / ready / autoPlayBlocked / media 等），错误 / 结束 / 事件全部收敛为单一入口
 - 📶 **网络恢复与重试**：断网保持意图、联网自动续播；`loadRetry` 指数退避重试，取链服务支持 `AbortSignal` 取消
 - ⏭️ **下一首预加载**：URL 预取 LRU 缓存（切歌命中免取链）+ 可选 `metadata` / `range` 媒体预取（服务端不支持 206 自动降级）
 - 📊 **频谱可视化**：`useAudioGraph` + `AudioVisualizer`，7 种波形模式 Canvas 直绘；自定义主题色、`fps` 降帧省电、暂停隐藏
 - 🎨 **样式开箱即用 + 主题体系**：构建产物内置编译后的 CSS 自动引入；三级 CSS 变量体系（调色板 → 语义层 → 组件层），内置暗色主题 `data-theme="dark"`，业务换肤只需覆盖语义层变量
 - 🕘 **播放历史**：`useHistory` 流水记录 + 最近播放（次数 / 累计时长），`'played'` 事件自动入库，Kit无关持久化（localStorage / IndexedDB / wx / AsyncStorage 注入），按账号隔离
-- 💾 **快照与进度记忆**：`getSnapshot` / `restoreSnapshot` 原子读写（列表 / 歌曲 / 模式 / 进度 / 音量 / 倍速 / 洗牌顺序），持久化全在业务——进度记忆、恢复上次播放、跨端同步一行接入
+- 💾 **快照与进度记忆**：`getSnapshot` / `restoreSnapshot` 原子读写（列表 / 歌曲 / 模式 / 进度 / 时长 / 音量 / 倍速 / 音调 / 洗牌顺序），持久化全在业务——进度记忆、恢复上次播放、跨端同步一行接入
 - 🔣 **Icon 图标**：63 个 SVG 图标，支持 `<Icon type>` 统一入口与按需导入，内置状态切换动画与文本图标
 - 🧩 **Subpath Exports**：组件、Hooks、Selectors 子路径隔离导入，按需引入 Tree Shaking 友好
 
@@ -127,6 +135,8 @@ npm run dev
 ```
 
 > 本地开发基于 [dumi](https://dumi.umijs.org/) 启动文档站点，可在线调试组件 Demo；构建组件产物使用 `npm run build`，构建文档站点使用 `npm run docs:build`。
+>
+> 💡 不想本地跑？[在线文档站](https://qyhqiu.github.io/react-music-kit/)已包含全部 Demo 与 API 文档：[快速上手](https://qyhqiu.github.io/react-music-kit/guide) · [PC 组件](https://qyhqiu.github.io/react-music-kit/components/audio-player) · [移动端组件](https://qyhqiu.github.io/react-music-kit/mobiles/audio-player)。
 
 ## PC
 
@@ -251,7 +261,7 @@ function MyPlayer() {
 export default MyPlayer;
 ```
 
-> 更多组合示例（结合 Hooks 自定义 UI 与事件、歌词联动、频谱联动、播放列表定制、多实例全局控制等）见 [AudioPlayer 组件文档](https://github.com/qyhqiu/react-music-kit/blob/main/src/pc/components/AudioPlayer/README.md)。
+> 更多组合示例（结合 Hooks 自定义 UI 与事件、歌词联动、频谱联动、播放列表定制、多实例全局控制等）见 [PC 组件文档](https://qyhqiu.github.io/react-music-kit/components/audio-player)。
 
 ## Mobile
 
@@ -352,26 +362,6 @@ export default () => (
 
 背景与基础文字色由组件根节点承载——默认预设与自定义布局（children）都自动获得主题背景。
 
-## 📖 文档
-
-完整的 API、全部使用 Demo 与实现原理见仓库内各模块文档：
-
-| 模块                                                    | 文档                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 快速上手（安装 / 架构 / 核心概念 / 样式）               | [docs/guide.md](https://github.com/qyhqiu/react-music-kit/blob/main/docs/guide.md)                                                                                                                                                                                                                                 |
-| PC AudioPlayer（含全部组合 Demo 与子组件 API）          | [src/pc/components/AudioPlayer/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/pc/components/AudioPlayer/README.md)                                                                                                                                                                             |
-| PC Audio 音频组件                                       | [src/pc/components/Audio/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/pc/components/Audio/README.md)                                                                                                                                                                                         |
-| Mobile AudioPlayer（移动端播放器）                      | [src/mobile/components/AudioPlayer/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/mobile/components/AudioPlayer/README.md)                                                                                                                                                                     |
-| Mobile Audio（移动端音频组件）                          | [src/mobile/components/Audio/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/mobile/components/Audio/README.md)                                                                                                                                                                                 |
-| Icon 图标                                               | [src/shared/components/Icons/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/shared/components/Icons/README.md)                                                                                                                                                                                 |
-| AudioVisualizer 频谱可视化                              | [src/shared/components/AudioVisualizer/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/shared/components/AudioVisualizer/README.md)                                                                                                                                                             |
-| Lrc / Yrc / KaraokeLyric 歌词组件                       | [Lrc](https://github.com/qyhqiu/react-music-kit/blob/main/src/shared/components/Lrc/README.md) · [Yrc](https://github.com/qyhqiu/react-music-kit/blob/main/src/shared/components/Yrc/README.md) · [KaraokeLyric](https://github.com/qyhqiu/react-music-kit/blob/main/src/shared/components/KaraokeLyric/README.md) |
-| useAudio / useMedia 底层媒体 Hook                       | [useAudio](https://github.com/qyhqiu/react-music-kit/blob/main/src/hooks/useAudio/README.md) · [useMedia](https://github.com/qyhqiu/react-music-kit/blob/main/src/hooks/useMedia/README.md)                                                                                                                        |
-| useAudioPlayer 业务播放器 Hook                          | [src/hooks/useAudioPlayer/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/hooks/useAudioPlayer/README.md)                                                                                                                                                                                       |
-| useAudioGraph 频谱分析 Hook                             | [src/hooks/useAudioGraph/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/hooks/useAudioGraph/README.md)                                                                                                                                                                                         |
-| useHistory 播放历史 Hook（流水 / 最近播放 / 账号隔离）  | [src/hooks/useHistory/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/hooks/useHistory/README.md)                                                                                                                                                                                               |
-| Store 状态管理（player / physical / time / controller） | [src/store/README.md](https://github.com/qyhqiu/react-music-kit/blob/main/src/store/README.md)                                                                                                                                                                                                                     |
-
 ## 播放模式
 
 | 模式     | 播放结束后的行为                                                                  |
@@ -383,7 +373,7 @@ export default () => (
 
 ## 注意事项
 
-- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要页面存在用户手势；被拦截时降级为暂停态。
+- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要页面存在用户手势；被拦截时自动回退为暂停态，业务经 `onEvent` 的 `autoPlayBlocked` 事件提示用户「点击播放继续」。
 - **频谱 / 淡入淡出需要 CORS**：跨域音频必须设置 `crossOrigin="anonymous"` 且服务端返回 CORS 头；不满足时代码自动降级（无频谱 / 无淡入淡出，不影响出声），已建 Web Audio 图后切到不兼容源会自动重建媒体元素兜底，业务侧无需担心静音。
 - **HLS 依赖 `hls.js`**：支持原生 HLS 的浏览器直接播放，其余通过动态 import `hls.js` 播放。
 - **相同 `audioId` 单实例**：同一 `audioId` 只应挂载一个播放器实例，后挂载的会覆盖控制器注册。
