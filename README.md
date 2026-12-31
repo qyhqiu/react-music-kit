@@ -3,8 +3,8 @@
   <p style="margin: 12px auto 28px; max-width: 640px; font-size: 16px; line-height: 1.7; color: #6a737d;">基于 <b>React 19 + Zustand 5</b> 的网页音视频播放器组件库，PC / 移动端双端适配，共享同一套 Hooks 与 Store。分层提供 <code>useMedia</code> / <code>useAudio</code> / <code>useAudioPlayer</code> 与 <code>Audio</code> / <code>AudioPlayer</code>，支持直播流、频谱可视化、逐字歌词与多实例隔离。</p>
   <p>
     <a href="https://qyhqiu.github.io/react-music-kit/guide" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #1677ff; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">🚀 快速上手</a>
-    <a href="https://qyhqiu.github.io/react-music-kit/components/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #722ed1; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">💻 PC 组件文档</a>
-    <a href="https://qyhqiu.github.io/react-music-kit/mobiles/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; background: #13c2c2; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none;">📱 移动端组件文档</a>
+    <a href="https://qyhqiu.github.io/react-music-kit/components/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px; color: #1677ff; font-size: 15px; font-weight: 600; text-decoration: none; border:1px solid #1677ff">💻 PC 组件文档</a>
+    <a href="https://qyhqiu.github.io/react-music-kit/mobiles/audio-player" style="display: inline-block; margin: 0 6px; padding: 10px 26px; border-radius: 999px;  color: #1677ff; font-size: 15px; font-weight: 600; text-decoration: none; border:1px solid #1677ff;">📱 移动端组件文档</a>
   </p>
 </div>
 
