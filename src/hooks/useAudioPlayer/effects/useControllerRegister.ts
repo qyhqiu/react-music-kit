@@ -20,7 +20,11 @@ export function useControllerRegister<T extends object>(
     methodsRef.current = methods;
   });
 
-  useEffect(() => {
+  // 注册放在 layout effect：layout 阶段先于所有 passive effect 执行，
+  // 业务在挂载后的 useEffect 里调用 usePlayerActions(audioId) 的
+  // 否则同层 effect 按组件树顺序执行，业务组件可能先于播放器拿到兜底 no-op
+  //（SSR 下自动退化为 useEffect，服务端本就无控制器可注册）
+  useIsomorphicLayoutEffect(() => {
     if (process.env.NODE_ENV !== 'production') {
       const existing = getController(audioId);
       if (existing) {

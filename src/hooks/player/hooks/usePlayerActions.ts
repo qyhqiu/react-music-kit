@@ -1,9 +1,9 @@
+import { useMemo } from 'react';
 import { useStore } from 'zustand';
-
-import type { IPlayerActions } from '../../../types';
 
 import { playerControllerStore } from '../../../store/controller/core';
 import { selectController } from '../../../store/controller/selectors';
+import type { IPlayerActions } from '../../../types';
 import { usePlayerInstances } from '../instances';
 
 const warnIgnored = (action: string) => {
@@ -15,43 +15,48 @@ const warnIgnored = (action: string) => {
   }
 };
 
-const fallbackActions = new Proxy({} as IPlayerActions, {
-  get: (_, prop) => {
-    if (typeof prop === 'symbol' || prop === 'then' || prop === 'toJSON') {
-      return undefined;
-    }
+const createFallbackActions = (audioId: string): IPlayerActions =>
+  new Proxy({} as IPlayerActions, {
+    get: (_, prop) => {
+      if (typeof prop === 'symbol' || prop === 'then' || prop === 'toJSON') {
+        return undefined;
+      }
 
-    return (...args: unknown[]) => {
-      void args;
-      warnIgnored(String(prop));
-      return Promise.resolve();
-    };
-  },
-});
+      return (...args: unknown[]) => {
+        const current = playerControllerStore.getState().controllers[audioId];
+        if (current) {
+          const fn = Reflect.get(current, prop);
+          if (typeof fn === 'function') {
+            return Reflect.apply(fn, current, args);
+          }
+        }
+        warnIgnored(String(prop));
+        return Promise.resolve();
+      };
+    },
+  });
 
 /**
- * 一次性获取 useAudioPlayer 内部封装的操作方法。
+ * 一次性获取 useAudioPlayer 封装的操作方法（命令控制面，不含快照）。
  *
  * 💡 包含：
  * - 播放控制: onTogglePlay, playNext, playPrev, onSeek, onSeekForward, onSeekBackward, onSwitchPlayMode
  * - 音量/倍速: onVolumeChange, onRateChange, onToggleMute
  * - 底层方法: mute, unmute
  * - 列表操作: switchToPlaylistSong, removeFromPlaylist, clearPlaylist, addToPlaylist, addSongsAndPlay,
-  insertToPlaylist, movePlaylistSong, replacePlaylist
+ *   insertToPlaylist, movePlaylistSong, replacePlaylist
  *
- * @param audioId 可选，指定播放器实例 ID。不传则自动从 Context 获取。
- *
- * @example
- * // 1. 在 AudioPlayer 内部（自动获取）
- * const { onTogglePlay } = usePlayerActions();
- *
- * // 2. 全局调用某个实例的操作
- * const { onTogglePlay } = usePlayerActions("sidebar-player");
+ * ⚠️ 快照读写（getSnapshot / restoreSnapshot）不在此处：
+ * - 使用 `<AudioPlayer onReady>` 获取（与挂载生命周期对齐，推荐）
+ * - 或使用 `useAudioPlayer` 返回值（自定义播放器场景）
+ * 避免未注册时调用静默丢失。
  */
 export function usePlayerActions(audioId?: string): IPlayerActions {
   const { audioId: finalId } = usePlayerInstances(audioId);
 
   const controller = useStore(playerControllerStore, selectController(finalId));
 
-  return controller || fallbackActions;
+  const fallback = useMemo(() => createFallbackActions(finalId), [finalId]);
+
+  return controller || fallback;
 }

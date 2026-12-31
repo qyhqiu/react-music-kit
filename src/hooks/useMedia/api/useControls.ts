@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useRef } from 'react';
-import type { SourceAdapterHandle } from '../../../types';
+import type { MediaEvent, SourceAdapterHandle } from '../../../types';
 import type { FadeController } from '../../../types/media/media-fade';
 import { LIVE_SEEKABLE_MIN_SPAN_S } from '../constants';
 import { applyLatestProps, type LatestMediaProps } from '../utils/applyProps';
@@ -26,6 +26,8 @@ export type ControlsDeps = {
   hasSourceRef: React.RefObject<boolean>;
   currentSourceHandleRef: React.RefObject<SourceAdapterHandle | null>;
   fadeController?: FadeController;
+  /** 媒体事件出口（与 bindEvents 同源）：autoplayBlocked 等内部事件经此上报 */
+  emitMediaEvent: (event: MediaEvent) => void;
   setPlaying: Dispatch<SetStateAction<boolean>>;
   setCurrentTime: Dispatch<SetStateAction<number>>;
   setPlaybackRateState: Dispatch<SetStateAction<number>>;
@@ -43,6 +45,7 @@ export function useControls(deps: ControlsDeps) {
     hasSourceRef,
     currentSourceHandleRef,
     fadeController,
+    emitMediaEvent,
     setPlaying,
     setCurrentTime,
     setPlaybackRateState,
@@ -51,6 +54,10 @@ export function useControls(deps: ControlsDeps) {
 
   // 防止 isPlayingIntent / useIntentAlign 等触发重复暂停淡出
   const pausePendingRef = useRef(false);
+
+  // autoPlayBlocked 去重：同一播放周期内（真实出声前）只上报一次——
+  // 意图对账 / 自动接播反复重试 play() 时避免业务收到重复提示与埋点
+  const autoplayBlockedReportedRef = useRef(false);
 
   const pauseImmediate = useCallback(() => {
     pausePendingRef.current = false;
@@ -84,8 +91,11 @@ export function useControls(deps: ControlsDeps) {
 
     // 淡入挂在 'playing'（真实出声时刻）而非 play promise：
     // 网络慢时 200ms 渐变若从 play 落定起算，会在音频数据到达前结束，
-    // 首采样以满增益砸出爆音
-    const onPlaying = () => fadeController?.fadeIn();
+    // 首采样以满增益砸出爆音；同时复位拦截标记（真实出声 = 新播放周期）
+    const onPlaying = () => {
+      autoplayBlockedReportedRef.current = false;
+      fadeController?.fadeIn();
+    };
     el.addEventListener('playing', onPlaying, { once: true });
 
     const p = el
@@ -96,7 +106,14 @@ export function useControls(deps: ControlsDeps) {
         fadeController?.cancel();
         if (!mountedRef.current) return;
         if (e.name === 'NotAllowedError') {
-          console.warn('[Media] 浏览器策略拦截了播放');
+          // 上报给上层：回退播放意图 + 转发业务事件 autoPlayBlocked。
+          // 去重：意图对账等路径可能反复重试 play()，同一播放周期
+          //（真实出声前）只报一次，真实出声后由 onPlaying 复位
+          if (!autoplayBlockedReportedRef.current) {
+            autoplayBlockedReportedRef.current = true;
+            console.warn('[Media] 浏览器策略拦截了播放');
+            emitMediaEvent({ type: 'autoPlayBlocked' });
+          }
         } else if (e.name !== 'AbortError') {
           console.warn('播放失败', e);
         }

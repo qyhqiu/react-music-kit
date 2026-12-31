@@ -121,15 +121,18 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 
 ### 播放列表操作速览（`IPlaylistActions`）
 
-5 个列表操作的类型统一来自 [`src/types/player/player-state.ts`](../../types/player/player-state.ts) 的 `IPlaylistActions`，可通过 `usePlayerActions()` / `useAudioPlayer` 返回值 / 全局 `usePlayerActions(audioId)` 调用（与 store action 是同一批函数，**无需直接依赖底层 store 方法**）：
+8 个列表操作的类型统一来自 [`src/types/player/player-state.ts`](../../types/player/player-state.ts) 的 `IPlaylistActions`，可通过 `usePlayerActions()` / `useAudioPlayer` 返回值 / 全局 `usePlayerActions(audioId)` 调用（与 store action 是同一批函数，**无需直接依赖底层 store 方法**）：
 
-| 方法                         | 语义                                                                                                                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `addSongsAndPlay(songs)`     | **播放全部**：合并进播放列表（按 id 去重）+ 当前播放目标设为传入列表的第 1 首 + 意图置为播放。适合「播放全部」按钮、空列表首次填充即播                                             |
-| `addToPlaylist(songs)`       | **仅追加歌曲，不改变播放意图**；**无有效当前歌曲时自动选中列表第一首**（用于底层预加载，用户点播放时立刻响应）。适合「添加到播放列表」、首次初始化列表场景（全部重复时不更新引用） |
-| `switchToPlaylistSong(song)` | 播放单曲：不在列表则加入，切换目标 ID，意图置为播放。不发起请求/不动 DOM，`useAudioPlayer` 对账后自动接管加载与播放                                                                |
-| `removeFromPlaylist(id)`     | 移除单曲；移除的是当前歌曲时**自动接位**（切到原下一首；列表空则停止并重置意图）                                                                                                   |
-| `clearPlaylist()`            | 清空列表 + 清空当前歌曲 + 播放意图置为 false                                                                                                                                       |
+| 方法                                   | 语义                                                                                                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addSongsAndPlay(songs)`               | **播放全部**：合并进播放列表（按 id 去重）+ 当前播放目标设为传入列表的第 1 首 + 意图置为播放。适合「播放全部」按钮、空列表首次填充即播                                             |
+| `addToPlaylist(songs)`                 | **仅追加歌曲，不改变播放意图**；**无有效当前歌曲时自动选中列表第一首**（用于底层预加载，用户点播放时立刻响应）。适合「添加到播放列表」、首次初始化列表场景（全部重复时不更新引用） |
+| `switchToPlaylistSong(song)`           | 播放单曲：不在列表则加入，切换目标 ID，意图置为播放。不发起请求/不动 DOM，`useAudioPlayer` 对账后自动接管加载与播放                                                                |
+| `removeFromPlaylist(id)`               | 移除单曲；移除的是当前歌曲时**自动接位**（切到原下一首；列表空则停止并重置意图）                                                                                                   |
+| `clearPlaylist()`                      | 清空列表 + 清空当前歌曲 + 播放意图置为 false                                                                                                                                       |
+| `insertToPlaylist(songs, index)`       | **指定位置插入**（按 id 去重，忽略已存在；index 越界自动 clamp）；不改变播放意图；空列表自动设第一首为当前                                                                         |
+| `movePlaylistSong(from, to)`           | **拖拽排序底层原语**：移动列表项位置，不改变当前播放歌曲（拖拽 UI 业务做，kit 给数据操作）                                                                                         |
+| `replacePlaylist(songs, keepCurrent?)` | **整体替换**播放列表；`keepCurrent` 默认 true（当前歌曲在新列表则保留，否则回退第一首）；空列表停止并重置意图                                                                      |
 
 ### 实例控制操作（`IPlayerActions`）
 

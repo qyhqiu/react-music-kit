@@ -22,9 +22,9 @@ mobile: false
 - **职责边界**：`useAudio` 只管单个 `<audio>` 元素，`useAudioPlayer` 管「哪首歌、什么时候播、播完怎么办、状态写回 store」；
 - **意图态 / 物理态分离**：用户意图（想播/想切歌）与音频物理状态（真实在播/时长）分两层存储，UI 用物理态渲染真实状态；
 - **地址解析**：通过 `service(song, { signal })` 异步换取播放地址，内置竞态保护（快速切歌不会串歌）与请求取消（切歌 / 卸载 abort 进行中的取链请求）；
-- **四个播放模式**：单曲循环 / 列表循环 / 顺序播放 / 随机播放，播完自动接播；
-- **多实例隔离**：通过 `audioId` 隔离 player store / time store / 控制器；不传时使用默认实例 `__default__`；
-- **全局控制**：挂载时把操作方法注册到控制器 store（按 `audioId` 分键），任意组件可通过 [`usePlayerActions`](../player/hooks/usePlayerActions.ts)（含兜底）调用；
+- **四个播放模式**：单曲循环 / 列表循环 / 顺序播放 / 随机播放（洗牌队列），播完自动接播；
+- **多实例隔离**：通过 `audioId` 隔离 player store / physical store / time store / 控制器；不传时使用默认实例 `__default__`；
+- **全局控制**：挂载时把命令操作注册到控制器 store（按 `audioId` 分键），任意组件可通过 [`usePlayerActions`](../player/hooks/usePlayerActions.ts)（含兜底）调用；
 - **高精度时间**：播放中 rAF 把 `currentTime` 写入时间 store，供逐字歌词等高频消费方使用；
 - **完整音频状态**：返回值包含底层 `useAudio` 的全部状态（`isReady` / `buffering` / `buffered` / `ended` / `isLive` / `seeking` / `muted` / `preservesPitch` 等，不含 `src` / `paused`），并整体写回 physical store（非持久化）。
 
@@ -60,7 +60,7 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 ### 播放列表业务操作
 
-`addToPlaylist`、`addSongsAndPlay`、`switchToPlaylistSong`、`removeFromPlaylist`、`clearPlaylist` 等操作与底层 store action 是同一批函数。
+`addToPlaylist`、`addSongsAndPlay`、`switchToPlaylistSong`、`removeFromPlaylist`、`clearPlaylist`、`insertToPlaylist`、`movePlaylistSong`、`replacePlaylist` 等操作与底层 store action 是同一批函数。
 
 <code src="./demo/playlist-actions.tsx"></code>
 
@@ -84,20 +84,21 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 **事件一览（语义化）**：
 
-| 事件                           | 触发时机                       | 说明                                                                                                                                                 |
-| ------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `play` / `pause` / `ended`     | 状态驱动                       | 播放 / 暂停 / 结束                                                                                                                                   |
-| `error`                        | 加载失败                       | 含 `code` + `category`（network/source/decode/aborted/unknown）+ `recoverable`（是否可重试/换源恢复）——业务按 `category` 分支即可，无需解析具体 code |
-| `seek`                         | 命令式                         | 业务主动 seek（含 `time`）                                                                                                                           |
-| `songChange` / `modeChange`    | 状态驱动                       | 切歌 / 切播放模式                                                                                                                                    |
-| `buffering` / `bufferingEnd`   | 底层 waiting / playing         | 缓冲开始 / 缓冲结束（真实出声）                                                                                                                      |
-| `ready`                        | 底层 canplay                   | 首帧可播                                                                                                                                             |
-| `seeking` / `seeked`           | 底层 seeking / seeked          | 开始 seek / seek 完成（含 `currentTime`）                                                                                                            |
-| `rateChange` / `volumeChange`  | 底层 ratechange / volumechange | 倍速 / 音量静音变化                                                                                                                                  |
-| `durationChange`               | 底层 durationchange            | 时长 / 直播状态变化                                                                                                                                  |
-| `loading` / `retry` / `loaded` | 取链流程                       | 开始加载 / 重试 / 获取到 URL                                                                                                                         |
-| `played`                       | 有效播放达标                   | 历史入库等（含 `playedMs` / `thresholdMs`）                                                                                                          |
-| `media`                        | 兜底                           | emptied / srcchange 等低频原始事件，业务一般无需解析                                                                                                 |
+| 事件                           | 触发时机                       | 说明                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play` / `pause` / `ended`     | 状态驱动                       | 播放 / 暂停 / 结束                                                                                                                                                                     |
+| `error`                        | 加载失败                       | 含 `code` + `category`（network/source/decode/aborted/unknown）+ `recoverable`（是否可重试/换源恢复）——业务按 `category` 分支即可，无需解析具体 code                                   |
+| `seek`                         | 命令式                         | 业务主动 seek（含 `time`）                                                                                                                                                             |
+| `songChange` / `modeChange`    | 状态驱动                       | 切歌 / 切播放模式                                                                                                                                                                      |
+| `buffering` / `bufferingEnd`   | 底层 waiting / playing         | 缓冲开始 / 缓冲结束（真实出声）                                                                                                                                                        |
+| `ready`                        | 底层 canplay                   | 首帧可播                                                                                                                                                                               |
+| `seeking` / `seeked`           | 底层 seeking / seeked          | 开始 seek / seek 完成（含 `currentTime`）                                                                                                                                              |
+| `rateChange` / `volumeChange`  | 底层 ratechange / volumechange | 倍速 / 音量静音变化                                                                                                                                                                    |
+| `durationChange`               | 底层 durationchange            | 时长 / 直播状态变化                                                                                                                                                                    |
+| `loading` / `retry` / `loaded` | 取链流程                       | 开始加载 / 重试 / 获取到 URL                                                                                                                                                           |
+| `played`                       | 有效播放达标                   | 历史入库等（含 `playedMs` / `thresholdMs`）                                                                                                                                            |
+| `autoPlayBlocked`              | 续播被浏览器拦截               | 播放器 `autoPlay: true` 时自动续播（含恢复快照）被浏览器自动播放策略拒绝无手势 play()（含 `song`；检测在 useMedia 底层）——意图已回退为暂停、进度已恢复，业务可提示用户「点击播放继续」 |
+| `media`                        | 兜底                           | emptied / srcchange 等低频原始事件，业务一般无需解析                                                                                                                                   |
 
 ### 系统音频打断（`behaviors.interruption.enabled`）
 
@@ -107,7 +108,7 @@ URL 预取成功后的**可选增强**：`metadata` 用隐藏 audio 预加载元
 
 ### 快照：进度记忆 / 恢复上次播放
 
-`getSnapshot` / `restoreSnapshot` 提供原子读写；持久化（存储 key、介质、保存时机、账号隔离）全在业务侧——此处用 localStorage 演示：卸载时保存、挂载时恢复（`restoreTime` 默认恢复进度，`autoPlay` 默认不自动播放）：
+`getSnapshot` / `restoreSnapshot` 提供原子读写；持久化（存储 key、介质、保存时机、账号隔离）全在业务侧——此处用 localStorage 演示：卸载时保存、挂载时恢复。**恢复快照 = 更新 UI 状态 + 按播放器 `autoPlay` prop 决定是否续播**（与「seek 即播放」对齐；`opts.restoreTime` 默认 true 控制进度）：`autoPlay: true` 尝试续播到快照位置、`autoPlay: false`（默认）不续播只更新 UI 状态。续播被浏览器自动播放策略拦截时：意图自动回退（UI 如实显示未播放）、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件（经 `onEvent` 监听即可提示「点击播放继续」，restoreSnapshot 无额外回调）。**快照读写只从 `useAudioPlayer` 返回值（或 [`AudioPlayer` 的 `onReady`](../../pc/components/AudioPlayer/README.md)）获取，不在 `usePlayerActions` 控制器注册中暴露**：
 
 <code src="./demo/snapshot.tsx"></code>
 
@@ -254,7 +255,7 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 | `timeScale`                                                                   | `number`                                                                                       | `15`            | 快进 / 快退的时间间隔（秒）                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `h5`                                                                          | `boolean`                                                                                      | `false`         | 透传底层：`<audio>` 标签模式                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `crossOrigin`                                                                 | `"" \| "anonymous" \| "use-credentials"`                                                       | -               | 透传底层：跨域模式（频谱分析需 `anonymous` + 服务器 CORS）                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `autoPlay`                                                                    | `boolean`                                                                                      | `false`         | 透传底层：首次挂载自动播放（受浏览器策略限制）。本 Hook 不直接传 `src`，切歌自动播放由意图态决定；显式传 `true` 时主要影响底层 `preload` 提升规则（`preload="none"` 会被提升为 `"auto"`，见 [useAudio 文档](../useAudio/README.md)）                                                                                                                                                                                                                                     |
+| `autoPlay`                                                                    | `boolean`                                                                                      | `false`         | 透传底层：首次挂载自动播放（受浏览器策略限制）。本 Hook 不直接传 `src`，切歌自动播放由意图态决定；显式传 `true` 时主要影响底层 `preload` 提升规则（`preload="none"` 会被提升为 `"auto"`，见 [useAudio 文档](../useAudio/README.md)）。**同时决定 `restoreSnapshot` 是否续播**：true 尝试续播到快照位置（被浏览器拦截触发 `autoPlayBlocked` 事件），false（默认）只更新 UI 状态不续播                                                                                     |
 | `preload`                                                                     | `"none" \| "metadata" \| "auto"`                                                               | `"auto"`        | 透传底层：预加载策略                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `sourceType`                                                                  | `"auto" \| "native" \| "hls"`                                                                  | `"auto"`        | 透传底层：源类型策略（`auto` 按 `.m3u8` 自动选择 HLS 适配器）                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `sourceAdapter`                                                               | `SourceAdapter`                                                                                | -               | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -263,8 +264,9 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 | `playbackRate`                                                                | `number`                                                                                       | `1`             | 透传底层：初始倍速                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `preservesPitch`                                                              | `boolean`                                                                                      | `true`          | 透传底层：变速时是否保持音调                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `onTimeUpdate`                                                                | `(time: number) => void`                                                                       | -               | 透传底层：播放进度回调（秒）                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `onEvent`                                                                     | `(event: PlayerEvent) => void`                                                                 | -               | 统一播放生命周期事件：`play` / `pause` / `ended` / `error`（含 `category` 分类与 `recoverable` 可恢复标记）/ `seek` / `songChange` / `modeChange` / `buffering` / `bufferingEnd` / `ready` / `seeking` / `seeked` / `rateChange` / `volumeChange` / `durationChange` / `media`（兜底，见「事件」章节；埋点 / 统计 / 业务联动；**错误统一通过 `error` 事件获取**）                                                                                                        |
+| `onEvent`                                                                     | `(event: PlayerEvent) => void`                                                                 | -               | 统一播放生命周期事件：`play` / `pause` / `ended` / `error`（含 `category` 分类与 `recoverable` 可恢复标记）/ `seek` / `songChange` / `modeChange` / `buffering` / `bufferingEnd` / `ready` / `seeking` / `seeked` / `rateChange` / `volumeChange` / `durationChange` / `played` / `autoPlayBlocked` / `media`（兜底，见「事件」章节；埋点 / 统计 / 业务联动；**错误统一通过 `error` 事件获取**）                                                                         |
 | `onLoadError`                                                                 | `(song: SongItem, error: unknown, attempts: number) => void`                                   | -               | 取链最终失败回调（重试耗尽后触发）                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `onReady`                                                                     | `(ctx) => void`                                                                                | -               | 快照操作就绪回调（挂载后触发；audioId 变化重新触发）：转发 `{ audioId, getSnapshot, restoreSnapshot }`——**快照读写的生命周期入口**（命令操作走 `usePlayerActions`，快照走 `onReady` 或本 Hook 返回值）；业务可长期持有收到的函数，持久化（存储/保存时机/账号隔离）自行实现                                                                                                                                                                                               |
 | `onPlay` / `onPause` / `onEnded` / `onSeek` / `onSongChange` / `onModeChange` | 快捷回调                                                                                       | -               | 分别对应 `play` / `pause` / `ended` / `seek` / `songChange` / `modeChange` 事件，内部同样会触发 `onEvent`                                                                                                                                                                                                                                                                                                                                                                |
 | `volume` / `loop`                                                             | -                                                                                              | -               | ⚠️ 当前被内部逻辑覆盖（音量以 store 为准、loop 由播放模式决定），见「说明」                                                                                                                                                                                                                                                                                                                                                                                              |
 
@@ -296,34 +298,39 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 
 `IPlayerActions` 继承 `IPlaylistActions`（来自 [`player-state.ts`](../../types/player/player-state.ts)）并复用底层 `mute` / `unmute`：
 
-| 方法                               | 说明                                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mute` / `unmute`                  | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                                                                           |
-| `onPlay` / `onPause`               | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`）                                                           |
-| `playNext` / `playPrev`            | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                                                                                  |
-| `onTogglePlay`                     | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                                                                            |
-| `onSwitchPlayMode`                 | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）                                                                         |
-| `onSeek(seconds)`                  | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）                                                                         |
-| `onSeekForward` / `onSeekBackward` | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                                                                                |
-| `onVolumeChange(v)`                | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                                                                                |
-| `onRateChange(rate)`               | 设置倍速                                                                                                                                                     |
-| `onToggleMute`                     | 静音 / 取消静音 / 切换                                                                                                                                       |
-| `switchToPlaylistSong(song)`       | 播放单曲：不在列表则加入，切换目标，意图置播放                                                                                                               |
-| `removeFromPlaylist(id)`           | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                                                                             |
-| `clearPlaylist()`                  | 清空列表并停止播放                                                                                                                                           |
-| `addToPlaylist(songs)`             | 合并追加歌曲（按 id 去重，引用不变不更新）                                                                                                                   |
-| `addSongsAndPlay(songs)`           | 合并列表并播放传入列表的第一首                                                                                                                               |
-| `getSnapshot()`                    | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）                                                    |
-| `restoreSnapshot(snapshot, opts?)` | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程，进度等 `isReady` 后自动 seek；`opts.autoPlay` 恢复后自动播放、`opts.restoreTime` 是否恢复进度（默认 true） |
+| 方法                                   | 说明                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mute` / `unmute`                      | 底层透传：静音就是**纯粹的物理状态**，不经过意图层                                                                                                                                                                                                                                                                                                                                                                |
+| `onPlay` / `onPause`                   | **带意图态同步**的播放 / 暂停封装（`onPlay` 空列表不播；不再暴露底层 `play` / `pause` / `toggle`）                                                                                                                                                                                                                                                                                                                |
+| `playNext` / `playPrev`                | 上一首 / 下一首（300ms 节流；列表越界回绕）                                                                                                                                                                                                                                                                                                                                                                       |
+| `onTogglePlay`                         | 播放 / 暂停切换（按**意图态**取反；空列表不响应）                                                                                                                                                                                                                                                                                                                                                                 |
+| `onSwitchPlayMode`                     | 按 `single → loop → order → random` 循环切换模式，**返回切换后的模式**（`PlayMode`）                                                                                                                                                                                                                                                                                                                              |
+| `onSeek(seconds)`                      | 跳到指定秒，并**确保播放**（经 `canPlay` 校验：没歌 / 底层无资源时拦截，防虚假意图）                                                                                                                                                                                                                                                                                                                              |
+| `onSeekForward` / `onSeekBackward`     | 相对当前位置 ± `timeScale` 秒（快退钳制到 0）                                                                                                                                                                                                                                                                                                                                                                     |
+| `onVolumeChange(v)`                    | 设置音量（0 ~ 1，经 `useVolumeSync` 同步写回 store 并持久化）                                                                                                                                                                                                                                                                                                                                                     |
+| `onRateChange(rate)`                   | 设置倍速                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `onToggleMute`                         | 静音 / 取消静音 / 切换                                                                                                                                                                                                                                                                                                                                                                                            |
+| `switchToPlaylistSong(song)`           | 播放单曲：不在列表则加入，切换目标，意图置播放                                                                                                                                                                                                                                                                                                                                                                    |
+| `removeFromPlaylist(id)`               | 移除单曲；移除当前歌曲时自动接位（列表空则停止）                                                                                                                                                                                                                                                                                                                                                                  |
+| `clearPlaylist()`                      | 清空列表并停止播放                                                                                                                                                                                                                                                                                                                                                                                                |
+| `addToPlaylist(songs)`                 | 合并追加歌曲（按 id 去重，引用不变不更新）                                                                                                                                                                                                                                                                                                                                                                        |
+| `addSongsAndPlay(songs)`               | 合并列表并播放传入列表的第一首                                                                                                                                                                                                                                                                                                                                                                                    |
+| `insertToPlaylist(songs, index)`       | **指定位置插入**（按 id 去重，忽略已存在；index 越界自动 clamp）；不改变播放意图；空列表自动设第一首为当前                                                                                                                                                                                                                                                                                                        |
+| `movePlaylistSong(from, to)`           | **拖拽排序底层原语**：移动列表项位置，不改变当前播放歌曲（拖拽 UI 业务做，kit 给数据操作）                                                                                                                                                                                                                                                                                                                        |
+| `replacePlaylist(songs, keepCurrent?)` | **整体替换**播放列表；`keepCurrent` 默认 true（当前歌曲在新列表则保留，否则回退第一首）；空列表停止并重置意图                                                                                                                                                                                                                                                                                                     |
+| `getSnapshot()`                        | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）；                                                                                                                                                                                                                                                                                                       |
+| `restoreSnapshot(snapshot, opts?)`     | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程；**恢复 = 更新 UI 状态 + 按播放器 `autoPlay` prop 决定是否续播**（对齐「seek 即播放」；`autoPlay: false` 默认不续播、只更新 UI）；`opts.restoreTime` 默认 true 控制进度。⚠️ `autoPlay: true` 续播被拦截（无手势，表现"不出声"——非 bug）时：意图自动回退为暂停（UI 如实显示未播放）、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件（经 `onEvent` 监听） |
 
 > 运行时还额外暴露 `ensurePlaying` / `switchByOffset`（类型定义之外，供内部与其他模块使用，不建议业务直接依赖）。
 
-**播放列表操作说明**：这 5 个列表操作的订阅后透传自底层 store action，且**同时注册进控制器**——业务侧可以通过以下任一方式调用，**无需再直接依赖底层 store 方法**：
+**播放列表操作说明**：这 8 个列表操作的订阅后透传自底层 store action，且**同时注册进控制器**——业务侧可以通过以下任一方式调用，**无需再直接依赖底层 store 方法**：
 
 1. `useAudioPlayer` 的返回值（本 Hook 直接使用）；
 2. `usePlayerActions(audioId)`（从 `react-music-kit/hooks` 导入；基于控制器注册中心，可在任意组件中调用，未注册时返回兜底 no-op）；
 3. `AudioPlayer` 内置子组件（通过 `AudioPlayerContext` 自动解析 `audioId` 后调用 `usePlayerActions`）；
 4. 底层 store action（内部实现，`getOrCreatePlayerStore(audioId).getState()`，业务层通常无需直接使用）。
+
+**快照读写说明**：`getSnapshot` / `restoreSnapshot` 属于**生命周期能力**，与命令控制面分离——只从 `useAudioPlayer` 返回值（自定义播放器场景）或 `<AudioPlayer onReady>`（组件场景）获取，**不注册进控制器**（`usePlayerActions` 拿不到）；业务可长期持有收到的函数（内部走 ref 永远读最新实现）。
 
 ### 类型定义
 
@@ -334,8 +341,10 @@ import type {
   IAudioActions,
   IAudioConfig,
   IAudioState,
+  PlayerSnapshot,
   PlayMode,
   PlayUrlService,
+  RestoreSnapshotOptions,
   SongItem,
 } from 'react-music-kit';
 
@@ -459,6 +468,26 @@ export interface IPlayerConfig extends Omit<IAudioConfig, 'src'> {
   timeScale?: number;
   /** 播放器实例 ID，多实例隔离用 */
   audioId?: string;
+  /**
+   * 快照操作就绪回调（挂载后触发；audioId 变化重新触发）。
+   * 转发 { audioId, getSnapshot, restoreSnapshot }——快照读写入口，
+   * 不含任何存储逻辑（存储/恢复时机由业务自行决定）。
+   */
+  onReady?: (ctx: {
+    audioId: string;
+    getSnapshot: () => PlayerSnapshot;
+    /**
+     * 恢复快照（Partial 合并；恢复歌曲走正常加载流程）。
+     * 恢复 = 更新 UI 状态 + 按播放器 autoPlay prop 决定是否续播
+     * （autoPlay: true 尝试续播到快照位置、被浏览器策略拦截时意图回退
+     * 并触发 autoPlayBlocked 业务事件；false 默认只更新 UI 状态）。
+     * opts.restoreTime（默认 true）控制是否恢复进度。
+     */
+    restoreSnapshot: (
+      snapshot: Partial<PlayerSnapshot>,
+      opts?: RestoreSnapshotOptions,
+    ) => void;
+  }) => void;
 }
 
 export interface IPlayerProps extends IPlayerConfig {}
@@ -475,6 +504,12 @@ export interface IPlaylistActions {
   clearPlaylist: () => void;
   addToPlaylist: (songs: SongItem[]) => void;
   addSongsAndPlay: (songs: SongItem[]) => void;
+  /** 在指定位置插入歌曲（按 id 去重，不改变当前播放歌曲；列表空时自动设第一首为当前） */
+  insertToPlaylist: (songs: SongItem[], index: number) => void;
+  /** 拖拽排序原语：移动列表项位置，不改变当前播放歌曲 */
+  movePlaylistSong: (fromIndex: number, toIndex: number) => void;
+  /** 整体替换播放列表；keepCurrent 默认 true，尝试保留当前歌曲 */
+  replacePlaylist: (songs: SongItem[], keepCurrent?: boolean) => void;
 }
 
 export interface IPlayerActions
@@ -496,46 +531,67 @@ export interface IPlayerActions
 }
 
 export interface IPlayerReturnProps
-  extends IPlayerState, IPlayerActions, IPlaylistActions {}
+  extends IPlayerState, IPlayerActions, IPlaylistActions {
+  /**
+   * 导出播放状态快照（进度记忆 / 跨端同步用；持久化由业务负责）。
+   * 只从本 Hook 返回值 / onReady 获取，不在 usePlayerActions 中。
+   */
+  getSnapshot: () => PlayerSnapshot;
+  /**
+   * 恢复快照（Partial 合并；恢复歌曲走正常加载流程）。
+   * 恢复 = 更新 UI 状态 + 按播放器 autoPlay prop 决定是否续播
+   * （「seek 即播放」；false 默认不续播）；opts.restoreTime（默认 true）
+   * 控制进度。⚠️ autoPlay: true 续播被浏览器策略拦截（无手势，非 bug）：
+   * 意图自动回退为暂停、进度仍恢复，并触发 autoPlayBlocked 业务事件
+   * （经 onEvent 监听，检测在 useMedia 底层，无额外回调）。
+   */
+  restoreSnapshot: (
+    snapshot: Partial<PlayerSnapshot>,
+    opts?: RestoreSnapshotOptions,
+  ) => void;
+}
 ```
 
 > `useAudioPlayer` 从 `react-music-kit/hooks` 导入；以上类型从 `react-music-kit` 导入。
 
 ### 目录结构
 
-| 文件                                                                 | 职责                                                                                                                                     |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [index.ts](index.ts)                                                 | Hook 实现与导出：组装 refs / 按 audioId 获取 store / 订阅 / useAudio / 各 effect / 控制器注册                                            |
-| [actions/usePlayerActions.ts](actions/usePlayerActions.ts)           | 业务操作：切歌（300ms 节流）、切换模式、seek 封装、`onPlay` / `onPause`（意图同步封装）、`canPlay` 校验（没歌 / 无资源拦截，防虚假意图） |
-| [effects/useLoadSong.ts](effects/useLoadSong.ts)                     | 监听目标歌曲变化 → 调 `service` 取地址 → `setAudioSrc`（token 竞态保护；只有底层挂了 src 才清空，避免重复 emptied）                      |
-| [effects/useIntentAlign.ts](effects/useIntentAlign.ts)               | 意图对账：音频就绪后把「播放 / 暂停意图」落为物理动作；切源中（`isSwitchingSrcRef`）绝不干预                                             |
-| [effects/useEndedHandler.ts](effects/useEndedHandler.ts)             | 播完事件 → 按播放模式推进下一首                                                                                                          |
-| [effects/useVolumeSync.ts](effects/useVolumeSync.ts)                 | store ↔ audio 音量双向同步（阈值防回环）                                                                                                 |
-| [effects/useRafTimeSync.ts](effects/useRafTimeSync.ts)               | rAF 循环把 `currentTime` 高精度写入时间 store（按 audioId）                                                                              |
-| [effects/useBatchStateSync.ts](effects/useBatchStateSync.ts)         | 低频批量把 duration / playing / isReady 写回 physical store                                                                              |
-| [effects/useFullPhysicalSync.ts](effects/useFullPhysicalSync.ts)     | 把完整物理态（audioEl / buffering / buffered / ended / isLive / seeking / muted / preservesPitch / playbackRate）写回 physical store     |
-| [effects/useWakeLock.ts](effects/useWakeLock.ts)                     | 播放期间申请屏幕唤醒锁（可选）                                                                                                           |
-| [effects/useMediaSession.ts](effects/useMediaSession.ts)             | 系统媒体会话（可选）：锁屏 / 媒体键控制、歌曲元数据、播放状态与进度同步                                                                  |
-| [effects/useAudioInterruption.ts](effects/useAudioInterruption.ts)   | 系统音频打断处理（可选）：识别系统级暂停、暂停意图、打断结束自动恢复                                                                     |
-| [effects/usePlayerEvents.ts](effects/usePlayerEvents.ts)             | 统一播放生命周期事件分发（状态驱动 + 命令式 + 底层媒体事件合并）                                                                         |
-| [effects/useNetworkRecovery.ts](effects/useNetworkRecovery.ts)       | 网络恢复（可选）：断网/源过期自动刷新续播、错误重试（配合 behaviors.network.loadRetry）                                                  |
-| [effects/usePreloadNext.ts](effects/usePreloadNext.ts)               | 下一首预加载（可选）：进度阈值触发、URL 缓存、媒体预取（metadata / range）                                                               |
-| [effects/preloadMedia.ts](effects/preloadMedia.ts)                   | 媒体资源预取：range 预取首段字节（服务端不支持时降级 metadata），省流 / 2G 跳过                                                          |
-| [effects/preloadCache.ts](effects/preloadCache.ts)                   | URL 预取缓存：LRU 容量淘汰 + TTL 过期（默认 5 分钟 / 3 首）                                                                              |
-| [effects/useResetOnEmpty.ts](effects/useResetOnEmpty.ts)             | 边界处理：列表被清空时重置底层倍速为 1（防止空列表选倍速后，新歌以异常倍速播放）                                                         |
-| [effects/useDefaultPlayList.ts](effects/useDefaultPlayList.ts)       | 初始化默认播放列表（只调 `addToPlaylist`；首播目标由 store 的 `addToPlaylist` 内部处理：无有效当前歌曲时选中第一首用于预加载）           |
-| [effects/useControllerRegister.ts](effects/useControllerRegister.ts) | 用 Proxy 把最新操作方法按 audioId 注册到控制器 store                                                                                     |
-| [refs/useLoadRefs.ts](refs/useLoadRefs.ts)                           | 加载竞态 / 节流相关的 ref 集合（token、已加载 / 加载中歌曲 id、切歌时间戳）                                                              |
-| [constants.ts](constants.ts)                                         | 切歌节流窗口、音量同步容差                                                                                                               |
+| 文件                                                                 | 职责                                                                                                                                            |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [index.ts](index.ts)                                                 | Hook 实现与导出：组装 refs / 按 audioId 获取 store / 订阅 / useAudio / 各 effect / 控制器注册 / 快照读写                                        |
+| [actions/usePlayerActions.ts](actions/usePlayerActions.ts)           | 业务操作：切歌（300ms 节流）、切换模式、seek 封装、`onPlay` / `onPause`（意图同步封装）、`canPlay` 校验（没歌 / 无资源拦截，防虚假意图）        |
+| [effects/useLoadSong.ts](effects/useLoadSong.ts)                     | 监听目标歌曲变化 → 调 `service` 取地址 → `setAudioSrc`（token 竞态保护；只有底层挂了 src 才清空，避免重复 emptied）                             |
+| [effects/useIntentAlign.ts](effects/useIntentAlign.ts)               | 意图对账：音频就绪后把「播放 / 暂停意图」落为物理动作；切源中（`isSwitchingSrcRef`）绝不干预                                                    |
+| [effects/useEndedHandler.ts](effects/useEndedHandler.ts)             | 播完事件 → 按播放模式推进下一首                                                                                                                 |
+| [effects/useVolumeSync.ts](effects/useVolumeSync.ts)                 | store ↔ audio 音量双向同步（阈值防回环）                                                                                                        |
+| [effects/useRafTimeSync.ts](effects/useRafTimeSync.ts)               | rAF 循环把 `currentTime` 高精度写入时间 store（按 audioId）                                                                                     |
+| [effects/useBatchStateSync.ts](effects/useBatchStateSync.ts)         | 低频批量把 duration / playing / isReady 写回 physical store                                                                                     |
+| [effects/useFullPhysicalSync.ts](effects/useFullPhysicalSync.ts)     | 把完整物理态（audioEl / buffering / buffered / ended / isLive / seeking / muted / preservesPitch / playbackRate）写回 physical store            |
+| [effects/useWakeLock.ts](effects/useWakeLock.ts)                     | 播放期间申请屏幕唤醒锁（可选）                                                                                                                  |
+| [effects/useMediaSession.ts](effects/useMediaSession.ts)             | 系统媒体会话（可选）：锁屏 / 媒体键控制、歌曲元数据、播放状态与进度同步                                                                         |
+| [effects/useAudioInterruption.ts](effects/useAudioInterruption.ts)   | 系统音频打断处理（可选）：识别系统级暂停、暂停意图、打断结束自动恢复                                                                            |
+| [effects/usePlayerEvents.ts](effects/usePlayerEvents.ts)             | 统一播放生命周期事件分发（状态驱动 + 命令式 + 底层媒体事件合并）                                                                                |
+| [effects/usePlayedEvent.ts](effects/usePlayedEvent.ts)               | 有效播放判定 → emit played（behaviors.history 阈值可配，默认 30s / 0.3）                                                                        |
+| [effects/useNetworkRecovery.ts](effects/useNetworkRecovery.ts)       | 网络恢复（可选）：断网/源过期自动刷新续播、错误重试（配合 behaviors.network.loadRetry）                                                         |
+| [effects/usePreloadNext.ts](effects/usePreloadNext.ts)               | 下一首预加载（可选）：进度阈值触发、URL 缓存、媒体预取（metadata / range）                                                                      |
+| [effects/preloadMedia.ts](effects/preloadMedia.ts)                   | 媒体资源预取：range 预取首段字节（服务端不支持时降级 metadata），省流 / 2G 跳过                                                                 |
+| [effects/preloadCache.ts](effects/preloadCache.ts)                   | URL 预取缓存：LRU 容量淘汰 + TTL 过期（默认 5 分钟 / 3 首）                                                                                     |
+| [effects/useResetOnEmpty.ts](effects/useResetOnEmpty.ts)             | 边界处理：列表被清空时重置底层倍速为 1（防止空列表选倍速后，新歌以异常倍速播放）                                                                |
+| [effects/useDefaultPlayList.ts](effects/useDefaultPlayList.ts)       | 初始化默认播放列表（只调 `addToPlaylist`；首播目标由 store 的 `addToPlaylist` 内部处理：无有效当前歌曲时选中第一首用于预加载）                  |
+| [effects/useControllerRegister.ts](effects/useControllerRegister.ts) | 用 Proxy 把最新命令操作方法按 audioId 注册到控制器 store（layout 阶段注册，早于业务挂载期调用）                                                 |
+| [effects/useSnapshot.ts](effects/useSnapshot.ts)                     | 快照读写（`getSnapshot` / `restoreSnapshot`）+ 进度恢复（pendingResume → isReady 后 seek）+ `onReady` 回调转发；续播由播放器 autoPlay prop 决定 |
+| [refs/useLoadRefs.ts](refs/useLoadRefs.ts)                           | 加载竞态 / 节流相关的 ref 集合（token、已加载 / 加载中歌曲 id、切歌时间戳）                                                                     |
+| [constants.ts](constants.ts)                                         | 切歌节流窗口、音量同步容差                                                                                                                      |
 
 ## 说明
 
 ### 快照与进度记忆
 
-- **原子读写**：`getSnapshot()` 导出列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序；`restoreSnapshot(snapshot, { autoPlay?, restoreTime? })` Partial 合并恢复——恢复歌曲走正常加载流程（fade/切源/预加载自动），进度挂 `pendingResumeRef` 等 `isReady` 后自动 seek（网络慢也正确恢复），随机模式可完整恢复洗牌顺序；
-- **持久化边界**：存储 key、介质（localStorage/IndexedDB/服务端）、保存时机（卸载/定时/暂停时）、账号隔离全部由业务负责——kit 不内置任何快照持久化，跨端同步即「一端 getSnapshot → 序列化 → 另一端 restoreSnapshot」；
-
-## 说明
+- **原子读写**：`getSnapshot()` 导出列表/歌曲/模式/进度/时长/音量/静音/倍速/音调/洗牌顺序；`restoreSnapshot(snapshot, { restoreTime? })` Partial 合并恢复——恢复歌曲走正常加载流程（fade/切源/预加载自动），进度挂 `pendingResumeRef` 等 `isReady` 后自动 seek（网络慢也正确恢复，暂停态 seek 会手动同步时间 store 让进度条立即展示），随机模式可完整恢复洗牌顺序；
+- **时长兜底**：快照含 `duration`（秒，有限值）——网络差、音频时长尚未读取时，恢复会把快照时长**预写入 physical store**（进度条缓冲比 / 时间展示立即可用），音频真实时长到达后自动覆盖；`preservesPitch` 随快照恢复（与音量/静音/倍速同类的用户偏好）；
+- **续播由 `autoPlay` prop 决定**：`autoPlay: true` 时恢复快照尝试续播到快照位置（走 `ensurePlaying` 校验链：没歌不播 / 无资源拦截 / canPlay 校验）；`autoPlay: false`（默认）只更新 UI 状态不续播。续播被浏览器自动播放策略拦截（无手势）时：意图自动回退为暂停、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件——检测在 useMedia 底层（`NotAllowedError` → 媒体事件），经 `onEvent` 监听即可提示「点击播放继续」；
+- **两处入口**：`useAudioPlayer` 返回值（自定义播放器场景）与 `<AudioPlayer onReady>`（组件场景，挂载后回调转发 `{ audioId, getSnapshot, restoreSnapshot }`）——**不在 `usePlayerActions` 控制器注册中暴露**（快照读写属于生命周期能力，与命令控制面分离）；业务可长期持有收到的函数（内部走 ref 永远读最新实现）；
+- **持久化边界**：存储 key、介质（localStorage/IndexedDB/服务端）、保存时机（卸载/定时/暂停时）、账号隔离全部由业务负责——kit 不内置任何快照持久化，跨端同步即「一端 getSnapshot → 序列化 → 另一端 restoreSnapshot」。
 
 ### 意图态 / 物理态分离
 
@@ -621,12 +677,12 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 3. 播放结束与播放模式（[useEndedHandler.ts](effects/useEndedHandler.ts)）
 
-| 模式              | 播完行为                                       | 实现                                             |
-| ----------------- | ---------------------------------------------- | ------------------------------------------------ |
-| `single` 单曲循环 | 自动从头循环                                   | 音频层 `loop = true`（`ended` 事件根本不会触发） |
-| `loop` 列表循环   | 接下一首，末首回到第一首                       | `(index + 1) % length`                           |
-| `order` 顺序播放  | 接下一首；**最后一首播完停止**（意图置为暂停） | 末首直接 `pause() + setIsPlaying(false)`         |
-| `random` 随机播放 | 随机下一首（避开当前首；单曲列表则重播）       | `do/while` 随机取索引                            |
+| 模式              | 播完行为                                                                                           | 实现                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `single` 单曲循环 | 自动从头循环                                                                                       | 音频层 `loop = true`（`ended` 事件根本不会触发）                                |
+| `loop` 列表循环   | 接下一首，末首回到第一首                                                                           | `(index + 1) % length`                                                          |
+| `order` 顺序播放  | 接下一首；**最后一首播完停止**（意图置为暂停）                                                     | 末首直接 `pause() + setIsPlaying(false)`                                        |
+| `random` 随机播放 | 洗牌队列推进下一首（**一轮内每首歌各播一次、不重复**；单曲列表则重播；轮末自动重新洗牌开启新一轮） | `nextShuffleSongId` 沿 `shuffleOrder` 前进；轮末 `buildNextRoundOrder` 重新洗牌 |
 
 防御性处理：切歌节流窗口内的延迟 `ended` 事件被忽略；意图已切走（`currentPlayingSongId ≠ 已加载歌曲`）的过期 `ended` 事件被忽略。
 
@@ -652,7 +708,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 8. 控制器注册与全局操作（[useControllerRegister.ts](effects/useControllerRegister.ts)）
 
-挂载时把操作方法通过 **Proxy** 按 `audioId` 注册到控制器 store —— 外部拿到的是稳定引用，但每次调用都会转发到**最新**的方法闭包；卸载自动注销（带本次注册的 proxy 做引用校验，不会误删后挂载实例的新注册）。注册的方法包含：`playNext` / `playPrev` / `onTogglePlay` / `onPlay` / `onPause` / `onSwitchPlayMode` / `onSeek` 系列 / `onVolumeChange` / `onRateChange` / `onToggleMute` / `mute` / `unmute` + 5 个列表操作。业务侧配套 [`usePlayerActions(audioId)`](../player/hooks/usePlayerActions.ts) 取用，`useAudioPlayer` 未挂载时返回**兜底空方法**（不会报错，开发环境对被吞掉的调用输出警告）。
+挂载时把命令操作方法通过 **Proxy** 按 `audioId` 注册到控制器 store —— 外部拿到的是稳定引用，但每次调用都会转发到**最新**的方法闭包；卸载自动注销（带本次注册的 proxy 做引用校验，不会误删后挂载实例的新注册）。注册在 **layout 阶段**完成（早于业务挂载期的 passive effect 调用）；兜底 `usePlayerActions` 为**调用时实时解析**（已注册则委托真实方法，挂载窗口调用安全）。注册的方法包含：`playNext` / `playPrev` / `onTogglePlay` / `onPlay` / `onPause` / `onSwitchPlayMode` / `onSeek` 系列 / `onVolumeChange` / `onRateChange` / `onToggleMute` / `mute` / `unmute` + 8 个列表操作（**不含** `getSnapshot` / `restoreSnapshot`——快照读写从 `useAudioPlayer` 返回值或 `AudioPlayer` 的 `onReady` 获取）。业务侧配套 [`usePlayerActions(audioId)`](../player/hooks/usePlayerActions.ts) 取用，`useAudioPlayer` 未挂载时返回**兜底空方法**（不会报错，开发环境对被吞掉的调用输出警告）。
 
 #### 9. 空列表边界处理（[useResetOnEmpty.ts](effects/useResetOnEmpty.ts)）
 
@@ -683,7 +739,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 - **状态驱动**：`play` / `pause` / `ended` / `songChange` / `modeChange` 由 React 状态变化生成（保证与 UI 展示一致，不重复触发）；
 - **命令式**：`seek` / `error` 由内部动作显式 `emit`（如拖动进度条、加载失败）；
-- **底层媒体事件**：底层全部离散事件（不含高频 `timeupdate` / `progress`）统一合并进 `onEvent`——`error` 映射为上层 `error` 事件，其余包装为 `{ type: 'media', event }`（**不单独暴露 `onMediaEvent`**，避免 API 冗余）；
+- **底层媒体事件**：底层全部离散事件（不含高频 `timeupdate` / `progress`）统一合并进 `onEvent`——`error` 映射为上层 `error` 事件，`autoPlayBlocked` 映射为上层 `autoPlayBlocked` 事件，其余包装为 `{ type: 'media', event }`（**不单独暴露 `onMediaEvent`**，避免 API 冗余）；
 - **快捷回调**：`onPlay` / `onPause` / `onEnded` / `onSeek` / `onSongChange` / `onModeChange` 是 `onEvent` 的语法糖，内部同样会触发 `onEvent`。
 
 #### 13. 下一首预加载（[usePreloadNext.ts](effects/usePreloadNext.ts)，`behaviors.preloadNext`）
@@ -704,28 +760,27 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 ### 使用场景
 
-### 使用场景
-
 1. **自定义播放器 UI**：在业务组件内直接调用 `useAudioPlayer`，自取自用状态与操作——简单直接，适合完全自定义 UI。
 2. **开箱即用的业务播放器 UI**：[`AudioPlayer`](../../pc/components/AudioPlayer/README.md) 内部调用本 Hook，并提供完整控制栏与子组件。
-3. **全局控制**：在应用某处挂载使用某个 `audioId` 的播放器（或直接 `useAudioPlayer`），任意子组件用 `usePlayerActions(audioId)` 拿全局操作（含兜底）。
+3. **全局控制**：在应用某处挂载使用某个 `audioId` 的播放器（或直接 `useAudioPlayer`），任意子组件用 `usePlayerActions(audioId)` 拿全局命令操作（含兜底）。
 4. **歌词联动**：[Lrc](../../shared/components/Lrc/README.md) / [Yrc](../../shared/components/Yrc/README.md) / [KaraokeLyric](../../shared/components/KaraokeLyric/README.md) 播放进度由外部从时间 store 订阅后传入。
 5. **store 驱动 UI**：播放列表弹层、歌曲信息等组件直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关。
 6. **多播放器**：不同 `audioId` 的主播放器 / 迷你播放器可共存，互不干扰。
+7. **进度记忆 / 恢复上次播放**：`getSnapshot` / `restoreSnapshot`（返回值或 `onReady`）原子读写，持久化由业务负责——卸载保存、挂载恢复，`autoPlay` prop 决定恢复后是否续播。
 
 ### 注意事项
 
 - **多实例通过 `audioId` 隔离**：同一 `audioId` 对应同一套 store / 控制器 / 持久化数据，**同一 id 只应挂载一个 `useAudioPlayer`**；不同 id 可以共存。默认 id 为 `"__default__"`。
-- **事件处理**：业务事件统一通过 `onEvent`（错误走 `error` 事件）+ 快捷回调获取；底层进度用 `onTimeUpdate(time)` 回调，原生媒体事件可从物理 store 取 `audioEl` 自行 `addEventListener`（记得在清理函数中解绑）；状态变化通过返回值或 `usePlayerStore` / `usePlayerPhysicalStore` / `usePlaybackTimeStore` 订阅。
+- **事件处理**：业务事件统一通过 `onEvent`（错误走 `error` 事件、续播被拦截走 `autoPlayBlocked` 事件）+ 快捷回调获取；底层进度用 `onTimeUpdate(time)` 回调，原生媒体事件可从物理 store 取 `audioEl` 自行 `addEventListener`（记得在清理函数中解绑）；状态变化通过返回值或 `usePlayerStore` / `usePlayerPhysicalStore` / `usePlaybackTimeStore` 订阅。
 - **`service` 的返回约定**：返回 `null` / `undefined` 表示「无播放地址」→ 自动暂停并停止播放意图；抛异常同样按失败处理（暂停 + 停止意图）。
-- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
+- **启用淡入淡出 / 频谱时统一 CORS**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**，已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。
 - **错误统一走 `onEvent` 的 `error` 事件**：音频出错时内部处理**始终先执行**（打印错误 + 暂停音频 + 暂停意图；可恢复错误且开启 `behaviors.network.enableNetworkRecovery` 时保持意图续播），随后触发 `onEvent({ type: "error", code, message, song })`；取链最终失败走 `onLoadError`。
-- **`autoPlay` 默认 false（与底层 `useAudio` 一致）**：本 Hook 不直接传 `src`，切歌后的自动播放由「意图态」决定（`useLoadSong` 换源时传最新意图）；显式传 `autoPlay: true` 时主要影响底层 `preload` 提升规则（`preload="none"` 会被提升为 `"auto"`），且整体受浏览器自动播放策略限制。
+- **`autoPlay` 默认 false（与底层 `useAudio` 一致）**：本 Hook 不直接传 `src`，切歌后的自动播放由「意图态」决定（`useLoadSong` 换源时传最新意图）；显式传 `autoPlay: true` 时主要影响底层 `preload` 提升规则（`preload="none"` 会被提升为 `"auto"`），且整体受浏览器自动播放策略限制；**同时决定 `restoreSnapshot` 是否续播**（true 尝试续播到快照位置，被浏览器拦截时触发 `autoPlayBlocked` 事件、意图回退；false 只更新 UI 状态）。
 - **初始音量以 store 为准**：首次音量取持久化 store 中的值（无则 `0.3`），传入的 `volume` prop 会被覆盖；运行期音量也以 store 为权威（双向同步）。
 - **`loop` prop 被播放模式覆盖**：音频层 `loop` 恒等于 `playMode === "single"`，传入的 `loop` 不生效。
-- **`onSeek` 会确保播放**：拖动进度条后即使原处于暂停态也会开始播放（`ensurePlaying` 内含 `canPlay` 校验：没歌 / 底层无资源时拦截，防止虚假意图）；快进快退用 `onSeekForward` / `onSeekBackward`。
+- **`onSeek` 会确保播放**：拖动进度条后即使原处于暂停态也会开始播放（`ensurePlaying` 内含 `canPlay` 校验：没歌 / 底层无资源时拦截，防止虚假意图）；快进快退用 `onSeekForward` / `onSeekBackward`。歌词组件 `onSeek` 已统一**秒口径**，可直接透传本 Hook 的 `onSeek`。
 - **切歌节流 300ms**：连点「上一首 / 下一首」会被节流（[constants.ts](constants.ts) 可调）。
-- **控制器按 id 分键**：`usePlayerActions(audioId)` 取指定实例；未注册时返回 no-op 兜底（开发环境下对被吞掉的调用输出警告）。
+- **控制器按 id 分键**：`usePlayerActions(audioId)` 取指定实例的命令操作；未注册时返回 no-op 兜底（开发环境下对被吞掉的调用输出警告）。**快照读写不在控制器中**——从 `useAudioPlayer` 返回值或 `AudioPlayer` 的 `onReady` 获取。
 - **卸载自动复位物理态**：卸载时复位 physical store（`reset()`）并清零时间 store——不再残留死 `audioEl` 引用与「假播放中」快照；音量在 player store（持久化的用户设置），卸载不清零；同 id 重新挂载时物理态从初始值开始。
 - **`defaultPlayList` 不再强制指定首播**：只把列表合并进 store；「无有效当前歌曲时选中第一首」的逻辑在 store 的 `addToPlaylist` 内部（用于底层预加载，**不改变播放意图**）——持久化恢复、同 id 重新挂载时原播放位置都会被保留。
 - **不再暴露底层 `play` / `pause` / `toggle`**：使用带意图态同步的 `onPlay` / `onPause` / `onTogglePlay`（`onPlay` 空列表不播）；静音用 `mute` / `unmute`（纯物理状态，不经过意图层）。
@@ -735,4 +790,5 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 - **`behaviors.mediaSession.enabled` 依赖浏览器支持**：仅支持 MediaSession API 的浏览器生效（不支持时静默降级）；锁屏进度需要有效 `duration`，直播流不展示进度；锁屏拖进度走底层 `seek`（不改变播放 / 暂停意图）。
 - **系统音频打断默认开启**：`behaviors.interruption.enabled` 默认 `true`——来电 / 其他应用占用音频时自动暂停并暂停意图；`resumeOnInterruptionEnd` 默认 `false`（打断结束后保持暂停，由用户手动继续），需要自动恢复时显式开启。
 - **断网自动恢复（`behaviors.network.enableNetworkRecovery` 默认开启）**：断网前正在播放时，恢复联网后自动续播（断网期间意图因重试失败被暂停也会恢复；断网前手动暂停的不恢复）；网络类错误不清预加载缓存，缓存 URL 会被复用以加速恢复。
+- **快照恢复的续播语义**：`restoreSnapshot` 恢复 = 更新 UI 状态 + 按 `autoPlay` prop 决定续播；续播被浏览器自动播放策略拦截（无手势）时意图自动回退、进度仍恢复（进度条展示快照时间），经 `onEvent` 的 `autoPlayBlocked` 事件提示业务——**不是 kit 的 bug**，业务提示用户点击播放即可。
 - **与 `useAudio` 的分工**：只做单音频播放（无列表 / 无模式）用底层 Hook（或 [`Audio`](../../pc/components/Audio/README.md) UI）；涉及列表、模式、地址解析、全局控制时用本 Hook（或 [`AudioPlayer`](../../pc/components/AudioPlayer/README.md)）。

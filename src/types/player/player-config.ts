@@ -4,6 +4,7 @@ import type { FadeCurve } from '../media/media-fade';
 import type { PlayModeConfig } from '../playMode';
 import type { PlayUrlService, SongItem } from '../song';
 import { PlayerEvent } from './player-events';
+import { PlayerSnapshot, RestoreSnapshotOptions } from './player-snapshot';
 
 export interface PreloadNextConfig {
   /** 是否启用下一首预加载（仅控制「主动预取」），默认 true；置 false 时 URL 缓存读写仍保留，切歌仍会复用缓存 */
@@ -148,6 +149,26 @@ export interface IPlayerBehaviors {
   history?: PlayerHistoryConfig;
 }
 
+/** onReady 快照操作就绪上下文（useAudioPlayer 挂载后回调转发，业务可长期持有） */
+export interface PlayerReadyCtx {
+  /** 播放器实例 id（多实例 / 通用回调场景区分用） */
+  audioId: string;
+  /** 导出播放状态快照（列表 / 当前歌 / 模式 / 进度 / 音量 / 倍速 / 洗牌） */
+  getSnapshot: () => PlayerSnapshot;
+  /**
+   * 恢复快照（Partial 合并；恢复歌曲走正常加载流程）。
+   * 恢复 = 更新 UI 状态 + 按播放器 autoPlay prop 决定是否续播
+   * （与「seek 即播放」对齐）：`autoPlay: true` 尝试续播到快照位置
+   * （被浏览器策略拦截时意图回退、进度仍恢复，触发 `autoPlayBlocked`
+   * 业务事件）；`autoPlay: false`（默认）不续播、只更新 UI 状态。
+   * opts.restoreTime（默认 true）控制是否恢复进度。
+   */
+  restoreSnapshot: (
+    snapshot: Partial<PlayerSnapshot>,
+    opts?: RestoreSnapshotOptions,
+  ) => void;
+}
+
 /** 上层业务播放器的配置 = 底层配置（除 src / onMediaEvent）+ 业务配置（媒体相关参数透传底层，业务行为统一挂 `behaviors`，错误统一走 onEvent 的 error 事件） */
 export interface IPlayerConfig extends Omit<
   IAudioConfig,
@@ -164,6 +185,12 @@ export interface IPlayerConfig extends Omit<
   timeScale?: number;
   /** 播放器实例 ID，多实例隔离用；不传时复用 audioId 或默认实例 */
   audioId?: string;
+  /**
+   * 快照操作就绪回调（挂载后触发；audioId 变化重新触发）。
+   * 供 <AudioPlayer> 等 UI 组件透传给上层业务使用。
+   * 仅转发控制器，不含任何存储逻辑——存储/恢复时机由业务自行决定。
+   */
+  onReady?: (ctx: PlayerReadyCtx) => void;
 
   /** 最终加载失败回调 */
   onLoadError?: (song: SongItem, error: unknown, attempts: number) => void;
