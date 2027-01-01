@@ -207,7 +207,7 @@ const { onTogglePlay, playNext, addSongsAndPlay } =
 
 ### 使用场景
 
-1. **UI 订阅渲染**：播放列表（[AudioPlayer/PlayList](../pc/components/AudioPlayer/parts/PlayList/index.tsx)）、歌曲信息（[AudioPlayer/SongInfo](../pc/components/AudioPlayer/parts/SongInfo/index.tsx)）直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关；
+1. **UI 订阅渲染**：播放列表（AudioPlayer/PlayList）、歌曲信息（AudioPlayer/SongInfo）直接订阅 `usePlayerStore(selector, audioId)` 渲染，与 Hook 返回值无关；
 2. **真实播放状态**：播放按钮、进度条、缓冲展示订阅 `usePlayerPhysicalStore(selector, audioId)`；
 3. **歌词联动**：[Lrc](../shared/components/Lrc/README.md) / [Yrc](../shared/components/Yrc/README.md) / [KaraokeLyric](../shared/components/KaraokeLyric/README.md) 的 `currentTimeMs` 通常由父组件订阅 `usePlaybackTimeStore` 后传入；
 4. **全局控制**：任意组件用 `usePlayerActions(audioId)` 拿指定实例的全局操作（含兜底），无需层层传 props；

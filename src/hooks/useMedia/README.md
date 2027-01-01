@@ -309,19 +309,19 @@ switchSrc(next, autoPlay?)
 - **回到直播边缘**：`seekToLiveEdge(autoPlay?)` 优先取适配器位置，回退 `seekable` / `buffered` 末端并钳制，默认同时恢复播放；
 - **HLS**：`sourceType` 默认 `"auto"`，`.m3u8` 自动启用适配器——支持原生 HLS 的浏览器直接原生播放，其余通过 `hls.js`（peerDependency，动态 import）播放；未安装且不支持原生时触发 `MEDIA_ERR_SRC_NOT_SUPPORTED` 错误；也可通过 `sourceAdapter` 注入自定义实现。
 
-#### 10. 音量淡入淡出（[core/fadeController.ts](core/fadeController.ts)，`enableFade`）
+#### 10. 音量淡入淡出（core/fadeController.ts，`enableFade`）
 
-- **共享音频链路**：淡入淡出与 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 [webAudioGraph](../../utils/webAudioGraph.ts)）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
+- **共享音频链路**：淡入淡出与 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 webAudioGraph）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
 - **降级策略**：环境不支持 Web Audio、或元素跨域未配置 CORS 导致无法创建 source 时，淡入淡出静默失效，播放走原生路径（不影响声音）；
 - **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；渐变曲线由 `curve` 决定（`linear` 用 `linearRampToValueAtTime`，`equal-power` 用 `setValueCurveAtTime` 预生成 sin² 曲线）；`abortFade` 只中断淡入淡出不动 gain（暂停/切源链路用，避免去咔哒尾巴爆音），`cancel` 额外恢复 gain=1（play 失败兜底 / 关闭淡入淡出）；
 
-**均衡器**（[core/eqController.ts](core/eqController.ts)，`eq`）：
+**均衡器**（core/eqController.ts，`eq`）：
 
 - **形态**：三级优先级归一为滤波链——`bands`（任意频段，peaking，Q 默认 1.1）> `preset`（`EQ_PRESETS` 六套：摇滚/流行/古典/爵士/人声/重低音，展开为标准 10 段 `EQ_FREQUENCIES` 31Hz~16kHz）> 三段快捷（lowshelf 100Hz / peaking 1kHz Q=0.7 / highshelf 10kHz）；
 - **动态插拔**：启用时在共享图插入 `source → EQ → gain`；未启用不建图、原生直通，不影响降级语义；
 - **无爆音**：增益调整走 `setTargetAtTime` 平滑过渡（无 zipper）；启用时以 0dB 起步再平滑到目标；禁用或频段结构变化（切预设 / 改 bands）时先平滑回 0 再重建（无响度跳变）；
 - **与淡入淡出共存**：EQ 在 gain 之前，fade 照常作用于 EQ 后的信号；频谱分析从 source 分支读取（**EQ 前的原始信号**，视觉不随 EQ 变化）；
-- **AudioContext 自动恢复（统一收口）**：建图发生在用户手势前时 context 处于 suspended（此时所有经图路由的声音整体静音）；恢复由**共享图统一负责**（[webAudioGraph](../../utils/webAudioGraph.ts) 建图时挂 `'play'` 监听 + 立即尝试一次）——fade / EQ / 频谱及未来任何消费者接入图即自动获得，无需各自实现 resume；
+- **AudioContext 自动恢复（统一收口）**：建图发生在用户手势前时 context 处于 suspended（此时所有经图路由的声音整体静音）；恢复由**共享图统一负责**（webAudioGraph 建图时挂 `'play'` 监听 + 立即尝试一次）——fade / EQ / 频谱及未来任何消费者接入图即自动获得，无需各自实现 resume；
 - 启用后元素仍可继续使用 `volume` / `muted`（元素音量在进入 Web Audio 链路前生效）。
 
 **淡入淡出与跨域**：淡入淡出基于 Web Audio `MediaElementAudioSourceNode`：跨域音频必须设置 `crossOrigin="anonymous"`（或 `"use-credentials"`）且服务端返回 CORS 头，否则浏览器会输出静音；不满足条件时代码会**自动降级为直接 play / pause（无淡入淡出）**已建图后切到不支持 CORS 的跨域源时，useMedia / useAudioPlayer 会自动重建媒体元素降级**（新元素不建图走原生输出：无淡入淡出 / 频谱但不会静音，播放进度与播放状态自动迁移）；若业务自行直接操作媒体元素（绕过切源流程），则仍需保证所有音频源统一同源或满足 CORS。

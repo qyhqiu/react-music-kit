@@ -15,7 +15,7 @@ mobile: false
 
 ## 何时使用
 
-`Audio` 是**无业务依赖的通用音频 UI 组件**，是对底层 [`useAudio`](../../hooks/useAudio/README.md) Hook 的「可组合 UI 封装」。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 音量/倍速 + 预设布局」，所有播放能力仍然来自 `useAudio`。
+`Audio` 是**无业务依赖的通用音频 UI 组件**，是对底层 [`useAudio`](../../../hooks/useAudio/README.md) Hook 的「可组合 UI 封装」。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 音量/倍速 + 预设布局」，所有播放能力仍然来自 `useAudio`。
 
 - **内置预设布局**：`progress`（进度条版，默认）/ `controls`（完整控制栏）/ `icon`（仅播放按钮），以及 `type="none"` 自由组装
 - **完全自定义**：`type="none"` + `children` 自由组装；也可以在使用预设的基础上追加自定义内容
@@ -60,7 +60,7 @@ mobile: false
 > `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）：
 >
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
-> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../hooks/useAudio/README.md)。
+> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
 
 ### 媒体事件监听（`onMediaEvent`）
 
@@ -78,7 +78,7 @@ mobile: false
 
 ### Props（`AudioProps`）
 
-`AudioProps` 继承底层 [`IAudioPlayerProps`](../../types/audio/audio-player.ts)（除 `src`），并追加 UI 相关配置：
+`AudioProps` 继承底层 `IAudioPlayerProps`（除 `src`），并追加 UI 相关配置：
 
 | 参数                | 说明                                                                                                                                                                                                                                          | 类型                                           | 默认值       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------ |
@@ -250,7 +250,7 @@ export interface AudioContextValue extends Omit<
 
 ### 核心机制
 
-#### 1. Hook 与 UI 的桥接（[index.tsx](index.tsx)）
+#### 1. Hook 与 UI 的桥接（index.tsx）
 
 ```
 <Audio {...props} />
@@ -273,15 +273,15 @@ AudioContext.Provider value = {
 - 高频 store 用 `useState(() => createAudioStore(...))` 惰性创建一次，effect 中将最新的 `currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 同步进 store；
 - 子组件通过 `useAudioContext` 取值（未包裹在 `Audio` 内抛错）、`useAudioSelector` 订阅高频字段。
 
-#### 2. 高频状态精准订阅（`useAudioSelector`，[context.ts](context.ts)）
+#### 2. 高频状态精准订阅（`useAudioSelector`，context.ts）
 
-`useAudioSelector(selector)` 基于 zustand 的 `useStore`（底层 `useSyncExternalStore`）+ 迷你 [audioStore](utils/audioStore.ts)：
+`useAudioSelector(selector)` 基于 zustand 的 `useStore`（底层 `useSyncExternalStore`）+ 迷你 audioStore：
 
 - **精准渲染**：`currentTime` 每次 `timeupdate` 变化只通知订阅了它的组件（`ProgressBar` / `TimeDisplay` 自身重渲染），外层 `Audio` 与其他兄弟子组件零参与；
 - **用法**：`const currentTime = useAudioSelector((s) => s.currentTime);`（可选字段：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable`）；
 - 注意 selector 的返回值需是稳定引用或基本类型（避免每次返回新对象 / 数组，否则会触发不必要的重渲染甚至循环更新）。
 
-#### 3. 进度条：缓冲条与防闪动（[ProgressBar](parts/ProgressBar/index.tsx)）
+#### 3. 进度条：缓冲条与防闪动（ProgressBar）
 
 - 进度 / 缓冲 / 拖拽状态全部来自 `useAudioSelector` 精准订阅；
 - **缓冲条**：`bufferedPercent = 最后一个缓冲区间 end ÷ duration`（`useMemo`，钳制 0~100），渲染在底层 Ant Design `Progress`（3px 灰条）；顶层 `Slider` 负责交互；
@@ -315,7 +315,7 @@ AudioContext.Provider value = {
 
 ### 样式定制（CSS 变量 / 主题联动）
 
-颜色、圆角、字号已收拢到全局 CSS 变量（[variables.less](../../styles/variables.less)），三级体系：
+颜色、圆角、字号已收拢到全局 CSS 变量（variables.less），三级体系：
 
 | 层级       | 前缀                        | 用途                                                                     |
 | ---------- | --------------------------- | ------------------------------------------------------------------------ |
@@ -323,18 +323,18 @@ AudioContext.Provider value = {
 | **语义层** | `--music-kit-*`             | **主题定制入口**（primary / bg / text / border / radius / font-size 等） |
 | 组件层     | `--lyric-*` / `--karaoke-*` | 歌词类组件微调                                                           |
 
-- **内置暗色主题**：根节点挂 `data-theme="dark"` 即生效（如 `<html data-theme="dark">`）；
+- **内置暗色主题**：根节点挂 `data-theme="dark"` 即生效（如 `<html data-theme="dark">`；dumi 文档站的 `data-prefers-color="dark"` 同样兼容）；
 - **业务换肤**：覆盖语义层变量即可，本组件（如禁用态颜色引用 `--music-kit-text-secondary`）自动跟随；
-- 完整说明见 [AudioPlayer 主题定制](../../pc/components/AudioPlayer/README.md)（`Audio` 与 `AudioPlayer` 共用同一套变量体系）。
+- 完整说明见 [AudioPlayer 主题定制](../AudioPlayer/README.md)（`Audio` 与 `AudioPlayer` 共用同一套变量体系）。
 
 ### 注意事项
 
 - **每个 `Audio` 实例一个音频元素**：内部调用 `useAudio`，每次挂载都会创建一个独立的 `<audio>`；卸载即销毁，不要在高频挂载的列表项中滥用。
 - **`src` 必填**：与 `useAudio` 一致，`src` 变化会自动切源；置空会停止并重置状态。
-- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [`useAudio`](../../hooks/useAudio/README.md)。
+- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
 - **`useAudioSelector` 的 selector 必须返回稳定值**：返回基本类型或稳定引用；不要在 selector 里新建对象/数组。
 - **拖拽解锁依赖 `seeking` 状态**：抬起后若底层未产生实际 seek（如点击进度条原位置，`seeking` 不变化），预览态不会被清理、进度停留在预览值。这是「防闪动」设计的取舍。
 - **`type="none"` 仅渲染 `children`**：未传 `children` 时为空容器，不会自动回退为 `progress` 预设。
 - **静音与音量的关系**：`MuteButton` 调用 `toggleMute` 切换元素的 `muted` 状态；`VolumeControl` 滑块调用 `setVolume`（音量 > 0 时会自动解除静音）；图标按 `muted || volume <= 0` 判定。
 - **样式自动引入**：`index.tsx` 已 import `styles/variables.less` / `index.less` / `preset.less`，引入组件即带样式。
-- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要用户手势；`preload` 与 `autoPlay` 的协同规则见 [useAudio 文档](../../hooks/useAudio/README.md)。
+- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要用户手势；`preload` 与 `autoPlay` 的协同规则见 [useAudio 文档](../../../hooks/useAudio/README.md)。

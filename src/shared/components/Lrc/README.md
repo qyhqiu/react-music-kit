@@ -22,7 +22,7 @@ mobile: false
 - **手动定位条（`manualScroll`）**：手动滚动时在中线显示预览定位条（时间 + 播放按钮），点击播放按钮 seek 到该行
 - **时间校准（`offsetMs`）**：歌词整体时间偏移校准，±100ms 步进（与 KaraokeLyric / Yrc 对齐）
 - **渲染性能**：每一行拆成独立 `memo` 组件，播放进度高频更新时只有高亮状态变化的两行重渲染
-- **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
+- **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
 - **样式定制**：尺寸 / 颜色全部通过 CSS 变量暴露，`className` 或 `style` 均可覆盖（见「样式定制」）
 - **定位**：纯展示组件——不请求歌词、不操作音频，歌词原文与播放进度均由外部提供
 
@@ -154,7 +154,7 @@ CSS 变量一览：
 | `--lyric-seek-time-color`    | `var(--music-kit-text-tertiary)`      | 定位条行时间颜色                         |
 | `--lyric-seek-divider-color` | `var(--music-kit-border)`             | 定位条分隔线颜色                         |
 
-> **全局主题联动**：颜色变量默认引用全局语义层（[variables.less](../../styles/variables.less) 的 `--music-kit-text` / `--music-kit-text-secondary` / `--music-kit-text-tertiary` / `--music-kit-border` / `--music-kit-font-size-*`）——全局换肤（含内置暗色主题 `[data-theme="dark"]`）只需覆盖语义层，歌词组件自动跟随，无需逐组件设置；组件级颜色变量（`--lyric-active-color` / `--lyric-text-color` / `--lyric-seek-time-color` / `--lyric-seek-divider-color`）仍可单独覆盖做单组件微调。
+> **全局主题联动**：颜色变量默认引用全局语义层（variables.less 的 `--music-kit-text` / `--music-kit-text-secondary` / `--music-kit-text-tertiary` / `--music-kit-border` / `--music-kit-font-size-*`）——全局换肤（含内置暗色主题 `[data-theme="dark"]`，兼容 dumi 站的 `[data-prefers-color="dark"]`）只需覆盖语义层，歌词组件自动跟随，无需逐组件设置；组件级颜色变量（`--lyric-active-color` / `--lyric-text-color` / `--lyric-seek-time-color` / `--lyric-seek-divider-color`）仍可单独覆盖做单组件微调。
 
 > `manualScroll` 关闭时容器顶部无占位空档（首行贴顶、到中线后居中跟随）；开启时启用 contentInset 占位模型（首 / 末行也能滚到容器中心、初始滚动无空档），两种模式下 `--lyric-inset` 的消费行为不同。
 
@@ -192,8 +192,8 @@ CSS 变量一览：
 
 ### 注意事项
 
-- **时间由外部传入**：组件只接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
-- **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
+- **时间由外部传入**：组件只接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
+- **切歌时时间会自动归零**：[`useAudioPlayer`](../../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
 - **容器必须有确定高度**：滚动由组件内部滚动容器实现，父级需要固定高度（配合 `overflow: hidden`），否则所有歌词直接平铺、滚动不会发生
 - **`bscrollOptions` 覆盖注意**：手动定位与编程滚动判定依赖 `probeType >= 3` 的实时 scroll 事件，覆盖低于 3 会被保底回 3
 - **切歌重置**：`lyric` 变化即重置滚动与高亮；若列表清空需保留上一次歌词，外部「传入同一段原文」即可

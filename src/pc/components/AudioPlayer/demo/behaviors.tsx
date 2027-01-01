@@ -240,7 +240,8 @@ const EQ_PRESETS: { key: EqPresetName | null; label: string }[] = [
 ];
 
 export default () => {
-  // 主题（暗色模式：根节点挂 data-theme="dark"）
+  // 主题（暗色模式：根节点挂 data-theme="dark"；dumi 文档站全局换肤写
+  // data-prefers-color 同样生效——kit 双属性兼容）
   const [dark, setDark] = useState(false);
 
   // 可视化

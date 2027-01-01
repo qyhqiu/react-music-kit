@@ -20,7 +20,7 @@ mobile: false
 - **逐字物理进度**：每个字按自身时长占整行的物理宽度比例（flex-grow 权重），进度条、文字填充、火花位置、星星平移全部基于同一进度值，**绝无延迟**
 - **火花跟唱光标**：当前字进度 0~1 之间时，火花（`ProgressSpark`，含星星点缀与动画）通过 `--progress` 精准定位在进度条尾部
 - **零外部滚动依赖**：固定双行展示，不需要 BetterScroll；切歌即切换槽位内容
-- **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
+- **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [`usePlaybackTimeStore`](../../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
 
 适合全屏 / 竖屏的沉浸式 KTV 跟唱歌词页。如果需要完整歌词列表滚动，请使用 [Yrc](../Yrc/README.md) 或 [Lrc](../Lrc/README.md)。
 
@@ -161,8 +161,8 @@ CSS 变量一览：
 
 ### 注意事项
 
-- **时间由外部传入**：组件接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
-- **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
+- **时间由外部传入**：组件接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
+- **切歌时时间会自动归零**：[`useAudioPlayer`](../../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
 - **逐字效果依赖逐字时间轴**：YRC 原文必须带每字时间信息，否则权重退化为均分、逐字进度失效（仍可展示）
 - **固定双行、无手动滚动**：本组件没有滚动容器与用户滚动打断逻辑，展示范围就是两行；需要完整歌词滚动请用 [Yrc](../Yrc/README.md)
 - **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 逐字进度变量由组件样式消费，引入组件即自动带样式；尺寸类 CSS 变量（`--karaoke-*`）见「样式定制」，覆盖优先级为 `style` 内联 > `className` > 内置默认
