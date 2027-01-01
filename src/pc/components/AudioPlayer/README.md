@@ -14,14 +14,14 @@ mobile: false
 
 ## 何时使用
 
-`AudioPlayer` 是**业务层完整播放器组件**，内部基于 [`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) + [Zustand store](../../store/README.md) 编排，顶部提供一套可直接使用的播放器 UI 与配套 Hooks。
+`AudioPlayer` 是**业务层完整播放器组件**，内部基于 [`useAudioPlayer`](../../../hooks/useAudioPlayer/README.md) + [Zustand store](../../../store/README.md) 编排，顶部提供一套可直接使用的播放器 UI 与配套 Hooks。
 
 - **开箱即用**：不传 `children` 时渲染完整控制栏（封面 + 歌曲信息 + 时间 + 进度 + 上一首/播放/下一首 + 模式 + 列表 + 倍速 + 音量），只需传入 `service`（播放地址服务）
 - **空列表启动**：`defaultPlayList` 可选——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 等列表操作填充后，播放列表自然有值
 - **自由组装**：传入 `children` 即完全自定义；所有子组件挂在 `AudioPlayer.*` 命名空间上，可单独取用
 - **多实例隔离**：通过 `audioId` 隔离播放器 store / 物理 store / 时间 store / 控制器，多个播放器可共存
 - **配套 Hooks**：从 `react-music-kit/hooks` 导出 `usePlayerStore` / `usePlayerPhysicalStore` / `usePlaybackTimeStore` / `usePlayerActions`，业务组件可按需订阅状态、获取全局操作；选择器从 `react-music-kit/selectors` 导入
-- **播放列表**：[PlayListControl](parts/PlayListControl/index.tsx)（列表入口 + Ant Design Popover 弹层）与独立 [PlayList](parts/PlayList/index.tsx)（BetterScroll 列表主体，支持常驻/弹窗两种形态、`renderItem` / 细粒度插槽定制，切歌 / 删除 / 清空 / 自动滚动）
+- **播放列表**：PlayListControl（列表入口 + Ant Design Popover 弹层）与独立 PlayList（BetterScroll 列表主体，支持常驻/弹窗两种形态、`renderItem` / 细粒度插槽定制，切歌 / 删除 / 清空 / 自动滚动）
 - **与 [Audio](../Audio/README.md) 的分工**：`Audio` 是单个音源的通用 UI；`AudioPlayer` 管播放列表、播放模式、取播放地址、全局控制等业务逻辑
 
 ## 代码演示
@@ -47,7 +47,7 @@ mobile: false
 >
 > - 初始 `playList` 为空时，播放控制（上一首/下一首/播放暂停）不响应或空转是正常现象——先通过 `addSongsAndPlay` 或 `addToPlaylist` 添加歌曲；
 > - 添加歌曲后，`usePlayerStore(selectCurrentSong)` / `selectPlayList` 等订阅会自动更新，无需手动刷新；
-> - 若希望列表为空时展示占位 UI，可结合 `playList.length === 0` 自行渲染空态（内置 [PlayList](parts/PlayList/index.tsx) 弹层已带空态插图）。
+> - 若希望列表为空时展示占位 UI，可结合 `playList.length === 0` 自行渲染空态（内置 PlayList 弹层已带空态插图）。
 
 ### 自定义布局（`children`）
 
@@ -67,7 +67,7 @@ mobile: false
 
 ### 全能力示例（主题 / EQ / 可视化 / 歌词 / 历史 / 淡入淡出）
 
-一个 demo 覆盖全部 behaviors 与配套能力：暗色主题切换（data-theme）、EQ 预设、七种频谱形态、三种歌词组件 + manualScroll 手动滚动、播放历史（played 入库 + 最近播放）、淡入淡出开关与曲线切换：
+一个 demo 覆盖全部 behaviors 与配套能力：暗色主题切换（`data-theme`，dumi 站全局换肤兼容 `data-prefers-color`——见[主题定制](#主题定制css-变量--暗色模式)）、EQ 预设、七种频谱形态、三种歌词组件 + manualScroll 手动滚动、播放历史（played 入库 + 最近播放）、淡入淡出开关与曲线切换：
 
 <code src="./demo/behaviors.tsx"></code>
 
@@ -111,11 +111,11 @@ mobile: false
 
 ### Props（`AudioPlayerProps`）
 
-`AudioPlayerProps` 继承 [`IPlayerProps`](../../types/player/player-config.ts)，并追加 UI 配置：
+`AudioPlayerProps` 继承 `IPlayerProps`，并追加 UI 配置：
 
 | 参数                | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 类型                                                                                                                                                                 | 默认值          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `service`           | 播放地址服务；第二参数 `options.signal` 用于切歌 / 卸载时取消请求（写法见 [useAudioPlayer 文档](../../hooks/useAudioPlayer/README.md#service-与-abortsignal取链服务写法)）；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `(song: SongItem, options?: { signal?: AbortSignal }) => Promise<string \| null \| undefined>`                                                                       | **必填**        |
+| `service`           | 播放地址服务；第二参数 `options.signal` 用于切歌 / 卸载时取消请求（写法见 [useAudioPlayer 文档](../../../hooks/useAudioPlayer/README.md#service-与-abortsignal取链服务写法)）；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `(song: SongItem, options?: { signal?: AbortSignal }) => Promise<string \| null \| undefined>`                                                                       | **必填**        |
 | `audioId`           | 播放器实例 ID：隔离 player store / physical store / time store / 控制器，也是持久化 key(`player-store_${audioId}`) 的一部分                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `string`                                                                                                                                                             | `"__default__"` |
 | `defaultPlayList`   | 初始播放列表（合并进已有列表；无有效当前歌曲时自动选中第一首用于预加载，不改变播放意图）。**可不传**——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 填充                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `SongItem[]`                                                                                                                                                         | `[]`            |
 | `className`         | 追加到根容器 `.audio-player-root` 的类名                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `string`                                                                                                                                                             | -               |
@@ -135,12 +135,12 @@ mobile: false
 | `sourceType`        | 透传底层：源类型策略；`auto` 会按 `.m3u8` 自动选择 HLS 适配器                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `"auto" \| "native" \| "hls"`                                                                                                                                        | `"auto"`        |
 | `sourceAdapter`     | 透传底层：自定义源适配器（优先于 `sourceType`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `SourceAdapter`                                                                                                                                                      | -               |
 | `liveEdgeThreshold` | 透传底层：距直播边缘多少秒内视为 `isAtLiveEdge`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `number`                                                                                                                                                             | `5`             |
-| `onEvent`           | 统一播放生命周期事件：`play` / `pause` / `ended` / `error` / `seek` / `songChange` / `modeChange` / `media`（底层离散媒体事件统一包装为 `media`，不单独暴露 `onMediaEvent`）（快捷回调 `onPlay` / `onPause` / `onEnded` / `onSeek` / `onSongChange` / `onModeChange` 同样会触发）                                                                                                                                                                                                                                                                                                                                                                                                                  | `(event: PlayerEvent) => void`                                                                                                                                       | -               |
+| `onEvent`           | 统一播放生命周期事件：`play` / `pause` / `ended` / `error` / `seek` / `songChange` / `modeChange` / `buffering` / `bufferingEnd` / `ready` / `seeking` / `seeked` / `rateChange` / `volumeChange` / `durationChange` / `loading` / `retry` / `loaded` / `played` / `autoPlayBlocked` / `media`（底层离散媒体事件统一包装为 `media`，不单独暴露 `onMediaEvent`）（快捷回调 `onPlay` / `onPause` / `onEnded` / `onSeek` / `onSongChange` / `onModeChange` 同样会触发）                                                                                                                                                                                                                               | `(event: PlayerEvent) => void`                                                                                                                                       | -               |
 | `onReady`           | 快照操作就绪回调（挂载后触发，audioId 变化重新触发）：转发 `{ audioId, getSnapshot, restoreSnapshot }`——**快照读写的组件场景入口**（命令操作走 `usePlayerActions`，快照走 `onReady`）；业务可长期持有收到的函数，持久化（存储/保存时机/账号隔离）自行实现。⚠️ `restoreSnapshot` 恢复 = 更新 UI 状态 + 按播放器 `autoPlay` prop 决定是否续播（`autoPlay: true` 尝试续播、false 默认只更新 UI）；快照含 `duration` 兜底（网络差时预写入 physical store，进度条/时间展示立即可用）；续播被浏览器自动播放策略拦截（无手势可能被拦截、表现"不出声"——非 bug）时：意图自动回退为暂停（UI 如实显示未播放）、进度仍恢复，并触发 `autoPlayBlocked` 业务事件（经 `onEvent` 监听，restoreSnapshot 无额外回调） | `(ctx: { audioId: string; getSnapshot: () => PlayerSnapshot; restoreSnapshot: (snapshot: Partial<PlayerSnapshot>, opts?: RestoreSnapshotOptions) => void }) => void` | -               |
 | `onLoadError`       | 取链最终失败回调（重试耗尽后触发）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `(song: SongItem, error: unknown, attempts: number) => void`                                                                                                         | -               |
 | `onTimeUpdate`      | 透传底层：播放进度回调（秒）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `(time: number) => void`                                                                                                                                             | -               |
 
-> `volume` / `loop` 会被内部逻辑接管：音量以 store 为准，`loop` 恒等于 `playMode === "single"`，传入不生效（详见 [useAudioPlayer 文档](../../hooks/useAudioPlayer/README.md#注意事项)）。
+> `volume` / `loop` 会被内部逻辑接管：音量以 store 为准，`loop` 恒等于 `playMode === "single"`，传入不生效（详见 [useAudioPlayer 文档](../../../hooks/useAudioPlayer/README.md#注意事项)）。
 
 ### 类型定义
 
@@ -180,7 +180,7 @@ export interface AudioPlayerComponent extends React.FC<AudioPlayerProps> {
 
 ### 播放列表操作速览（`IPlaylistActions`）
 
-10 个列表操作的类型统一来自 [`src/types/player/player-state.ts`](../../types/player/player-state.ts) 的 `IPlaylistActions`，可通过 `usePlayerActions()` / `useAudioPlayer` 返回值 / 全局 `usePlayerActions(audioId)` 调用（与 store action 是同一批函数，**无需直接依赖底层 store 方法**）：
+10 个列表操作的类型统一来自 `src/types/player/player-state.ts` 的 `IPlaylistActions`，可通过 `usePlayerActions()` / `useAudioPlayer` 返回值 / 全局 `usePlayerActions(audioId)` 调用（与 store action 是同一批函数，**无需直接依赖底层 store 方法**）：
 
 | 方法                                   | 语义                                                                                                                                                                               |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -412,7 +412,7 @@ AudioPlayerContext value = { audioId: "sidebar" }
 - 相同 `audioId` 挂载多个 `AudioPlayer` 会共享 store 状态，且**后挂载的会覆盖控制器注册**，业务上应避免；
 - 默认 id 为 `"__default__"`；使用相同 `audioId` 的组件与 Hooks 会共享同一套 store / 控制器。
 
-#### 2. 默认预设布局（[index.tsx](index.tsx)）
+#### 2. 默认预设布局（index.tsx）
 
 不传 `children` 时渲染默认控制栏（`children || defaultPreset`）：
 
@@ -449,11 +449,11 @@ AudioPlayerContext value = { audioId: "sidebar" }
 3. **品牌化自定义 UI**：子组件自由组合，或用配套 Hooks 自行渲染。
 4. **多播放器共存**：如主播放器 + 侧边栏迷你播放器，使用不同 `audioId` 隔离。
 5. **全局控制**：在任意组件用 `usePlayerActions("audioId")` 控制指定实例，无需依赖组件树。
-6. **歌词 / 频谱联动**：把 `usePlayerPhysicalStore((s) => s.audioEl)` 交给 [AudioVisualizer](../../shared/components/AudioVisualizer/README.md)，或把 `usePlaybackTimeStore` 的时间传给 [Lrc](../../shared/components/Lrc/README.md) / [Yrc](../../shared/components/Yrc/README.md) / [KaraokeLyric](../../shared/components/KaraokeLyric/README.md)。
+6. **歌词 / 频谱联动**：把 `usePlayerPhysicalStore((s) => s.audioEl)` 交给 [AudioVisualizer](../../../shared/components/AudioVisualizer/README.md)，或把 `usePlaybackTimeStore` 的时间传给 [Lrc](../../../shared/components/Lrc/README.md) / [Yrc](../../../shared/components/Yrc/README.md) / [KaraokeLyric](../../../shared/components/KaraokeLyric/README.md)。
 
 ### 主题定制（CSS 变量 / 暗色模式）
 
-所有颜色、圆角、字号均已收拢到 CSS 变量（[variables.less](../../../styles/variables.less)），分三级：
+所有颜色、圆角、字号均已收拢到 CSS 变量（variables.less），分三级：
 
 | 层级       | 前缀                        | 用途                                                                   |
 | ---------- | --------------------------- | ---------------------------------------------------------------------- |
@@ -468,6 +468,10 @@ AudioPlayerContext value = { audioId: "sidebar" }
   <AudioPlayer ... />
 </html>
 ```
+
+> kit 对 dumi 文档站的换肤属性 `data-prefers-color="dark"` **同样兼容**（双属性任意一个生效）——`data-theme` 是面向业务的公开主题 API，`data-prefers-color` 仅供文档站换肤开关使用。
+>
+> ⚠️ **弹层（Popover）挂在 `document.body`**：`PlayListControl` 的播放列表弹层由 Ant Design `Popover` 渲染、默认挂载到 body——**局部容器挂 `data-theme` 时弹层不在容器内、不继承局部主题**。因此局部主题场景请统一把 `data-theme="dark"` 挂到全局（`<html>` / `<body>`），组件与弹层一起变暗；文档站换肤同理（dumi 切换器写全局 `data-prefers-color`，kit 双属性兼容）。
 
 **业务自定义主题**：只需覆盖语义层变量（挂在自己的类 / `:root` 上均可，CSS 优先级自然决定）：
 

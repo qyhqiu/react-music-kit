@@ -144,14 +144,14 @@ export interface SpectrumFrame {
 
 ### 核心机制
 
-#### 1. 共享 AudioContext 与 source 缓存（[webAudio.ts](webAudio.ts) / [webAudioGraph](../../utils/webAudioGraph.ts)）
+#### 1. 共享 AudioContext 与 source 缓存（webAudio.ts / webAudioGraph）
 
 - **`AudioContext` 全局单例**：所有实例共享一个上下文（`closed` 后自动重建），浏览器对单页上下文数量有限制；
 - **source 必须缓存**：`createMediaElementSource()` 对同一元素**只能调用一次**，缓存放在 `WeakMap` 中，元素销毁自动回收；
 - **共享主链路**：每个元素的音频图固定为「`source → gain（默认 1）→ destination`」且终身保持——`useAudioGraph` 的 AnalyserNode 从 `source` 分支连接（不动主链路），[`useMedia`](../useMedia/README.md) 的**淡入淡出（`enableFade`）操作同一个共享 gain**，两者**可同时开启、互不冲突**；
 - 卸载时只断开 `source → analyser` 与 `analyser` 自身，**绝不动 `source → gain → destination` 主链路**，保证声音不断。
 
-#### 2. 主 Effect 只依赖 `mediaEl`（[index.ts](index.ts)）
+#### 2. 主 Effect 只依赖 `mediaEl`（index.ts）
 
 节点初始化 Effect 的依赖**只有 `mediaEl`**——调参（`fftSize` / `smoothing` / `minDecibels` / `maxDecibels`）走独立的动态同步 Effect，行为参数走 `optionsRef`，彻底杜绝「改个配置就断流重建」。
 
@@ -220,7 +220,7 @@ export interface SpectrumFrame {
 - **传入 `onFrame` 后 `frame` 状态不再更新**：两条路径互斥，按渲染方式二选一。
 - **暂停语义**：默认 `pauseWhenPaused: true`，暂停即停帧——无 `onFrame` 时 `frame` 会回到 `EMPTY_FRAME`（UI 记得做空态），有 `onFrame` 时画面定格（需自行清屏 / 淡出时可在 `onFrame` 内处理）。
 - **`resume` 需要用户手势**：无手势环境（如自动播放被拦截）可能一直 `suspended`，音频仍在播但分析数据全为 0。
-- **`fftSize` 必须为 2 的幂**：传非法值会被归一化为 256（[normalizeFft](webAudio.ts)）；频率 bin 数量 = `fftSize / 2`，越大频率分辨率越高、时域响应越慢。
+- **`fftSize` 必须为 2 的幂**：传非法值会被归一化为 256（normalizeFft）；频率 bin 数量 = `fftSize / 2`，越大频率分辨率越高、时域响应越慢。
 - **帧率控制**：默认不限制（`minInterval = 0`，即跟屏幕刷新率）；移动端或性能敏感场景建议设置 `minInterval`。
 - **与淡入淡出的共存**：`useMedia` / `useAudio` 开启 `enableFade` 时共用同一共享图（gain 链路），频谱分析不受影响；若媒体元素跨域未配置 CORS，两者都会静默降级（无频谱、无淡入淡出，元素走原生输出，声音正常）。
 - **与 `AudioVisualizer` 的关系**：`AudioVisualizer` 内部固定 `fftSize: 256`、`smoothing: 0.82`、`minDecibels: -85`、`maxDecibels: -25`、`enableWaveform: false`，并使用 `onFrame` 直绘 Canvas；需要完全自定义参数或绘制时直接使用本 Hook。

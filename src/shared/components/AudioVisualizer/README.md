@@ -14,7 +14,7 @@ mobile: false
 
 ## 何时使用
 
-`AudioVisualizer` 是**频谱可视化组件**：基于 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 采集频谱数据，通过 `onFrame` 回调**零渲染**直绘 Canvas，内置 **7 种波形模式**。
+`AudioVisualizer` 是**频谱可视化组件**：基于 [`useAudioGraph`](../../../hooks/useAudioGraph/README.md) 采集频谱数据，通过 `onFrame` 回调**零渲染**直绘 Canvas，内置 **7 种波形模式**。
 
 - **7 种模式**：渐变柱状、对称音浪柱、垂直细线、闪电脉冲、双轨曲线、双轨柱状、平滑填充波形，一个 `mode` prop 切换
 - **自定义主题**：`theme={{ primary, accent }}` 一键换色，各模式的渐变/辉光均由这两个颜色派生，运行时切换即时生效
@@ -24,7 +24,7 @@ mobile: false
 - **自适应画布**：ResizeObserver + window resize 双监听，DPR 感知缩放，rAF 节流合并，防止强制回流
 - **暂停自动定格**：内部 `pauseWhenPaused` 生效，音频暂停时自然停帧，无需外部传 `playing` 状态
 - **错误可外传**：建图过程真实异常（环境不支持 Web Audio 等）时通过 `onError` 通知外部（如 Toast 提示）；跨域未配 CORS 时静默降级为无频谱（不触发 `onError`）
-- **定位**：纯展示层，数据全部来自底层 Hook；与 [`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) / [`AudioPlayer`](../../pc/components/AudioPlayer/README.md) store 中的 `audioEl`、以及 [`useAudio`](../../hooks/useAudio/README.md) 返回的 `audioEl` 天然衔接
+- **定位**：纯展示层，数据全部来自底层 Hook；与 [`useAudioPlayer`](../../../hooks/useAudioPlayer/README.md) / [`AudioPlayer`](../../../pc/components/AudioPlayer/README.md) store 中的 `audioEl`、以及 [`useAudio`](../../../hooks/useAudio/README.md) 返回的 `audioEl` 天然衔接
 
 适合播放器封面频谱、播放页背景律动、设置项多形态频谱切换，或任意 `HTMLMediaElement`（audio / video）驱动的可视化场景。
 
@@ -207,5 +207,5 @@ export default function Demo() {
 - **父容器必须有尺寸**：画布默认 `width/height: 100%`，父级没有确定宽高时画布尺寸为 0，什么都不显示；组件通过 ResizeObserver 跟随父级变化。
 - **暂停时画面定格**：`pauseWhenPaused` 默认 `true`，暂停即停帧定格；传 `false` 可让暂停期间继续采样绘制（如需暂停淡出等效果，也可自行包一层样式控制透明度）。
 - **`bars` 只对 `bars` 模式生效**，`wavePoints` 对另外 6 种模式生效；调大点数会获得更精细的波形，同时增加每帧计算量。
-- **绘制参数固化在组件内**（fftSize 256、smoothing 0.82 等），暂不支持透传；需要完全自定义时请直接用 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) + 自己的绘制函数。
+- **绘制参数固化在组件内**（fftSize 256、smoothing 0.82 等），暂不支持透传；需要完全自定义时请直接用 [`useAudioGraph`](../../../hooks/useAudioGraph/README.md) + 自己的绘制函数。
 - **SSR 安全**：分析逻辑全部在 `useEffect` 中执行，服务端渲染时画布正常输出、无数据绘制；客户端不支持 Web Audio 时 `error` 非空，组件渲染为 `null` 并触发 `onError`。

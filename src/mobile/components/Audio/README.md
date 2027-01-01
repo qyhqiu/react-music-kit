@@ -13,9 +13,9 @@ group:
 
 ## 何时使用
 
-`Audio` 是**移动端通用音频 UI 组件**，基于 [`useAudio`](../../hooks/useAudio/README.md) Hook 封装，UI 实现依赖 `antd-mobile`。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 预设布局」，所有播放能力仍然来自 `useAudio`。
+`Audio` 是**移动端通用音频 UI 组件**，基于 [`useAudio`](../../../hooks/useAudio/README.md) Hook 封装，UI 实现依赖 `antd-mobile`。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 预设布局」，所有播放能力仍然来自 `useAudio`。
 
-> PC 端请使用 [`react-music-kit/pc/Audio`](../../pc/components/Audio/README.md)（或根入口 `react-music-kit`）。
+> PC 端请使用 [`react-music-kit/pc/Audio`](../../../pc/components/Audio/README.md)（或根入口 `react-music-kit`）。
 
 - **内置预设布局**：`progress`（进度条版，默认）/ `icon`（仅播放按钮），以及 `type="none"` 自由组装；`controls` 兼容保留，渲染与 `progress` 相同布局
 - **完全自定义**：`type="none"` + `children` 自由组装；也可以在使用预设的基础上追加自定义内容
@@ -49,7 +49,7 @@ group:
 > `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）：
 >
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
-> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../hooks/useAudio/README.md)。
+> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
 
 ### 媒体事件监听（`onMediaEvent`）
 
@@ -61,7 +61,7 @@ group:
 
 ### Props（`AudioProps`）
 
-`AudioProps` 继承底层 [`IAudioPlayerProps`](../../types/audio/audio-player.ts)（除 `src`），并追加 UI 相关配置：
+`AudioProps` 继承底层 `IAudioPlayerProps`（除 `src`），并追加 UI 相关配置：
 
 | 参数                | 说明                                                                                                                                                                                                                                          | 类型                                           | 默认值       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------ |
@@ -206,9 +206,9 @@ const currentTime = useAudioSelector((s) => s.currentTime);
 - **依赖 `antd-mobile`**：移动端组件 UI 基于 `antd-mobile`（peerDependency），使用 `react-music-kit/mobile` 前请安装。
 - **每个 `Audio` 实例一个音频元素**：内部调用 `useAudio`，每次挂载都会创建一个独立的 `<audio>`；卸载即销毁，不要在高频挂载的列表项中滥用。
 - **`src` 必填**：与 `useAudio` 一致，`src` 变化会自动切源；置空会停止并重置状态。
-- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [`useAudio`](../../hooks/useAudio/README.md)。
+- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
 - **`useAudioSelector` 的 selector 必须返回稳定值**：返回基本类型或稳定引用；不要在 selector 里新建对象/数组。
 - **`type="none"` 仅渲染 `children`**：未传 `children` 时为空容器，不会自动回退为 `progress` 预设。
 - **移动端无音量 / 倍速子组件**：`VolumeControl` / `PlaybackRateControl` 为 PC 专属；移动端用 `useAudioContext()` 的 `setVolume` / `setPlaybackRate` 自行接入。
 - **样式自动引入**：`index.tsx` 已 import `styles/variables.less` / `index.less` / `preset.less`，引入组件即带样式。
-- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要用户手势；`preload` 与 `autoPlay` 的协同规则见 [useAudio 文档](../../hooks/useAudio/README.md)。
+- **自动播放受浏览器策略限制**：`autoPlay` 是尽力而为，通常需要用户手势；`preload` 与 `autoPlay` 的协同规则见 [useAudio 文档](../../../hooks/useAudio/README.md)。
