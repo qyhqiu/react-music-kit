@@ -222,7 +222,7 @@ export interface IUseMediaOptions<
 - 统一设置 `playsinline` / `webkit-playsinline` / `x5-playsinline`、AirPlay 允许等兼容属性；
 - `container` 挂载在 `useLayoutEffect` 中执行且无依赖数组：每次渲染在运行期解析容器（ref attach 不触发 re-render），已挂载时为空操作，容器变化时 `appendChild` 自动迁移节点，不重建元素、不中断播放。
 
-#### 2. 事件 → 状态映射（`core/bindEvents.ts`）
+#### 2. 事件 → 状态映射
 
 | 事件                                | 状态更新                                                                                                                                                                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -241,12 +241,12 @@ export interface IUseMediaOptions<
 | `autoPlayBlocked`（非元素事件）     | 浏览器自动播放策略拒绝无手势 `play()`（`NotAllowedError`）——经 `onMediaEvent` 上报，上层 `useAudioPlayer` 回退播放意图并转发业务事件 `autoPlayBlocked`；**同一播放周期只报一次**（真实出声后复位，避免意图对账重试造成重复提示/埋点） |
 | `emptied`                           | 重置进度类状态（时长 / 缓冲 / 当前时间 / 结束标记 / 直播标记等）                                                                                                                                                                      |
 
-所有 setState 前都检查挂载状态（`refs/useMounted.ts`），防止卸载后异步事件泄漏。
+所有 setState 前都检查挂载状态，防止卸载后异步事件泄漏。
 
 #### 3. Props 同步与 `latestPropsRef`
 
 - 每个 prop 独立 effect，只更新对应字段，**避免互相覆盖命令式 API 的写入**（如 `setVolume` 后再改 `playbackRate` prop 不会把音量冲掉）；
-- `latestPropsRef` 保存「最新属性快照」，命令式 API 也写入它；切源后通过 `utils/applyProps.ts` 一次性恢复音量 / 静音 / 倍速 / 音调（元素 `load()` 后这些属性可能丢失）；
+- `latestPropsRef` 保存「最新属性快照」，命令式 API 也写入它；切源后通过 一次性恢复音量 / 静音 / 倍速 / 音调（元素 `load()` 后这些属性可能丢失）；
 - `autoPlay` 有意**不**写入 `el.autoplay`，自动播放完全由代码控制，避免双写；
 - `preload` 动态同步也走 `resolvePreload`，避免覆盖初始化时的提升。
 
@@ -259,7 +259,7 @@ export interface IUseMediaOptions<
 
 该函数在**三处共用**（Hook 初始化 / `usePropSync` 动态同步 / `switchSrc` 切源），保证规则不漂移；手动 `play()` 本身会强制加载，不受 `preload="none"` 影响。
 
-#### 5. 切源流程（`core/switchSrc.ts`）
+#### 5. 切源流程
 
 ```
 switchSrc(next, autoPlay?)
@@ -299,7 +299,7 @@ switchSrc(next, autoPlay?)
 - 媒体错误码映射为 `MediaErrorReason`：`1 → MEDIA_ERR_ABORTED`、`2 → MEDIA_ERR_NETWORK`、`3 → MEDIA_ERR_DECODE`、`4 → MEDIA_ERR_SRC_NOT_SUPPORTED`（`NETWORK_NO_SOURCE` 时归为 `MEDIA_ERR_NETWORK`），其他 → `unknown`；
 - 切源 / 销毁产生的瞬时 abort 在宽限窗口（`EXPECT_ABORT_MS` 300 / `DESTROY_ABORT_MS` 500）内被忽略，不打扰用户；
 - 真实错误统一以 `onMediaEvent({ type: 'error', code, message })` ；适配器通过 `ctx.emitError` 上报的错误同样走该事件（如未安装 `hls.js`）；
-- URL 带 `?debug=true` 时额外打印诊断信息（错误码、`networkState`、`readyState`、src、在线状态等，`isDebug` 见 `src/utils/const.ts`）。
+- URL 带 `?debug=true` 时额外打印诊断信息（错误码、`networkState`、`readyState`、src、在线状态等。
 
 #### 9. 直播 / DVR 与 HLS
 
@@ -309,13 +309,13 @@ switchSrc(next, autoPlay?)
 - **回到直播边缘**：`seekToLiveEdge(autoPlay?)` 优先取适配器位置，回退 `seekable` / `buffered` 末端并钳制，默认同时恢复播放；
 - **HLS**：`sourceType` 默认 `"auto"`，`.m3u8` 自动启用适配器——支持原生 HLS 的浏览器直接原生播放，其余通过 `hls.js`（peerDependency，动态 import）播放；未安装且不支持原生时触发 `MEDIA_ERR_SRC_NOT_SUPPORTED` 错误；也可通过 `sourceAdapter` 注入自定义实现。
 
-#### 10. 音量淡入淡出（core/fadeController.ts，`enableFade`）
+#### 10. 音量淡入淡出（`enableFade`）
 
-- **共享音频链路**：淡入淡出与 [`useAudioGraph`](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 webAudioGraph）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
+- **共享音频链路**：淡入淡出与 [useAudioGraph](../../hooks/useAudioGraph/README.md) 频谱分析共用同一条「source → gain → destination」链路（见 webAudioGraph）——同一元素只会创建一次 `MediaElementSource`，淡入淡出操作共享 gain，频谱分析从 source 分支接 AnalyserNode，两者**互不冲突、可同时开启**；
 - **降级策略**：环境不支持 Web Audio、或元素跨域未配置 CORS 导致无法创建 source 时，淡入淡出静默失效，播放走原生路径（不影响声音）；
 - **能力**：`play` 前 `prepareFadeIn`（gain 置 0）+ `fadeIn`（ramp 到 1）；`pauseWithFadeOut` 淡出后暂停；切歌走 `switchFadeOutDuration`；渐变曲线由 `curve` 决定（`linear` 用 `linearRampToValueAtTime`，`equal-power` 用 `setValueCurveAtTime` 预生成 sin² 曲线）；`abortFade` 只中断淡入淡出不动 gain（暂停/切源链路用，避免去咔哒尾巴爆音），`cancel` 额外恢复 gain=1（play 失败兜底 / 关闭淡入淡出）；
 
-**均衡器**（core/eqController.ts，`eq`）：
+**均衡器**（`eq`）：
 
 - **形态**：三级优先级归一为滤波链——`bands`（任意频段，peaking，Q 默认 1.1）> `preset`（`EQ_PRESETS` 六套：摇滚/流行/古典/爵士/人声/重低音，展开为标准 10 段 `EQ_FREQUENCIES` 31Hz~16kHz）> 三段快捷（lowshelf 100Hz / peaking 1kHz Q=0.7 / highshelf 10kHz）；
 - **动态插拔**：启用时在共享图插入 `source → EQ → gain`；未启用不建图、原生直通，不影响降级语义；

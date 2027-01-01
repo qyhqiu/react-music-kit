@@ -15,7 +15,7 @@ mobile: false
 
 ## 何时使用
 
-`Audio` 是**无业务依赖的通用音频 UI 组件**，是对底层 [`useAudio`](../../../hooks/useAudio/README.md) Hook 的「可组合 UI 封装」。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 音量/倍速 + 预设布局」，所有播放能力仍然来自 `useAudio`。
+`Audio` 是**无业务依赖的通用音频 UI 组件**，是对底层 [useAudio](../../../hooks/useAudio/README.md) Hook 的「可组合 UI 封装」。一个组件即可完成「创建音频元素 + 播放控制 + 进度展示 + 音量/倍速 + 预设布局」，所有播放能力仍然来自 `useAudio`。
 
 - **内置预设布局**：`progress`（进度条版，默认）/ `controls`（完整控制栏）/ `icon`（仅播放按钮），以及 `type="none"` 自由组装
 - **完全自定义**：`type="none"` + `children` 自由组装；也可以在使用预设的基础上追加自定义内容
@@ -60,7 +60,7 @@ mobile: false
 > `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）：
 >
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
-> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
+> - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [useAudio](../../../hooks/useAudio/README.md)。
 
 ### 媒体事件监听（`onMediaEvent`）
 
@@ -331,7 +331,7 @@ AudioContext.Provider value = {
 
 - **每个 `Audio` 实例一个音频元素**：内部调用 `useAudio`，每次挂载都会创建一个独立的 `<audio>`；卸载即销毁，不要在高频挂载的列表项中滥用。
 - **`src` 必填**：与 `useAudio` 一致，`src` 变化会自动切源；置空会停止并重置状态。
-- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [`useAudio`](../../../hooks/useAudio/README.md)。
+- **高频字段走 `useAudioSelector`**：`currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 不通过 Context 提供——自定义 UI 请用 `useAudioSelector` 精准订阅，或复用 `Audio.ProgressBar` / `Audio.TimeDisplay`；需要全量状态时直接用 [useAudio](../../../hooks/useAudio/README.md)。
 - **`useAudioSelector` 的 selector 必须返回稳定值**：返回基本类型或稳定引用；不要在 selector 里新建对象/数组。
 - **拖拽解锁依赖 `seeking` 状态**：抬起后若底层未产生实际 seek（如点击进度条原位置，`seeking` 不变化），预览态不会被清理、进度停留在预览值。这是「防闪动」设计的取舍。
 - **`type="none"` 仅渲染 `children`**：未传 `children` 时为空容器，不会自动回退为 `progress` 预设。

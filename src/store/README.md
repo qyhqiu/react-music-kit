@@ -25,8 +25,8 @@ mobile: false
 
 - **意图态 / 物理态分离**：用户意图（想播 / 想切歌）与音频真实状态分**两个 store** 存储，store 内部**绝不调用 `audio.play()`**；
 - **多实例隔离**：四个 store 都按 `audioId` 获取实例，不同播放器互不影响；默认实例 id 为 `__default__`；
-- **与 Hook 分层**：状态归 store，逻辑归 [`useAudioPlayer`](../hooks/useAudioPlayer/README.md)——`useAudioPlayer` 监听意图态变化驱动音频，再把物理态写回 physical store；
-- **快照读写不在此**：`getSnapshot` / `restoreSnapshot` 从 [`useAudioPlayer`](../hooks/useAudioPlayer/README.md) 返回值或 `AudioPlayer` 的 `onReady` 获取，不经 store hooks。
+- **与 Hook 分层**：状态归 store，逻辑归 [useAudioPlayer](../hooks/useAudioPlayer/README.md)——`useAudioPlayer` 监听意图态变化驱动音频，再把物理态写回 physical store；
+- **快照读写不在此**：`getSnapshot` / `restoreSnapshot` 从 [useAudioPlayer](../hooks/useAudioPlayer/README.md) 返回值或 `AudioPlayer` 的 `onReady` 获取，不经 store hooks。
 
 ## 代码演示
 
