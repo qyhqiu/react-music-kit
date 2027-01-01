@@ -321,14 +321,12 @@ const fetchUrl: PlayUrlService = async (song, options) => {
 | `getSnapshot()`                        | 导出播放状态快照（列表/歌曲/模式/进度/音量/静音/倍速/洗牌顺序），进度记忆与跨端同步用（持久化由业务负责）；                                                                                                                                                                                                                                                                                                       |
 | `restoreSnapshot(snapshot, opts?)`     | 恢复快照（Partial 合并）：恢复歌曲走正常加载流程；**恢复 = 更新 UI 状态 + 按播放器 `autoPlay` prop 决定是否续播**（对齐「seek 即播放」；`autoPlay: false` 默认不续播、只更新 UI）；`opts.restoreTime` 默认 true 控制进度。⚠️ `autoPlay: true` 续播被拦截（无手势，表现"不出声"——非 bug）时：意图自动回退为暂停（UI 如实显示未播放）、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件（经 `onEvent` 监听） |
 
-> 运行时还额外暴露 `ensurePlaying` / `switchByOffset`（类型定义之外，供内部与其他模块使用，不建议业务直接依赖）。
-
 **播放列表操作说明**：这 8 个列表操作的订阅后透传自底层 store action，且**同时注册进控制器**——业务侧可以通过以下任一方式调用，**无需再直接依赖底层 store 方法**：
 
 1. `useAudioPlayer` 的返回值（本 Hook 直接使用）；
 2. `usePlayerActions(audioId)`（从 `react-music-kit/hooks` 导入；基于控制器注册中心，可在任意组件中调用，未注册时返回兜底 no-op）；
 3. `AudioPlayer` 内置子组件（通过 `AudioPlayerContext` 自动解析 `audioId` 后调用 `usePlayerActions`）；
-4. 底层 store action（内部实现，`getOrCreatePlayerStore(audioId).getState()`，业务层通常无需直接使用）。
+   （以上 1 / 2 / 3 为同一批方法；底层实现不对外，业务无需直接依赖。）
 
 **快照读写说明**：`getSnapshot` / `restoreSnapshot` 属于**生命周期能力**，与命令控制面分离——只从 `useAudioPlayer` 返回值（自定义播放器场景）或 `<AudioPlayer onReady>`（组件场景）获取，**不注册进控制器**（`usePlayerActions` 拿不到）；业务可长期持有收到的函数（内部走 ref 永远读最新实现）。
 
@@ -554,42 +552,13 @@ export interface IPlayerReturnProps
 
 > `useAudioPlayer` 从 `react-music-kit/hooks` 导入；以上类型从 `react-music-kit` 导入。
 
-### 目录结构
-
-| 文件                                                                 | 职责                                                                                                                                            |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [index.ts](index.ts)                                                 | Hook 实现与导出：组装 refs / 按 audioId 获取 store / 订阅 / useAudio / 各 effect / 控制器注册 / 快照读写                                        |
-| [actions/usePlayerActions.ts](actions/usePlayerActions.ts)           | 业务操作：切歌（300ms 节流）、切换模式、seek 封装、`onPlay` / `onPause`（意图同步封装）、`canPlay` 校验（没歌 / 无资源拦截，防虚假意图）        |
-| [effects/useLoadSong.ts](effects/useLoadSong.ts)                     | 监听目标歌曲变化 → 调 `service` 取地址 → `setAudioSrc`（token 竞态保护；只有底层挂了 src 才清空，避免重复 emptied）                             |
-| [effects/useIntentAlign.ts](effects/useIntentAlign.ts)               | 意图对账：音频就绪后把「播放 / 暂停意图」落为物理动作；切源中（`isSwitchingSrcRef`）绝不干预                                                    |
-| [effects/useEndedHandler.ts](effects/useEndedHandler.ts)             | 播完事件 → 按播放模式推进下一首                                                                                                                 |
-| [effects/useVolumeSync.ts](effects/useVolumeSync.ts)                 | store ↔ audio 音量双向同步（阈值防回环）                                                                                                        |
-| [effects/useRafTimeSync.ts](effects/useRafTimeSync.ts)               | rAF 循环把 `currentTime` 高精度写入时间 store（按 audioId）                                                                                     |
-| [effects/useBatchStateSync.ts](effects/useBatchStateSync.ts)         | 低频批量把 duration / playing / isReady 写回 physical store                                                                                     |
-| [effects/useFullPhysicalSync.ts](effects/useFullPhysicalSync.ts)     | 把完整物理态（audioEl / buffering / buffered / ended / isLive / seeking / muted / preservesPitch / playbackRate）写回 physical store            |
-| [effects/useWakeLock.ts](effects/useWakeLock.ts)                     | 播放期间申请屏幕唤醒锁（可选）                                                                                                                  |
-| [effects/useMediaSession.ts](effects/useMediaSession.ts)             | 系统媒体会话（可选）：锁屏 / 媒体键控制、歌曲元数据、播放状态与进度同步                                                                         |
-| [effects/useAudioInterruption.ts](effects/useAudioInterruption.ts)   | 系统音频打断处理（可选）：识别系统级暂停、暂停意图、打断结束自动恢复                                                                            |
-| [effects/usePlayerEvents.ts](effects/usePlayerEvents.ts)             | 统一播放生命周期事件分发（状态驱动 + 命令式 + 底层媒体事件合并）                                                                                |
-| [effects/usePlayedEvent.ts](effects/usePlayedEvent.ts)               | 有效播放判定 → emit played（behaviors.history 阈值可配，默认 30s / 0.3）                                                                        |
-| [effects/useNetworkRecovery.ts](effects/useNetworkRecovery.ts)       | 网络恢复（可选）：断网/源过期自动刷新续播、错误重试（配合 behaviors.network.loadRetry）                                                         |
-| [effects/usePreloadNext.ts](effects/usePreloadNext.ts)               | 下一首预加载（可选）：进度阈值触发、URL 缓存、媒体预取（metadata / range）                                                                      |
-| [effects/preloadMedia.ts](effects/preloadMedia.ts)                   | 媒体资源预取：range 预取首段字节（服务端不支持时降级 metadata），省流 / 2G 跳过                                                                 |
-| [effects/preloadCache.ts](effects/preloadCache.ts)                   | URL 预取缓存：LRU 容量淘汰 + TTL 过期（默认 5 分钟 / 3 首）                                                                                     |
-| [effects/useResetOnEmpty.ts](effects/useResetOnEmpty.ts)             | 边界处理：列表被清空时重置底层倍速为 1（防止空列表选倍速后，新歌以异常倍速播放）                                                                |
-| [effects/useDefaultPlayList.ts](effects/useDefaultPlayList.ts)       | 初始化默认播放列表（只调 `addToPlaylist`；首播目标由 store 的 `addToPlaylist` 内部处理：无有效当前歌曲时选中第一首用于预加载）                  |
-| [effects/useControllerRegister.ts](effects/useControllerRegister.ts) | 用 Proxy 把最新命令操作方法按 audioId 注册到控制器 store（layout 阶段注册，早于业务挂载期调用）                                                 |
-| [effects/useSnapshot.ts](effects/useSnapshot.ts)                     | 快照读写（`getSnapshot` / `restoreSnapshot`）+ 进度恢复（pendingResume → isReady 后 seek）+ `onReady` 回调转发；续播由播放器 autoPlay prop 决定 |
-| [refs/useLoadRefs.ts](refs/useLoadRefs.ts)                           | 加载竞态 / 节流相关的 ref 集合（token、已加载 / 加载中歌曲 id、切歌时间戳）                                                                     |
-| [constants.ts](constants.ts)                                         | 切歌节流窗口、音量同步容差                                                                                                                      |
-
 ## 说明
 
 ### 快照与进度记忆
 
 - **原子读写**：`getSnapshot()` 导出列表/歌曲/模式/进度/时长/音量/静音/倍速/音调/洗牌顺序；`restoreSnapshot(snapshot, { restoreTime? })` Partial 合并恢复——恢复歌曲走正常加载流程（fade/切源/预加载自动），进度挂 `pendingResumeRef` 等 `isReady` 后自动 seek（网络慢也正确恢复，暂停态 seek 会手动同步时间 store 让进度条立即展示），随机模式可完整恢复洗牌顺序；
 - **时长兜底**：快照含 `duration`（秒，有限值）——网络差、音频时长尚未读取时，恢复会把快照时长**预写入 physical store**（进度条缓冲比 / 时间展示立即可用），音频真实时长到达后自动覆盖；`preservesPitch` 随快照恢复（与音量/静音/倍速同类的用户偏好）；
-- **续播由 `autoPlay` prop 决定**：`autoPlay: true` 时恢复快照尝试续播到快照位置（走 `ensurePlaying` 校验链：没歌不播 / 无资源拦截 / canPlay 校验）；`autoPlay: false`（默认）只更新 UI 状态不续播。续播被浏览器自动播放策略拦截（无手势）时：意图自动回退为暂停、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件——检测在 useMedia 底层（`NotAllowedError` → 媒体事件），经 `onEvent` 监听即可提示「点击播放继续」；
+- **续播由 `autoPlay` prop 决定**：`autoPlay: true` 时恢复快照尝试续播到快照位置（内置校验：没歌不播 / 无资源拦截）；`autoPlay: false`（默认）只更新 UI 状态不续播。续播被浏览器自动播放策略拦截（无手势）时：意图自动回退为暂停、进度仍恢复到快照位置，并触发 `autoPlayBlocked` 业务事件——检测在媒体底层（浏览器拒绝无手势 play()），经 `onEvent` 监听即可提示「点击播放继续」；
 - **两处入口**：`useAudioPlayer` 返回值（自定义播放器场景）与 `<AudioPlayer onReady>`（组件场景，挂载后回调转发 `{ audioId, getSnapshot, restoreSnapshot }`）——**不在 `usePlayerActions` 控制器注册中暴露**（快照读写属于生命周期能力，与命令控制面分离）；业务可长期持有收到的函数（内部走 ref 永远读最新实现）；
 - **持久化边界**：存储 key、介质（localStorage/IndexedDB/服务端）、保存时机（卸载/定时/暂停时）、账号隔离全部由业务负责——kit 不内置任何快照持久化，跨端同步即「一端 getSnapshot → 序列化 → 另一端 restoreSnapshot」。
 
@@ -638,7 +607,7 @@ UI 订阅 store 渲染（真实播放状态、进度条、歌词滚动）
 
 ### 多实例（audioId）
 
-- `getOrCreatePlayerStore(audioId)` / `getOrCreatePlayerPhysicalStore(audioId)` / `getOrCreatePlaybackTimeStore(audioId)` 均为**按 id 缓存**的工厂，不同 `audioId` 完全隔离；
+- player / physical / time 三个 store 均**按 id 缓存实例**，不同 `audioId` 完全隔离；
 - 控制器注册表以 `audioId` 为键，`usePlayerActions(audioId)` 取对应实例的操作；
 - 组件内读取状态时同样需要带上 `audioId`：`usePlayerStore(selector, audioId)` / `usePlayerPhysicalStore(selector, audioId)` / `usePlaybackTimeStore(selector, audioId)`；
 - 相同 `audioId` 挂载多个 `useAudioPlayer` 会共享状态，且后挂载的控制器注册会覆盖先前的（开发环境会告警，应避免）。
@@ -658,7 +627,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
      → token 校验通过 → loadedSongIdRef = song.id
      → setAudioSrc(url, 最新意图)        ← 换源（底层切歌机制见 useAudio 文档）
   → canplay → isReady → useIntentAlign：意图是播放 → play()
-    （切源自动播放期间 isSwitchingSrcRef 拦截，对账绝不干预）
+    （切源自动播放期间切源锁拦截，对账绝不干预）
   → 音频事件 → useBatchStateSync / useFullPhysicalSync 把物理态写回 physical store → UI 渲染「真实在播」
 ```
 
@@ -688,7 +657,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 #### 4. 意图对账（[useIntentAlign.ts](effects/useIntentAlign.ts)）
 
-音频就绪且当前歌曲加载完毕后，检查意图与物理状态是否一致：**想播但物理暂停 → `play()`；想停但物理在播 → `pause()`**。有加载请求在途时不干预，避免打断换源。**核心拦截：底层正在切源并等待自动播放时（`isSwitchingSrcRef.current === true`，来自 `useAudio` 的 `internalRefs`），对账绝不干预**——直到 `el.play()` 彻底落定后才恢复对账，防止「切歌自动播放」与「意图对账」并发打架。
+音频就绪且当前歌曲加载完毕后，检查意图与物理状态是否一致：**想播但物理暂停 → `play()`；想停但物理在播 → `pause()`**。有加载请求在途时不干预，避免打断换源。**核心拦截：底层正在切源并等待自动播放时（切源锁生效期间），对账绝不干预**——直到 `el.play()` 彻底落定后才恢复对账，防止「切歌自动播放」与「意图对账」并发打架。
 
 #### 5. 音量双向同步（[useVolumeSync.ts](effects/useVolumeSync.ts)）
 
@@ -700,7 +669,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 
 播放中 rAF 循环把 `audioEl.currentTime` 写入**对应 audioId** 的时间 store（秒 → 毫秒），供 [Lrc](../../shared/components/Lrc/index.tsx) / [Yrc](../../shared/components/Yrc/index.tsx) 逐字歌词等高频消费方使用；暂停时强制同步一次最终位置。
 
-**切歌重置**：`useAudioPlayer` 监听 `currentSong?.id` 变化，切歌时强制调用时间 store 的 `reset()` 归零——防止旧歌的残留毫秒值在新歌加载初期（rAF 尚未启动、`playing` 尚未变 true 的空窗期）被歌词组件消费，出现「新歌开头闪现旧歌进度」的问题。
+**切歌重置**：`useAudioPlayer` 监听切歌变化，切歌瞬间把高精度时间归零——防止旧歌的残留毫秒值在新歌加载初期（rAF 尚未启动、`playing` 尚未变 true 的空窗期）被歌词组件消费，出现「新歌开头闪现旧歌进度」的问题。
 
 #### 7. 屏幕唤醒锁（[useWakeLock.ts](effects/useWakeLock.ts)）
 
@@ -719,7 +688,7 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 开启后接入 **MediaSession API**，实现锁屏 / 耳机线控 / 系统媒体键的播放控制与系统通知展示：
 
 - **元数据**：切歌时把歌名 / 歌手 / 专辑 / 封面写入 `navigator.mediaSession.metadata`；封面默认取 `album.picUrl`（回退 `artist.img1v1Url`），按后缀推断 MIME，并自动生成 96~512 多尺寸变体（支持网易云 / QQ 音乐 / Apple Music 尺寸规则，未知平台保留原图声明多尺寸）；业务可通过 `behaviors.mediaSession.getArtwork(song)` 自定义封面列表（优先于内置逻辑，抛错时回退内置）；
-- **操作映射**：`play` / `pause` → 带意图态同步的 `onPlay` / `onPause`；`stop` → 暂停 + 回到开头 + 同步意图为暂停（未实现时回退 `onPause`）；`previoustrack` / `nexttrack` → `playPrev` / `playNext`；`seekto` → **底层 `seek`**（有意不用会 ensurePlaying 的业务 `onSeek`，避免锁屏拖进度改变播放 / 暂停意图），`fastSeek` 时由底层 `fastSeek` 接管；`seekforward` / `seekbackward` 优先使用系统 `seekOffset`，无偏移时回退业务默认步长；
+- **操作映射**：`play` / `pause` → 带意图态同步的 `onPlay` / `onPause`；`stop` → 暂停 + 回到开头 + 同步意图为暂停（未实现时回退 `onPause`）；`previoustrack` / `nexttrack` → `playPrev` / `playNext`；`seekto` → **底层 `seek`**（有意不用会「确保播放」的业务 `onSeek`，避免锁屏拖进度改变播放 / 暂停意图），`fastSeek` 时由底层 `fastSeek` 接管；`seekforward` / `seekbackward` 优先使用系统 `seekOffset`，无偏移时回退业务默认步长；
 - **播放状态**：`playbackState` 随「是否暂停 / 有无歌曲」同步（无歌曲为 `none`）；
 - **进度**：`setPositionState` 以**整秒变化**触发（避免高频调用），包含 `duration` / `playbackRate` / `position`；直播流（`isLive`）不设置进度；
 - **健壮性**：action handler 通过 ref 只绑定一次（避免切歌重绑）；不支持 MediaSession 的环境静默降级，同一 action 不支持时只告警一次；卸载时清空元数据与播放状态。
@@ -778,14 +747,14 @@ switchToPlaylistSong(song)               ← UI 调列表操作（useAudioPlayer
 - **`autoPlay` 默认 false（与底层 `useAudio` 一致）**：本 Hook 不直接传 `src`，切歌后的自动播放由「意图态」决定（`useLoadSong` 换源时传最新意图）；显式传 `autoPlay: true` 时主要影响底层 `preload` 提升规则（`preload="none"` 会被提升为 `"auto"`），且整体受浏览器自动播放策略限制；**同时决定 `restoreSnapshot` 是否续播**（true 尝试续播到快照位置，被浏览器拦截时触发 `autoPlayBlocked` 事件、意图回退；false 只更新 UI 状态）。
 - **初始音量以 store 为准**：首次音量取持久化 store 中的值（无则 `0.3`），传入的 `volume` prop 会被覆盖；运行期音量也以 store 为权威（双向同步）。
 - **`loop` prop 被播放模式覆盖**：音频层 `loop` 恒等于 `playMode === "single"`，传入的 `loop` 不生效。
-- **`onSeek` 会确保播放**：拖动进度条后即使原处于暂停态也会开始播放（`ensurePlaying` 内含 `canPlay` 校验：没歌 / 底层无资源时拦截，防止虚假意图）；快进快退用 `onSeekForward` / `onSeekBackward`。歌词组件 `onSeek` 已统一**秒口径**，可直接透传本 Hook 的 `onSeek`。
+- **`onSeek` 会确保播放**：拖动进度条后即使原处于暂停态也会开始播放（内置校验：没歌 / 底层无资源时拦截，防止虚假意图）；快进快退用 `onSeekForward` / `onSeekBackward`。歌词组件 `onSeek` 已统一**秒口径**，可直接透传本 Hook 的 `onSeek`。
 - **切歌节流 300ms**：连点「上一首 / 下一首」会被节流（[constants.ts](constants.ts) 可调）。
 - **控制器按 id 分键**：`usePlayerActions(audioId)` 取指定实例的命令操作；未注册时返回 no-op 兜底（开发环境下对被吞掉的调用输出警告）。**快照读写不在控制器中**——从 `useAudioPlayer` 返回值或 `AudioPlayer` 的 `onReady` 获取。
-- **卸载自动复位物理态**：卸载时复位 physical store（`reset()`）并清零时间 store——不再残留死 `audioEl` 引用与「假播放中」快照；音量在 player store（持久化的用户设置），卸载不清零；同 id 重新挂载时物理态从初始值开始。
+- **卸载自动复位物理态**：卸载时物理态与高精度时间自动归零——不再残留死 `audioEl` 引用与「假播放中」快照；音量在 player store（持久化的用户设置），卸载不清零；同 id 重新挂载时物理态从初始值开始。
 - **`defaultPlayList` 不再强制指定首播**：只把列表合并进 store；「无有效当前歌曲时选中第一首」的逻辑在 store 的 `addToPlaylist` 内部（用于底层预加载，**不改变播放意图**）——持久化恢复、同 id 重新挂载时原播放位置都会被保留。
 - **不再暴露底层 `play` / `pause` / `toggle`**：使用带意图态同步的 `onPlay` / `onPause` / `onTogglePlay`（`onPlay` 空列表不播）；静音用 `mute` / `unmute`（纯物理状态，不经过意图层）。
 - **`audioId` 动态变化会重置加载状态**：切换 `audioId` 时内部清空已加载 / 加载中标记与节流时间戳，旧实例状态不会带入新实例（但 `audioEl` 元素本身不重建，换 id 后由对账 effect 自动换歌）。
-- **切歌会强制重置高精度时间**：`currentSong?.id` 变化时立即调用时间 store 的 `reset()` 归零，歌词 / 进度条等高频消费方不会读到旧歌残留的毫秒值。
+- **切歌会强制重置高精度时间**：切歌瞬间高精度时间立即归零，歌词 / 进度条等高频消费方不会读到旧歌残留的毫秒值。
 - **同 id 重复挂载有开发警告**：同一 `audioId` 挂载多个实例时，后挂载的会覆盖控制器注册，开发环境下会 `console.warn` 提示。
 - **`behaviors.mediaSession.enabled` 依赖浏览器支持**：仅支持 MediaSession API 的浏览器生效（不支持时静默降级）；锁屏进度需要有效 `duration`，直播流不展示进度；锁屏拖进度走底层 `seek`（不改变播放 / 暂停意图）。
 - **系统音频打断默认开启**：`behaviors.interruption.enabled` 默认 `true`——来电 / 其他应用占用音频时自动暂停并暂停意图；`resumeOnInterruptionEnd` 默认 `false`（打断结束后保持暂停，由用户手动继续），需要自动恢复时显式开启。

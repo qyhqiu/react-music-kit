@@ -46,7 +46,7 @@ group:
 
 <code src="./demo/use-audio-context.tsx"></code>
 
-> `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）与 `internalRefs`（引擎内部联动 ref）：
+> `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）：
 >
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
 > - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../hooks/useAudio/README.md)。
@@ -191,23 +191,6 @@ const currentTime = useAudioSelector((s) => s.currentTime);
 | `none`     | 仅渲染 `children`；未传 `children` 时为空容器                               |
 
 ## 说明
-
-### 目录结构
-
-| 文件                                                       | 职责                                                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                                     | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、渲染预设 / children、挂载子组件    |
-| [context.ts](context.ts)                                   | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）              |
-| [types.ts](types.ts)                                       | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                         |
-| [utils/audioStore.ts](utils/audioStore.ts)                 | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）      |
-| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)   | `progress` 预设：进度条 + 时间 + 播放按钮（纵向布局）                                                 |
-| [presets/IconPreset.tsx](presets/IconPreset.tsx)           | `icon` 预设：仅播放按钮                                                                               |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)               | 播放/暂停按钮（`togglePlay`）                                                                         |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx) | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、共享 `ProgressSlider`（`antd-mobile` Slider）、直播图标 |
-| [parts/TimeDisplay/index.tsx](parts/TimeDisplay/index.tsx) | 时间展示复合组件：`split` 分栏 + `CurrentTime` / `Duration` 子组件                                    |
-| [parts/MuteButton.tsx](parts/MuteButton.tsx)               | 静音按钮（`toggleMute` 切换）                                                                         |
-| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                   | 直播标识 SVG                                                                                          |
-| [index.less](index.less) / [preset.less](preset.less)      | 组件与预设样式（引入组件自动生效）                                                                    |
 
 ### 使用场景
 

@@ -140,14 +140,6 @@ export interface SpectrumFrame {
 }
 ```
 
-### 目录结构
-
-| 文件                       | 职责                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------ |
-| [index.ts](index.ts)       | 主 Hook：节点初始化、rAF 采样循环、生命周期与动态调参                                |
-| [types.ts](types.ts)       | `SpectrumFrame`（帧数据）/ `SpectrumOptions`（配置）/ `SpectrumResult`（返回值）类型 |
-| [webAudio.ts](webAudio.ts) | 共享 `AudioContext` 单例、按元素缓存的 source 创建、`fftSize` 归一化                 |
-
 ## 说明
 
 ### 核心机制
@@ -163,7 +155,7 @@ export interface SpectrumFrame {
 
 节点初始化 Effect 的依赖**只有 `mediaEl`**——调参（`fftSize` / `smoothing` / `minDecibels` / `maxDecibels`）走独立的动态同步 Effect，行为参数走 `optionsRef`，彻底杜绝「改个配置就断流重建」。
 
-初始化链路：`getAudioContext()` → `getOrCreateSource(ctx, mediaEl)` → `createAnalyser()` → 初始配置 → `source.connect(analyser)` → 注册 `statechange`、`play` / `pause` / `ended`、`visibilitychange` 监听。
+初始化链路：把媒体元素接入共享 `AudioContext` → 创建分析器节点 → 应用初始配置 → 连接分析器 → 注册音频状态与页面可见性监听。
 
 #### 3. rAF 采样循环（`tick`）
 

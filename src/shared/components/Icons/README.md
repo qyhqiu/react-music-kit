@@ -191,16 +191,6 @@ import {
 
 ## 说明
 
-### 目录结构
-
-| 文件                             | 职责                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| [index.tsx](index.tsx)           | 统一入口：`IconMap` 图标映射、`<Icon>` 动态入口、全部按需导出、类型导出 |
-| [types.ts](types.ts)             | `IconProps` 通用 Props 类型                                             |
-| [style.less](style.less)         | 基础样式（`.music-kit_svg-icon` 尺寸 100%、`currentColor`、指针样式）   |
-| 各图标 `.tsx` 文件               | 单个 SVG 图标组件（默认导出，`classNames` 合并 `icon_xxx` 类名）        |
-| [demo/basic.tsx](demo/basic.tsx) | 全部图标分类展示 demo（静态图标点击复制代码、可操作图标点击切换状态）   |
-
 ### 核心机制
 
 - **动态入口**：`<Icon type>` 通过 `IconMap` 查表渲染对应组件；`type` 为空或未命中时返回 `null`（开发环境输出告警），不会抛错——适合数据驱动的图标场景；
