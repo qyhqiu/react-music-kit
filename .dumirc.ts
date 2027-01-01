@@ -15,6 +15,10 @@ export default defineConfig({
     hd: {
       rules: [{ mode: 'vw', options: [100, 750] }],
     },
+    // 顶部导航 GitHub 入口（社交链接：支持 github / weibo / twitter / gitlab 等）
+    socialLinks: {
+      github: 'https://github.com/qyhqiu/react-music-kit',
+    },
   },
 
   resolve: {

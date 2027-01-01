@@ -317,35 +317,6 @@ const currentTime = usePlaybackTimeStore(selectPlaybackTimeSeconds);
 const actions = usePlayerActions();
 ```
 
-### 目录结构
-
-| 文件                                                                                                     | 职责                                                                                               |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                                                                                   | 组件主体：调用 `useAudioPlayer`、创建 Context、渲染默认预设（含 `SafeArea`）/ children、挂载子组件 |
-| [index.less](index.less) / [preset.less](preset.less)                                                    | 组件与默认预设样式（引入自动生效）                                                                 |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                               | 进度条 + 缓冲条（订阅时间 store / 物理 store；共享 `_internal/mobile/ProgressSlider`）             |
-| [parts/TimeDisplay/index.tsx](parts/TimeDisplay/index.tsx)                                               | 时间展示复合组件（`split` 分栏 + `CurrentTime` / `Duration` 子组件）                               |
-| [parts/AlbumCover/index.tsx](parts/AlbumCover/index.tsx)                                                 | 当前歌曲封面（缺省占位图；`children` 作为覆盖层）                                                  |
-| [parts/SongInfo/index.tsx](parts/SongInfo/index.tsx)                                                     | 歌名 / 歌手                                                                                        |
-| [presets/Mini.tsx](presets/Mini.tsx)                                                                     | `mini` 预设：封面 + 歌名歌手 + 播放 + 列表 + 细进度条 + SafeArea                                   |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                             | 播放 / 暂停（意图态 + 就绪态综合判定图标；空列表 `no_list`）                                       |
-| [parts/PrevButton.tsx](parts/PrevButton.tsx) / [parts/NextButton.tsx](parts/NextButton.tsx)              | 上一首 / 下一首                                                                                    |
-| [parts/ModeButton.tsx](parts/ModeButton.tsx)                                                             | 播放模式切换                                                                                       |
-| [parts/PlayListControl/index.tsx](parts/PlayListControl/index.tsx)                                       | 列表入口 + `antd-mobile` Popup 底部弹层（注入 `isOpen` / `closePopover`；命名空间挂 `PlayList`）   |
-| [parts/PlayList/index.tsx](parts/PlayList/index.tsx)                                                     | 播放列表主体（常驻/弹窗双形态、BetterScroll、切歌/删除/清空、滚动定位、插槽定制）                  |
-| [parts/PlayList/Header.tsx](parts/PlayList/Header.tsx)                                                   | 列表头部（标题 / 数量 / 清空确认 / 关闭按钮，可整体替换）                                          |
-| [parts/PlayList/SongItem.tsx](parts/PlayList/SongItem.tsx)                                               | 列表项（序号/波浪、封面、信息、时长、操作按钮，各区可插槽替换）                                    |
-| [parts/PlayList/EmptyState.tsx](parts/PlayList/EmptyState.tsx)                                           | 空态（插图 + 「去发现」回调，可 `emptyContent` 替换）                                              |
-| [parts/PlayList/types.ts](parts/PlayList/types.ts)                                                       | `PlayListProps` / `SongListItemProps` 等类型定义                                                   |
-| [../../shared/_internal/mobile/ProgressSlider](../../shared/_internal/mobile/ProgressSlider)             | 移动端共享进度条实现（`antd-mobile` Slider）                                                       |
-| [../../shared/_internal/hooks/usePlaylistScroll](../../shared/_internal/hooks/usePlaylistScroll)         | 共享播放列表滚动逻辑（BScroll 生命周期 / 自动滚动 / 尺寸刷新）                                     |
-| [../../hooks/player/context.ts](../../hooks/player/context.ts)                                           | `AudioPlayerContext`（仅存放 `audioId`，供子组件与配套 Hooks 解析实例）                            |
-| [../../hooks/player/instances.ts](../../hooks/player/instances.ts)                                       | `usePlayerInstances`：显式 `audioId` → Context → `"__default__"` 的实例解析与 store 获取           |
-| [../../hooks/player/hooks/usePlayerStore.ts](../../hooks/player/hooks/usePlayerStore.ts)                 | `usePlayerStore` 实现                                                                              |
-| [../../hooks/player/hooks/usePlayerPhysicalStore.ts](../../hooks/player/hooks/usePlayerPhysicalStore.ts) | `usePlayerPhysicalStore` 实现                                                                      |
-| [../../hooks/player/hooks/usePlaybackTimeStore.ts](../../hooks/player/hooks/usePlaybackTimeStore.ts)     | `usePlaybackTimeStore` 实现                                                                        |
-| [../../hooks/player/hooks/usePlayerActions.ts](../../hooks/player/hooks/usePlayerActions.ts)             | `usePlayerActions` 实现（含未注册兜底 Proxy）                                                      |
-
 ### 核心机制
 
 #### 1. 多实例隔离（`audioId`）

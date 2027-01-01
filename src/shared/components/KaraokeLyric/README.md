@@ -70,15 +70,6 @@ export interface KaraokeLyricProps {
 
 ## 说明
 
-### 目录结构
-
-| 文件                                   | 职责                                                                         |
-| -------------------------------------- | ---------------------------------------------------------------------------- |
-| [index.tsx](index.tsx)                 | 组件主体：解析 YRC、定位当前行、组装「当前行 + 下一行」双槽位                |
-| [CurrentLine.tsx](CurrentLine.tsx)     | 当前行：字级物理权重计算、行进度累计、逐字 `--progress` 写入、火花与星星挂载 |
-| [NextLine.tsx](NextLine.tsx)           | 下一行：静态占位（进度条 invisible，保证与上方文字对齐）                     |
-| [ProgressSpark.tsx](ProgressSpark.tsx) | 火花跟唱光标：光芒射线 + 核心，由 `--progress` 定位在进度条尾部              |
-
 ### 双槽位布局与行切换
 
 `currentIndex` 由 `findLyricIndex(list, currentTimeMs)` 按毫秒级时间定位（时间来自外部 prop），并用 `Math.max(0, idx)` 兜底（所以尚未到达第一行时也展示第一行）：第一槽位渲染 `CurrentLine`（当前行），第二槽位渲染 `NextLine`（下一行）；行号变化时两个槽位内容随之切换，无滚动动画、无 BetterScroll 依赖。
@@ -171,7 +162,7 @@ CSS 变量一览：
 ### 注意事项
 
 - **时间由外部传入**：组件接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [`usePlaybackTimeStore`](../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
-- **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 在 `currentSong?.id` 变化时强制 `reset()` 时间 store——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
+- **切歌时时间会自动归零**：[`useAudioPlayer`](../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
 - **逐字效果依赖逐字时间轴**：YRC 原文必须带每字时间信息，否则权重退化为均分、逐字进度失效（仍可展示）
 - **固定双行、无手动滚动**：本组件没有滚动容器与用户滚动打断逻辑，展示范围就是两行；需要完整歌词滚动请用 [Yrc](../Yrc/README.md)
 - **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 逐字进度变量由组件样式消费，引入组件即自动带样式；尺寸类 CSS 变量（`--karaoke-*`）见「样式定制」，覆盖优先级为 `style` 内联 > `className` > 内置默认

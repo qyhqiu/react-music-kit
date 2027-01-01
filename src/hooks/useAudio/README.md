@@ -123,21 +123,20 @@ useMedia（通用媒体层：元素 / 事件 / props 同步 / 切源 / 直播 DV
 
 #### 操作
 
-| 方法                             | 签名                                               | 说明                                                                                                                       |
-| -------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `play`                           | `() => Promise<void>`                              | 播放（幂等：进行中复用同一 Promise；`ended` 后自动回到开头；被策略拦截时降级为暂停）                                       |
-| `pause`                          | `() => void`                                       | 暂停                                                                                                                       |
-| `togglePlay`                     | `() => void`                                       | 播放 / 暂停切换                                                                                                            |
-| `seek`                           | `(time: number) => void`                           | 跳到指定秒，钳制到可跳转范围；纯直播流忽略                                                                                 |
-| `fastSeek`                       | `(time: number) => void`                           | 快速跳转（原生 `fastSeek` 支持时优先，否则退化为 `seek`）                                                                  |
-| `setAudioSrc`                    | `(next: string, autoPlayOpt?: boolean) => void`    | 切换音源；第二参数控制是否续播（缺省时保持切换前的播放状态）；传空串清源停止                                               |
-| `setVolume`                      | `(v: number) => void`                              | 设置音量（钳制 `0 ~ 1`；> 0 时自动解除静音）                                                                               |
-| `setPlaybackRate`                | `(rate: number) => void`                           | 设置倍速（钳制 `0.25 ~ 4`；纯直播无 DVR 时忽略）                                                                           |
-| `setPreservesPitch`              | `(v: boolean) => void`                             | 设置是否保持音调                                                                                                           |
-| `mute` / `unmute` / `toggleMute` | `() => void`                                       | 静音 / 取消静音 / 切换静音                                                                                                 |
-| `seekToLiveEdge`                 | `(autoPlay?: boolean) => boolean`                  | 回到直播边缘：优先适配器 `getLiveSyncPosition`，回退 `seekable` / `buffered` 末端；`autoPlay` 默认 `true`；成功返回 `true` |
-| `reloadSource`                   | `(autoPlay?: boolean) => boolean`                  | 重新加载当前音源；无源时返回 `false`                                                                                       |
-| `internalRefs`                   | `{ isSwitchingSrcRef: MutableRefObject<boolean> }` | **内部联动 Ref（切源 / 换歌锁）**，供上层 Hook（如 `useAudioPlayer`）做并发意图协调，业务层请勿直接操作                    |
+| 方法                             | 签名                                            | 说明                                                                                                                       |
+| -------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `play`                           | `() => Promise<void>`                           | 播放（幂等：进行中复用同一 Promise；`ended` 后自动回到开头；被策略拦截时降级为暂停）                                       |
+| `pause`                          | `() => void`                                    | 暂停                                                                                                                       |
+| `togglePlay`                     | `() => void`                                    | 播放 / 暂停切换                                                                                                            |
+| `seek`                           | `(time: number) => void`                        | 跳到指定秒，钳制到可跳转范围；纯直播流忽略                                                                                 |
+| `fastSeek`                       | `(time: number) => void`                        | 快速跳转（原生 `fastSeek` 支持时优先，否则退化为 `seek`）                                                                  |
+| `setAudioSrc`                    | `(next: string, autoPlayOpt?: boolean) => void` | 切换音源；第二参数控制是否续播（缺省时保持切换前的播放状态）；传空串清源停止                                               |
+| `setVolume`                      | `(v: number) => void`                           | 设置音量（钳制 `0 ~ 1`；> 0 时自动解除静音）                                                                               |
+| `setPlaybackRate`                | `(rate: number) => void`                        | 设置倍速（钳制 `0.25 ~ 4`；纯直播无 DVR 时忽略）                                                                           |
+| `setPreservesPitch`              | `(v: boolean) => void`                          | 设置是否保持音调                                                                                                           |
+| `mute` / `unmute` / `toggleMute` | `() => void`                                    | 静音 / 取消静音 / 切换静音                                                                                                 |
+| `seekToLiveEdge`                 | `(autoPlay?: boolean) => boolean`               | 回到直播边缘：优先适配器 `getLiveSyncPosition`，回退 `seekable` / `buffered` 末端；`autoPlay` 默认 `true`；成功返回 `true` |
+| `reloadSource`                   | `(autoPlay?: boolean) => boolean`               | 重新加载当前音源；无源时返回 `false`                                                                                       |
 
 ### 类型定义
 
@@ -210,7 +209,7 @@ export interface IAudioPlayerReturnProps
 
 - **事件驱动状态**：16 种媒体事件映射为 React 状态，切源 / 拖动期间不会把中间态写回 `currentTime`，卸载后异步回调自动守卫；
 - **受控 props 同步**：`volume` / `muted` / `playbackRate` / `preservesPitch` / `loop` / `preload` 变化自动同步，且不与命令式 API 互相覆盖；
-- **切源机制**：`src` 变化与 `setAudioSrc` 走同一路径，包含状态重置、续播判定、倍速纠偏、瞬时 abort 容错与 `isSwitchingSrcRef` 并发竞态拦截；
+- **切源机制**：`src` 变化与 `setAudioSrc` 走同一路径，包含状态重置、续播判定、倍速纠偏、瞬时 abort 容错与切源期间并发竞态拦截；
 - **preload 与 autoPlay 协同**：即将自动播放时 `preload="none"` 自动提升为 `"auto"`，避免 `canplay` 不触发导致自动播放静默失败；
 - **直播 / DVR**：`isLive` 自动识别，`isAtLiveEdge` / `seekToLiveEdge` / `canSeek` 适配直播与回看；
 - **错误处理**：统一通过 `onMediaEvent({ type: 'error', code, message })` 获取，`code` 区分 `MEDIA_ERR_ABORTED` / `MEDIA_ERR_NETWORK` / `MEDIA_ERR_DECODE` / `MEDIA_ERR_SRC_NOT_SUPPORTED` / `unknown`，切源瞬时 abort 在宽限窗口内忽略；

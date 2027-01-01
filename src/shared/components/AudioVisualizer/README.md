@@ -56,19 +56,19 @@ mobile: false
 
 ## API
 
-| 参数              | 说明                                                                                                                                      | 类型                                                                                           | 默认值   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------- |
-| `mediaEl`         | 任意媒体元素（audio 或 video），作为 Web Audio 源                                                                                         | `HTMLMediaElement \| null`                                                                     | **必填** |
-| `mode`            | 频谱可视化模式（见下表）                                                                                                                  | `"bars" \| "barWave" \| "vertLines" \| "lightning" \| "doubleLine" \| "doubleBars" \| "waves"` | `"bars"` |
-| `bars`            | 柱形模式（`bars`）的采样点 / 柱子数量                                                                                                     | `number`                                                                                       | `48`     |
-| `wavePoints`      | 波形模式（除 `bars` 外 6 种）的采样点数量                                                                                                 | `number`                                                                                       | `100`    |
-| `pauseWhenPaused` | 音频暂停时是否停止采样并定格画面（`false` 时暂停仍保持采样，用于持续绘制或淡出）                                                          | `boolean`                                                                                      | `true`   |
-| `theme`           | 自定义主题色：`primary`（主色）/ `accent`（强调色），各模式渐变/辉光由其派生；缺省默认霓虹配色                                          | `{ primary?: string; accent?: string }`                                                       | -        |
-| `fps`             | 最大帧率（降帧省电），如 `30` 表示最高 30fps；`0` = 不限帧（rAF 全速）                                                                   | `number`                                                                                       | `0`      |
-| `hiddenWhenPaused`| 暂停时隐藏画布（`visibility: hidden`，不销毁画布、恢复播放自动显现）；与 `pauseWhenPaused` 定格可组合使用                                 | `boolean`                                                                                      | `false`  |
-| `onError`         | 初始化真实异常（环境不支持 Web Audio 等）时的回调，用于外部 UI 提示（如 Toast）；触发时组件不渲染画布（跨域未配 CORS 属静默降级，不触发） | `(reason: string) => void`                                                                     | -        |
-| `style`           | 追加到画布的样式（与默认 `width/height: 100%; display: block` 合并）                                                                      | `CSSProperties`                                                                                | -        |
-| `className`       | 画布类名                                                                                                                                  | `string`                                                                                       | -        |
+| 参数               | 说明                                                                                                                                      | 类型                                                                                           | 默认值   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------- |
+| `mediaEl`          | 任意媒体元素（audio 或 video），作为 Web Audio 源                                                                                         | `HTMLMediaElement \| null`                                                                     | **必填** |
+| `mode`             | 频谱可视化模式（见下表）                                                                                                                  | `"bars" \| "barWave" \| "vertLines" \| "lightning" \| "doubleLine" \| "doubleBars" \| "waves"` | `"bars"` |
+| `bars`             | 柱形模式（`bars`）的采样点 / 柱子数量                                                                                                     | `number`                                                                                       | `48`     |
+| `wavePoints`       | 波形模式（除 `bars` 外 6 种）的采样点数量                                                                                                 | `number`                                                                                       | `100`    |
+| `pauseWhenPaused`  | 音频暂停时是否停止采样并定格画面（`false` 时暂停仍保持采样，用于持续绘制或淡出）                                                          | `boolean`                                                                                      | `true`   |
+| `theme`            | 自定义主题色：`primary`（主色）/ `accent`（强调色），各模式渐变/辉光由其派生；缺省默认霓虹配色                                            | `{ primary?: string; accent?: string }`                                                        | -        |
+| `fps`              | 最大帧率（降帧省电），如 `30` 表示最高 30fps；`0` = 不限帧（rAF 全速）                                                                    | `number`                                                                                       | `0`      |
+| `hiddenWhenPaused` | 暂停时隐藏画布（`visibility: hidden`，不销毁画布、恢复播放自动显现）；与 `pauseWhenPaused` 定格可组合使用                                 | `boolean`                                                                                      | `false`  |
+| `onError`          | 初始化真实异常（环境不支持 Web Audio 等）时的回调，用于外部 UI 提示（如 Toast）；触发时组件不渲染画布（跨域未配 CORS 属静默降级，不触发） | `(reason: string) => void`                                                                     | -        |
+| `style`            | 追加到画布的样式（与默认 `width/height: 100%; display: block` 合并）                                                                      | `CSSProperties`                                                                                | -        |
+| `className`        | 画布类名                                                                                                                                  | `string`                                                                                       | -        |
 
 ### 类型定义
 
@@ -121,20 +121,6 @@ export interface AudioVisualizerProps {
 > `mode`、`bars`、`wavePoints` 运行时切换即时生效——参数走 `paramsRef`，**不会重建 AudioNode**。
 
 ## 说明
-
-### 目录结构
-
-| 文件                                           | 职责                                                             |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| [index.tsx](index.tsx)                         | 组件主体：接 `useAudioGraph`、错误外传、绘制路由、画布尺寸自适应 |
-| [drawBars.ts](drawBars.ts)                     | 模式 `bars`：分箱均值柱状 + 渐变缓存 + 白色顶边                  |
-| [drawRoundedBarWave.ts](drawRoundedBarWave.ts) | 模式 `barWave`：圆头对称音浪柱                                   |
-| [drawVertLines.ts](drawVertLines.ts)           | 模式 `vertLines`：垂直对称细线                                   |
-| [drawLightning.ts](drawLightning.ts)           | 模式 `lightning`：闪电脉冲闭合折线                               |
-| [drawDoubleLine.ts](drawDoubleLine.ts)         | 模式 `doubleLine`：双轨贝塞尔曲线                                |
-| [drawDoubleBars.ts](drawDoubleBars.ts)         | 模式 `doubleBars`：双排圆角柱                                    |
-| [drawWaves.ts](drawWaves.ts)                   | 模式 `waves`：双轨闭合填充波形                                   |
-| [helper.ts](helper.ts)                         | 数据平滑采样、渐变缓存                                           |
 
 ### 渲染管线
 

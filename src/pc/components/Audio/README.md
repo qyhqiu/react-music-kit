@@ -57,7 +57,7 @@ mobile: false
 
 <code src="./demo/use-audio-context.tsx"></code>
 
-> `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）与 `internalRefs`（引擎内部联动 ref）：
+> `useAudioContext` **不提供** `currentTime` / `buffered` / `seeking` / `buffering` / `seekable`（已抽离到独立高频 store）以及 `paused`（等价于 `!playing`）：
 >
 > - 需要实时进度 / 缓冲 / 拖拽状态 → 用 `useAudioSelector((s) => s.currentTime)` 等精准订阅（高频更新只重渲染当前组件）；
 > - 需要全量状态（含 `src` / `paused` 等）→ 直接用 [`useAudio`](../../hooks/useAudio/README.md)。
@@ -211,7 +211,6 @@ import type { AudioStoreState, AudioType } from 'react-music-kit/pc/Audio';
 
 export interface AudioContextValue extends Omit<
   IAudioPlayerReturnProps,
-  | 'internalRefs' // 内部联动 Ref，仅限引擎层使用
   | 'currentTime' // 高频状态，改用 useAudioSelector 订阅
   | 'buffered'
   | 'seekable'
@@ -269,7 +268,7 @@ AudioContext.Provider value = {
    └─ children（自定义 UI，通过 useAudioContext / useAudioSelector 读取）
 ```
 
-- **Context 剔除**：五个高频字段（`currentTime` / `buffered` / `seeking` / `buffering` / `seekable`）+ `paused`（`!playing` 即可）+ `internalRefs`（引擎内部联动 ref，防业务侧篡改）；
+- **Context 剔除**：五个高频字段（`currentTime` / `buffered` / `seeking` / `buffering` / `seekable`）+ `paused`（`!playing` 即可）；
 - Context value 用 `useMemo` 包装（依赖低频状态与稳定操作），高频更新不改变 Context 引用；
 - 高频 store 用 `useState(() => createAudioStore(...))` 惰性创建一次，effect 中将最新的 `currentTime` / `buffered` / `seeking` / `buffering` / `seekable` 同步进 store；
 - 子组件通过 `useAudioContext` 取值（未包裹在 `Audio` 内抛错）、`useAudioSelector` 订阅高频字段。
@@ -304,29 +303,6 @@ AudioContext.Provider value = {
 #### 7. 预设与 children
 
 `type` 决定预设；`children` 永远渲染在预设之后。`type="none"` 时直接渲染 `children`（完全不渲染预设）；未传 `children` 时得到空容器。
-
-### 目录结构
-
-| 文件                                                                                           | 职责                                                                                                                     |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| [index.tsx](index.tsx)                                                                         | 组件主体：调用 `useAudio`、抽离高频状态进独立 store、组装 Context、渲染预设 / children、挂载子组件                       |
-| [context.ts](context.ts)                                                                       | `AudioContext` + `useAudioContext`（低频状态与操作）+ `useAudioSelector`（高频精准订阅）                                 |
-| [types.ts](types.ts)                                                                           | `AudioProps` / `AudioType` / `AudioStoreState` / `AudioContextValue` 类型定义                                            |
-| [utils/audioStore.ts](utils/audioStore.ts)                                                     | 迷你高频 store：基于 `zustand/vanilla` 的 `createStore`（`getState` / `setState` / `subscribe`）                         |
-| [presets/ProgressPreset.tsx](presets/ProgressPreset.tsx)                                       | `progress` 预设：播放 + 进度 + 时间 + 静音                                                                               |
-| [presets/ControlsPreset.tsx](presets/ControlsPreset.tsx)                                       | `controls` 预设：播放 + 进度 + 时间 + 音量 + 倍速                                                                        |
-| [presets/IconPreset.tsx](presets/IconPreset.tsx)                                               | `icon` 预设：仅播放按钮                                                                                                  |
-| [parts/PlayButton.tsx](parts/PlayButton.tsx)                                                   | 播放/暂停按钮（`togglePlay`）                                                                                            |
-| [parts/ProgressBar/index.tsx](parts/ProgressBar/index.tsx)                                     | 进度条 + 缓冲条：`useAudioSelector` 高频订阅、缓冲百分比 `useMemo`、`seeking` 结束清预览、直播图标                       |
-| [parts/TimeDisplay.tsx](parts/TimeDisplay.tsx)                                                 | 时间展示：`useAudioSelector` 订阅 `currentTime`                                                                          |
-| [parts/VolumeControl.tsx](parts/VolumeControl.tsx)                                             | 音量滑块 + 静音按钮薄封装：从 Context 取状态，复用 `_internal/VolumeControl`（`orientation` 支持水平/垂直 Popover 模式） |
-| [parts/PlaybackRateControl.tsx](parts/PlaybackRateControl.tsx)                                 | 倍速选择器薄封装：从 Context 取倍速，复用 `_internal/PlaybackRateControl`（支持 `options` 自定义档位；直播禁用）         |
-| [parts/MuteButton.tsx](parts/MuteButton.tsx)                                                   | 静音按钮（`toggleMute` 切换）                                                                                            |
-| [parts/LiveIcon.tsx](parts/LiveIcon.tsx)                                                       | 直播标识 SVG                                                                                                             |
-| [../../shared/_internal/pc/PlaybackRateControl](../../shared/_internal/pc/PlaybackRateControl) | 共享倍速选择器实现（`PlaybackRateOption` / `DEFAULT_PLAYBACK_RATES` / 归一化校验）                                       |
-| [../../shared/_internal/pc/VolumeControl](../../shared/_internal/pc/VolumeControl)             | 共享音量滑块实现（水平 / 垂直 Popover 两种形态）                                                                         |
-| [../../shared/_internal/pc/ProgressSlider](../../shared/_internal/pc/ProgressSlider)           | 共享进度条实现（顶层 Slider + 底层缓冲 Progress）                                                                        |
-| [index.less](index.less) / [preset.less](preset.less)                                          | 组件与预设样式（引入组件自动生效）                                                                                       |
 
 ### 使用场景
 
