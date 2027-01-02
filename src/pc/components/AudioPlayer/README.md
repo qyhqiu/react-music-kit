@@ -51,9 +51,10 @@ mobile: false
 
 ### 自定义布局（`children`）
 
-传入 `children` 即完全自定义（不再有 `type` prop；`children || 默认预设`）：
+传入 `children` 即完全自定义（`children || 默认预设`）：
 
 <code src="./demo/custom-layout.tsx"></code>
+<code src="./demo/custom-bar-player.tsx"></code>
 
 ### 跨组件全局控制指定实例
 

@@ -1,0 +1,49 @@
+.custom-bar-player {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  box-sizing: border-box;
+
+  /* ===== 左侧：封面 + 控制 ===== */
+  .bar-left {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .bar-cover-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .bar-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* ===== 中间：信息 + 进度 ===== */
+  .bar-center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bar-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* ===== 右侧：业务/工具按钮 ===== */
+  .bar-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+}
