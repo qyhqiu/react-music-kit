@@ -58,22 +58,13 @@ export default function Demo() {
         service={service}
         defaultPlayList={defaultPlayList}
       />
-      <div
-        style={{
-          height: 260,
-          marginTop: 12,
-          border: '1px solid #eee',
-          borderRadius: 8,
-        }}
-      >
-        <Yrc
-          lyric={lyric}
-          currentTimeMs={currentTimeMs}
-          // onSeek 统一秒口径：可直接透传 usePlayerActions 的 onSeek
-          onSeek={onSeek}
-          manualScroll
-        />
-      </div>
+      <Yrc
+        lyric={lyric}
+        currentTimeMs={currentTimeMs}
+        // onSeek 统一秒口径：可直接透传 usePlayerActions 的 onSeek
+        onSeek={onSeek}
+        manualScroll
+      />
     </div>
   );
 }

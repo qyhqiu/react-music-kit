@@ -116,7 +116,7 @@ mobile: false
 | 参数                                                                          | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 类型                                                                                                                                                                 | 默认值          |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | `service`                                                                     | 播放地址服务；第二参数 `options.signal` 用于切歌 / 卸载时取消请求（写法见 [useAudioPlayer 文档](../../../hooks/useAudioPlayer/README.md#service-与-abortsignal取链服务写法)）；返回 `null`/`undefined` 视为无地址（暂停并停止播放意图）                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `(song: SongItem, options?: { signal?: AbortSignal }) => Promise<string \| null \| undefined>`                                                                       | **必填**        |
-| `audioId`                                                                     | 播放器实例 ID：隔离 player store / physical store / time store / 控制器，也是持久化 key(`player-store_${audioId}`) 的一部分                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `string`                                                                                                                                                             | `"__default__"` |
+| `audioId`                                                                     | 播放器实例 ID / **命名空间**：任意字符串，隔离 player store / physical store / time store / 控制器，持久化 key 为 `player-store_${audioId}`。**建议按业务维度自由组装**（如 `user:${userId}:main` 按账号隔离、`page:home:mini` 页面内多实例），不同值即不同命名空间、互不干扰                                                                                                                                                                                                                                                                                                                                                                                                                      | `string`                                                                                                                                                             | `"__default__"` |
 | `defaultPlayList`                                                             | 初始播放列表（合并进已有列表；无有效当前歌曲时自动选中第一首用于预加载，不改变播放意图）。**可不传**——不传时列表为空，运行时通过 `addSongsAndPlay` / `addToPlaylist` 填充                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `SongItem[]`                                                                                                                                                         | `[]`            |
 | `className`                                                                   | 追加到根容器 `.audio-player-root` 的类名                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `string`                                                                                                                                                             | -               |
 | `style`                                                                       | 根容器内联样式                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `React.CSSProperties`                                                                                                                                                | -               |
@@ -393,23 +393,33 @@ const actions = usePlayerActions();
 
 ### 核心机制
 
-#### 1. 多实例隔离（`audioId`）
+#### 1. 多实例隔离（`audioId` 即命名空间）
+
+`audioId` 是**自由格式的命名空间**——按业务维度自由组装，不同值完全隔离（各自独立的 `<audio>`、播放列表、时间、控制器、持久化 key）：
 
 ```
-<AudioPlayer audioId="sidebar" />
-   │ useAudioPlayer({ ...props, audioId: "sidebar" })
+<AudioPlayer audioId={`user:${userId}:main`} />
+   │ useAudioPlayer({ ...props, audioId: `user:${userId}:main` })
    ▼
-player store（sidebar）          ← player-store_sidebar（localStorage，意图/列表/音量）
-physical store（sidebar）        ← 物理态（非持久化，高频写回零落盘）
-time store（sidebar）            ← 高精度时间
-控制器注册表["sidebar"]          ← 命令操作注册
+player store（user:123:main）          ← player-store_user:123:main（localStorage，意图/列表/音量）
+physical store（user:123:main）        ← 物理态（非持久化，高频写回零落盘）
+time store（user:123:main）            ← 高精度时间
+控制器注册表["user:123:main"]          ← 命令操作注册
    │
    ▼
-AudioPlayerContext value = { audioId: "sidebar" }
-   └─ 子组件 / usePlayerStore / usePlayerPhysicalStore / usePlayerActions 默认使用 "sidebar"
+AudioPlayerContext value = { audioId: "user:123:main" }
+   └─ 子组件 / usePlayerStore / usePlayerPhysicalStore / usePlayerActions 默认使用 "user:123:main"
 ```
 
-- 不同 `audioId` 的播放器互不影响（各自独立的 `<audio>`、播放列表、时间、控制器）；
+**常用组装维度**：
+
+| audioId               | 场景                                      | 持久化 key                    |
+| --------------------- | ----------------------------------------- | ----------------------------- |
+| `user:${userId}:main` | 多账号隔离（每个账号独立播放列表 / 音量） | `player-store_user:123:main`  |
+| `page:home:mini`      | 页面内多实例（主播放器 + 迷你播放器）     | `player-store_page:home:mini` |
+| `sidebar` / `main`    | 简单场景直接给语义名                      | `player-store_sidebar`        |
+
+- 不同 `audioId` 的播放器互不影响；
 - 相同 `audioId` 挂载多个 `AudioPlayer` 会共享 store 状态，且**后挂载的会覆盖控制器注册**，业务上应避免；
 - 默认 id 为 `"__default__"`；使用相同 `audioId` 的组件与 Hooks 会共享同一套 store / 控制器。
 

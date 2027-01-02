@@ -113,7 +113,7 @@ export default function Demo() {
       />
       <div
         style={{
-          height: 260,
+          height: 460,
           marginTop: 12,
           border: '1px solid #eee',
           borderRadius: 8,

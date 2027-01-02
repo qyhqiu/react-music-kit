@@ -14,12 +14,13 @@ mobile: false
 
 ## 何时使用
 
-`KaraokeLyric` 是 **KTV 逐字歌词组件**：解析 YRC 格式歌词原文，以「当前行 + 下一行」双槽位布局展示，当前行内按字级物理进度驱动**逐字渐变填充与火花跟唱光标**，营造 KTV 舞台式跟唱体验。
+`KaraokeLyric` 是 **KTV 逐字歌词组件**：解析歌词原文（**LRC / Enhanced LRC / YRC / KRC / QRC 均可**，lyric-kit `parseLyric` 自动嗅探格式），以「当前行 + 下一行」双槽位布局展示，当前行内按字级物理进度驱动**逐字渐变填充与火花跟唱光标**，营造 KTV 舞台式跟唱体验。
 
 - **双行舞台布局**：第一槽位放当前行（逐字进度 + 火花），第二槽位放下一行（静态占位），行切换由播放进度自动驱动
 - **逐字物理进度**：每个字按自身时长占整行的物理宽度比例（flex-grow 权重），进度条、文字填充、火花位置、星星平移全部基于同一进度值，**绝无延迟**
 - **火花跟唱光标**：当前字进度 0~1 之间时，火花（`ProgressSpark`，含星星点缀与动画）通过 `--progress` 精准定位在进度条尾部
 - **零外部滚动依赖**：固定双行展示，不需要 BetterScroll；切歌即切换槽位内容
+- **时间校准（`offsetMs`）**：歌词整体时间偏移校准，±100ms 步进（与 Lrc / Yrc / Lyric 对齐）
 - **时间来源**：`currentTimeMs` prop 由外部传入（通常订阅 [usePlaybackTimeStore](../../../store/README.md) 的高精度时间），组件本身不依赖 store，与播放器组件解耦
 
 适合全屏 / 竖屏的沉浸式 KTV 跟唱歌词页。如果需要完整歌词列表滚动，请使用 [Yrc](../Yrc/README.md) 或 [Lrc](../Lrc/README.md)。
@@ -28,9 +29,15 @@ mobile: false
 
 ### 基础用法
 
-传入 YRC 歌词原文与高精度播放时间（毫秒）。下面的示例用 `setInterval` 模拟 `currentTimeMs` 前进，展示当前行逐字高亮、下一行占位与行切换；实际项目中通常由父组件订阅 `usePlaybackTimeStore` 后传入。
+传入歌词原文（任意格式，`parseLyric` 自动嗅探）与高精度播放时间（毫秒）。下面的示例用 `setInterval` 模拟 `currentTimeMs` 前进，展示当前行逐字高亮、下一行占位与行切换；实际项目中通常由父组件订阅 `usePlaybackTimeStore` 后传入。
 
 <code src="./demo/basic.tsx"></code>
+
+### 纯 LRC 歌词（格式嗅探降级）
+
+`parseLyric` 自动嗅探格式：纯 LRC（无词级时间轴）同样可以直接传入——每行退化为**整行单字**展示（行进度 + 均分权重，无逐字扫光与火花定位），换 YRC / Enhanced LRC 即可获得完整逐字效果：
+
+<code src="./demo/lrc.tsx"></code>
 
 ### 手动控制进度
 
@@ -46,18 +53,19 @@ mobile: false
 
 ## API
 
-| 参数            | 说明                                                                                                           | 类型                  | 默认值 |
-| --------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
-| `lyric`         | YRC 歌词原文；变化时重置槽位与进度（切歌场景直接换值即可）                                                     | `string \| undefined` | `""`   |
-| `currentTimeMs` | 高精度播放时间（毫秒），用于定位当前行与逐字进度；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入 | `number`              | `0`    |
-| `className`     | 追加到容器 `.music-kit-karaoke-lyric-container` 上的类名                                                       | `string`              | `""`   |
-| `style`         | 行内样式，可传 CSS 变量做尺寸微调（如 `--karaoke-current-font-size`，见「样式定制」）                          | `React.CSSProperties` | -      |
+| 参数            | 说明                                                                                                                                | 类型                  | 默认值 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
+| `lyric`         | 歌词原文（**任意格式**：LRC / Enhanced LRC / YRC / KRC / QRC，`parseLyric` 自动嗅探）；变化时重置槽位与进度（切歌场景直接换值即可） | `string \| undefined` | `""`   |
+| `currentTimeMs` | 高精度播放时间（毫秒），用于定位当前行与逐字进度；通常订阅 `usePlaybackTimeStore(selectPlaybackTimeMs)` 后传入                      | `number`              | `0`    |
+| `className`     | 追加到容器 `.music-kit-karaoke-lyric-container` 上的类名                                                                            | `string`              | `""`   |
+| `style`         | 行内样式，可传 CSS 变量做尺寸微调（如 `--karaoke-current-font-size`，见「样式定制」）                                               | `React.CSSProperties` | -      |
+| `offsetMs`      | 歌词整体时间偏移校准（毫秒）：行定位与逐字进度均按 `currentTimeMs - offsetMs` 计算                                                  | `number`              | `0`    |
 
 ### 类型定义
 
 ```ts
 export interface KaraokeLyricProps {
-  /** 歌词原文（YRC 格式） */
+  /** 歌词原文（LRC / Enhanced LRC / YRC / KRC / QRC 均可） */
   lyric: string | undefined;
   /** 高精度播放时间（毫秒） */
   currentTimeMs: number;
@@ -65,6 +73,8 @@ export interface KaraokeLyricProps {
   className?: string;
   /** 行内样式，可传 CSS 变量做尺寸微调 */
   style?: React.CSSProperties;
+  /** 歌词整体时间偏移校准（毫秒） */
+  offsetMs?: number;
 }
 ```
 
@@ -73,6 +83,10 @@ export interface KaraokeLyricProps {
 ### 双槽位布局与行切换
 
 `currentIndex` 由 `findLyricIndex(list, currentTimeMs)` 按毫秒级时间定位（时间来自外部 prop），并用 `Math.max(0, idx)` 兜底（所以尚未到达第一行时也展示第一行）：第一槽位渲染 `CurrentLine`（当前行），第二槽位渲染 `NextLine`（下一行）；行号变化时两个槽位内容随之切换，无滚动动画、无 BetterScroll 依赖。
+
+### 时间校准（`offsetMs`）
+
+`offsetMs` 用于歌词整体时间偏移校准（±100ms 步进，与 Lrc / Yrc / Lyric 口径一致）：行定位（`findLyricIndex(list, currentTimeMs - offsetMs)`）与当前行逐字进度（`CurrentLine` 的 `currentTime`）均使用 `currentTimeMs - offsetMs` 校准后的时间——歌词整体提前 / 滞后时按需微调，切歌换歌词时重置为 0。
 
 ### 字级物理权重（`--grow-ratio`）
 
@@ -163,8 +177,8 @@ CSS 变量一览：
 
 - **时间由外部传入**：组件接收 `currentTimeMs` prop，不订阅任何 store。本仓库由页面订阅 [usePlaybackTimeStore](../../../store/README.md)（`useAudioPlayer` 的 rAF 同步写入）后传入；独立使用时自行提供毫秒时间或调用 `setCurrentTimeByMs` / `setCurrentTimeBySeconds` 写入时间 store 后订阅
 - **切歌时时间会自动归零**：[useAudioPlayer](../../../hooks/useAudioPlayer/README.md) 切歌瞬间自动把高精度时间归零——配合 `lyric` 变化的重置逻辑，新歌开头不会闪现旧歌的歌词位置
-- **逐字效果依赖逐字时间轴**：YRC 原文必须带每字时间信息，否则权重退化为均分、逐字进度失效（仍可展示）
+- **逐字效果依赖词级时间轴**：YRC / Enhanced LRC 带每字时间信息时逐字扫光与火花定位；纯 LRC 等无词级时间轴时每行退化为整行单字（整行进度 + 均分权重，仍可展示）
 - **固定双行、无手动滚动**：本组件没有滚动容器与用户滚动打断逻辑，展示范围就是两行；需要完整歌词滚动请用 [Yrc](../Yrc/README.md)
 - **样式依赖组件内置 style.less**：`--progress` / `--grow-ratio` 逐字进度变量由组件样式消费，引入组件即自动带样式；尺寸类 CSS 变量（`--karaoke-*`）见「样式定制」，覆盖优先级为 `style` 内联 > `className` > 内置默认
-- **解析容错**：`parseYRC` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃
+- **解析容错**：`parseLyric` 抛错时降级为空列表（仅 `console.error`），组件渲染空容器、不会崩溃
 - **SSR 安全**：解析与定位均为纯计算（`useMemo`），无浏览器 API 依赖，服务端渲染安全

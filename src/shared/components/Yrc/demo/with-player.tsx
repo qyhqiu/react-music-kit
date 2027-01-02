@@ -42,16 +42,7 @@ export default function Demo() {
         service={service}
         defaultPlayList={defaultPlayList}
       />
-      <div
-        style={{
-          height: 260,
-          marginTop: 12,
-          border: '1px solid #eee',
-          borderRadius: 8,
-        }}
-      >
-        <Yrc lyric={lyric} currentTimeMs={currentTimeMs} />
-      </div>
+      <Yrc lyric={lyric} currentTimeMs={currentTimeMs} />
     </div>
   );
 }

@@ -10,3 +10,6 @@ export type { YrcProps } from './components/Yrc';
 
 export { AudioVisualizer } from './components/AudioVisualizer';
 export { KaraokeLyric } from './components/KaraokeLyric';
+
+export { Lyric } from './components/Lyric';
+export type { LyricProps } from './components/Lyric';

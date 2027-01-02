@@ -1,0 +1,189 @@
+.music-kit-lyric-container {
+  --lyric-height: 429px;
+  --lyric-width: 100%;
+  --lyric-line-height: 24px;
+  --lyric-font-size: var(--music-kit-font-size-lg, 16px);
+
+  /* 当前行/已唱部分高亮色：默认跟随全局语义层 --music-kit-text（暗色主题自动适配） */
+  --lyric-active-color: var(--music-kit-text);
+
+  /* 未高亮行文字颜色：默认跟随语义层 --music-kit-text-secondary */
+  --lyric-text-color: var(--music-kit-text-secondary);
+
+  /* 定位条时间颜色：默认跟随语义层 --music-kit-text-tertiary */
+  --lyric-seek-time-color: var(--music-kit-text-tertiary);
+
+  /* 定位条分隔线颜色：默认跟随语义层 --music-kit-text-tertiary */
+  --lyric-seek-divider-color: var(--music-kit-text-tertiary);
+
+  /* 前后占位 = (容器高 - 行高) / 2，让首行/末行也能滚到容器中心 */
+  --lyric-inset: calc((var(--lyric-height) - var(--lyric-line-height)) / 2);
+
+  position: relative;
+  height: var(--lyric-height);
+  width: var(--lyric-width);
+  color: var(--lyric-text-color);
+  line-height: var(--lyric-line-height);
+
+  .music-kit-lyric-scroll {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .lyric-scroll-content {
+    position: relative;
+  }
+
+  &.manual-enabled .lyric-scroll-content {
+    &::before,
+    &::after {
+      display: block;
+      height: var(--lyric-inset);
+      content: '';
+      pointer-events: none;
+    }
+  }
+
+  &.manual-enabled .lyric-list-inner {
+    text-align: center;
+  }
+
+  .lyric-line {
+    margin: 0;
+    color: var(--lyric-text-color);
+    white-space: pre-wrap;
+    font-size: var(--lyric-font-size);
+    user-select: none;
+
+    &.active {
+      font-weight: bolder;
+    }
+
+    .line-word {
+      position: relative;
+      display: inline-block;
+      font-size: var(--lyric-font-size);
+    }
+  }
+
+  /* 非逐字行：active 时整行高亮 */
+  .lyric-line.active:not(.lyric-line--word) {
+    color: var(--lyric-active-color);
+  }
+
+  /* 逐字行：扫光伪元素 */
+  .lyric-line--word .line-word::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--lyric-active-color);
+    white-space: nowrap;
+    clip-path: inset(0 calc(100% - var(--progress, 0) * 100%) 0 0);
+    will-change: clip-path;
+    pointer-events: none;
+    transition: clip-path 0.08s linear;
+  }
+
+  .lyric-seek-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    box-sizing: border-box;
+    animation: lyric-seek-bar-in 0.16s ease-out;
+    user-select: none;
+
+    .lyric-seek-time {
+      position: relative;
+      flex-shrink: 0;
+      width: 44px;
+      font-size: var(--music-kit-font-size-md, 14px);
+      color: var(--lyric-seek-time-color);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+
+      &::after {
+        position: absolute;
+        top: 50%;
+        left: 100%;
+        content: '';
+        height: 1px;
+        width: 26px;
+        background: linear-gradient(
+          90deg,
+          var(--lyric-seek-divider-color) 0%,
+          transparent 100%
+        );
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 4%);
+      }
+    }
+
+    .lyric-seek-play {
+      position: relative;
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      color: var(--music-kit-text-tertiary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+
+      &::before {
+        top: 50%;
+        right: 120%;
+        position: absolute;
+        content: '';
+        height: 1px;
+        width: 26px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          var(--lyric-seek-divider-color) 100%
+        );
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 4%);
+      }
+    }
+  }
+
+  &.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    .empty-lyric__text {
+      font-size: var(--music-kit-font-size-md, 14px);
+      opacity: 0.8;
+    }
+    .empty-lyric__subtitle {
+      font-size: 13px;
+      opacity: 0.6;
+    }
+  }
+
+  @keyframes lyric-seek-bar-in {
+    from {
+      opacity: 0;
+      transform: translateY(-50%) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+  }
+}

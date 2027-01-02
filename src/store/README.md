@@ -24,7 +24,7 @@ mobile: false
 | controller store | 播放器命令操作注册中心（按 id 分键）    | ❌                                               | `usePlayerActions`（含兜底） |
 
 - **意图态 / 物理态分离**：用户意图（想播 / 想切歌）与音频真实状态分**两个 store** 存储，store 内部**绝不调用 `audio.play()`**；
-- **多实例隔离**：四个 store 都按 `audioId` 获取实例，不同播放器互不影响；默认实例 id 为 `__default__`；
+- **多实例隔离（`audioId` 即命名空间）**：四个 store 都按 `audioId` 获取实例——**任意字符串、按业务维度自由组装**（如 `user:${userId}:main` 按账号隔离、`page:home:mini` 页面内多实例），不同值完全隔离、互不影响；默认实例 id 为 `__default__`；
 - **与 Hook 分层**：状态归 store，逻辑归 [useAudioPlayer](../hooks/useAudioPlayer/README.md)——`useAudioPlayer` 监听意图态变化驱动音频，再把物理态写回 physical store；
 - **快照读写不在此**：`getSnapshot` / `restoreSnapshot` 从 [useAudioPlayer](../hooks/useAudioPlayer/README.md) 返回值或 `AudioPlayer` 的 `onReady` 获取，不经 store hooks。
 
@@ -94,7 +94,7 @@ const currentSong = usePlayerStore(selectCurrentSong); // 默认 __default__
 **持久化行为（业务视角）**：
 
 - 落盘字段：`playList` / `currentPlayingSongId` / `playMode` / `volume`（刷新恢复但不自动播放）；恢复数据经校验合并（脏数据回退默认值）；
-- 每个 `audioId` 独立 key：`player-store_${audioId}`；
+- 每个 `audioId` 独立 key：`player-store_${audioId}`（如 `audioId="user:123:main"` → `player-store_user:123:main`，多账号数据天然互不覆盖）；
 - 写入节流落盘（500ms 合并）+ `pagehide` 立即 flush——业务无需关心落盘时机。
 
 ### `usePlayerPhysicalStore`：物理态（非持久化）
@@ -219,7 +219,7 @@ const { onTogglePlay, playNext, addSongsAndPlay } =
 - **意图态与物理态不要混用**：UI 业务操作只写意图态（经 `usePlayerActions` 或 `useAudioPlayer` 返回值）；`playing` / `duration` / `isReady` / `buffering` 等物理态是音频事件驱动的**只读**状态，业务层直接改会造成对账混乱；
 - **切歌 = 改 store 而非命令式调用**：`switchToPlaylistSong` / `removeFromPlaylist` / `addSongsAndPlay` 只更新状态，`useAudioPlayer` 的对账 effect 检测到 `currentPlayingSongId` 变化后自动加载与播放；
 - **持久化字段有白名单**：只有 `playList` / `currentPlayingSongId` / `playMode` / `volume` 落盘；恢复数据会经过校验合并；每个 `audioId` 独立 key；
-- **默认实例 id 为 `__default__`**：读取状态、取控制器时若播放器使用自定义 `audioId`，记得把 id 传进去，否则拿到的是另一个实例的数据；`AudioPlayer` 内部的 hooks 会自动读取 Context 中的 `audioId`；
+- **默认实例 id 为 `__default__`**：读取状态、取控制器时若播放器使用自定义 `audioId`，记得把 id 传进去，否则拿到的是另一个实例的数据；`AudioPlayer` 内部的 hooks 会自动读取 Context 中的 `audioId`。`audioId` 是自由格式的命名空间——按业务维度组装（账号 `user:${userId}:main`、页面 `page:home:mini`、语义名 `sidebar`），不同值即不同实例与持久化 key；
 - **physical / time store 无持久化**：刷新页面后回到初始值（时间 0、物理态复位），由 `useAudioPlayer` 在播放时重新写入；
 - **卸载会自动复位**：`useAudioPlayer` 卸载时复位 physical store 并清零 time store——播放器不在时，物理态回到初始值而不是残留「播放中」快照（音量在 player store 持久化，不受影响）；
 - **派生 selector 带引用缓存**：`selectCurrentSong` / `selectBuffered*` 以输入引用为键做 memo，物理态高频写回时不再反复执行全列表 `find`。
